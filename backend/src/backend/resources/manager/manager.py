@@ -11,6 +11,7 @@ from backend.interfaces.repository import Repository
 from backend.resources.authorizer.autorizer import ResourceAuthorizer
 from backend.resources.models import Resource, ResourceStatus, ResourceType
 from backend.resources.types import Actor
+from typing import Generator
 
 
 class ResourceSubtype(Protocol):
@@ -37,6 +38,11 @@ class ResourceManager[ActorT: Actor, RecordT: ResourceSubtype, CreateT, UpdateT]
         self._records = records
         self._authorizer = authorizer
         self._resource_type = resource_type
+
+    def get(self, actor: ActorT, resource_id: UUID) -> tuple[Resource, RecordT]:
+        """Load the resource and subtype for an actor with view access."""
+        with self._rollback_on_error():
+            return self._load(actor, resource_id, AccessLevel.VIEW)
 
     def create(
         self, actor: ActorT, payload: CreateT | None = None
@@ -92,11 +98,6 @@ class ResourceManager[ActorT: Actor, RecordT: ResourceSubtype, CreateT, UpdateT]
             self._resources.delete(resource)
             self._session.commit()
 
-    def get(self, actor: ActorT, resource_id: UUID) -> tuple[Resource, RecordT]:
-        """Load the resource and subtype for an actor with view access."""
-        with self._rollback_on_error():
-            return self._load(actor, resource_id, AccessLevel.VIEW)
-
     @abstractmethod
     def _build_record(self, resource_id: UUID, payload: CreateT | None) -> RecordT:
         """Build a subtype record linked to the new resource."""
@@ -132,7 +133,7 @@ class ResourceManager[ActorT: Actor, RecordT: ResourceSubtype, CreateT, UpdateT]
             raise ValueError("Subtype must use the resource ID")
 
     @contextmanager
-    def _rollback_on_error(self) -> Iterator[None]:
+    def _rollback_on_error(self) -> Generator[None]:
         try:
             yield
         except Exception:
