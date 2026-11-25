@@ -16,7 +16,7 @@ from typing import Generator
 
 class ResourceSubtype(Protocol):
     @property
-    def resource_id(self) -> UUID: ...
+    def id(self) -> UUID: ...
 
 
 class ResourceNotFound(LookupError):
@@ -129,7 +129,7 @@ class ResourceManager[ActorT: Actor, RecordT: ResourceSubtype, CreateT, UpdateT]
 
     @staticmethod
     def _check_resource_id(record: RecordT, resource_id: UUID) -> None:
-        if record.resource_id != resource_id:
+        if record.id != resource_id:
             raise ValueError("Subtype must use the resource ID")
 
     @contextmanager
