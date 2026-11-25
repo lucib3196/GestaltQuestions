@@ -5,7 +5,11 @@ from uuid import UUID, uuid4
 from sqlalchemy import CheckConstraint, DateTime, Enum as SAEnum, UniqueConstraint
 from sqlmodel import Field, SQLModel
 
-from backend.authorization import AccessLevel
+class AccessLevel(StrEnum):
+    VIEW = "view"
+    EDIT = "edit"
+    FULL = "full"
+    OWNER = "owner"
 
 
 class ResourceType(StrEnum):
@@ -50,7 +54,9 @@ class ResourceAccess(ResourceRecordBase, table=True):
     __tablename__ = "resource_access"
     __table_args__ = (
         UniqueConstraint(
-            "resource_id", "developer_id", name="uq_resource_access_resource_developer"
+            "resource_id",
+            "granted_to_id",
+            name="uq_resource_access_resource_developer",
         ),
         CheckConstraint(
             "access_level <> 'OWNER'", name="ck_resource_access_share_level"
@@ -58,8 +64,8 @@ class ResourceAccess(ResourceRecordBase, table=True):
     )
 
     resource_id: UUID = Field(foreign_key="resource.id", ondelete="CASCADE")
-    developer_id: UUID = Field(foreign_key="developer_profile.id")
     granted_by_id: UUID | None = Field(default=None, foreign_key="developer_profile.id")
+    granted_to_id: UUID = Field(foreign_key="developer_profile.id")
     access_level: AccessLevel = Field(
         sa_type=SAEnum(AccessLevel, name="resource_access_level")
     )
