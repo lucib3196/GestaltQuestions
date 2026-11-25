@@ -1,8 +1,7 @@
 from collections.abc import Callable
-from typing import Generic, Protocol, TypeVar
+from typing import Generic, TypeVar
 
 from backend.accounts import User
-from backend.authorization import AccessLevel
 from backend.authorization.exceptions import AccessPolicyDenied
 from backend.authorization.profiles import ProfileService
 from backend.authorization.profiles.exceptions import ProfileNotSet
@@ -15,14 +14,11 @@ from backend.authorization.types import (
     ResourceProtocol,
     ResourceT,
 )
+from backend.resources.types import ActionPolicy
 from backend.shared import ID
 
 ActionT = TypeVar("ActionT", contravariant=True)
 ResourceIdOrModelT = TypeVar("ResourceIdOrModelT")
-
-
-class ActionPolicy(Protocol[ActionT]):
-    def required_level(self, action: ActionT) -> AccessLevel: ...
 
 
 DeniedErrorFactory = Callable[[str, str | None, str | None], Exception]

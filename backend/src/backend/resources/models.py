@@ -5,11 +5,9 @@ from uuid import UUID, uuid4
 from sqlalchemy import CheckConstraint, DateTime, Enum as SAEnum, UniqueConstraint
 from sqlmodel import Field, SQLModel
 
-class AccessLevel(StrEnum):
-    VIEW = "view"
-    EDIT = "edit"
-    FULL = "full"
-    OWNER = "owner"
+# =============================================================================
+# Resource enums
+# =============================================================================
 
 
 class ResourceType(StrEnum):
@@ -21,6 +19,18 @@ class ResourceStatus(StrEnum):
     ARCHIVED = "archived"
     DRAFT = "draft"
     PUBLISHED = "published"
+
+
+class AccessLevel(StrEnum):
+    VIEW = "view"
+    EDIT = "edit"
+    FULL = "full"
+    OWNER = "owner"
+
+
+# =============================================================================
+# Shared record fields
+# =============================================================================
 
 
 def utc_now() -> datetime:
@@ -39,6 +49,11 @@ class ResourceRecordBase(SQLModel):
     )
 
 
+# =============================================================================
+# Resource table
+# =============================================================================
+
+
 class Resource(ResourceRecordBase, table=True):
     __tablename__ = "resource"
 
@@ -48,6 +63,11 @@ class Resource(ResourceRecordBase, table=True):
         sa_type=SAEnum(ResourceStatus, name="resource_status"),
     )
     owner_id: UUID | None = Field(default=None, foreign_key="developer_profile.id")
+
+
+# =============================================================================
+# Direct access grants
+# =============================================================================
 
 
 class ResourceAccess(ResourceRecordBase, table=True):

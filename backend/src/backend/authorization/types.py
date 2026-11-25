@@ -1,23 +1,16 @@
 from dataclasses import dataclass
-from enum import StrEnum
 from typing import Protocol, TypeVar, runtime_checkable
 from uuid import UUID
 
 from pydantic import BaseModel
+
+from backend.resources.models import AccessLevel
 
 
 @dataclass
 class AccessDecision:
     allowed: bool
     reason: str
-
-
-# AccessLevel
-class AccessLevel(StrEnum):
-    VIEW = "view"
-    EDIT = "edit"
-    FULL = "full"
-    OWNER = "owner"
 
 
 # Access Model Protocol must follw the shape

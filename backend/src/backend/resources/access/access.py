@@ -4,13 +4,12 @@ from uuid import UUID
 
 from sqlmodel import Session, col, select
 
-from backend.authorization import AccessLevel
-from backend.authorization.resources.exceptions import (
+from backend.interfaces.repository import Repository
+from backend.resources.exceptions import (
     ResourceAccessDenied,
     ResourceAccessValidationError,
 )
-from backend.interfaces.repository import Repository
-from backend.resources.models import Resource, ResourceAccess
+from backend.resources.models import AccessLevel, Resource, ResourceAccess
 from backend.resources.types import Actor
 
 

@@ -20,6 +20,10 @@ class DeveloperQuestionAction(StrEnum):
 class DeveloperQuestionPolicy:
     """Maps developer question actions to required access levels."""
 
+    view_action = DeveloperQuestionAction.VIEW
+    edit_action = DeveloperQuestionAction.UPDATE
+    delete_action = DeveloperQuestionAction.DELETE
+
     _ACTION_ACCESS: ClassVar[dict[DeveloperQuestionAction, AccessLevel]] = {
         DeveloperQuestionAction.VIEW: AccessLevel.VIEW,
         DeveloperQuestionAction.COPY: AccessLevel.VIEW,
