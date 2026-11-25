@@ -1,29 +1,24 @@
 from abc import ABC, abstractmethod
 from collections.abc import Iterator
 from contextlib import contextmanager
-from typing import Protocol
 from uuid import UUID
 
 from sqlmodel import Session
 
-from backend.authorization import AccessLevel
 from backend.interfaces.repository import Repository
-from backend.resources.authorizer.autorizer import ResourceAuthorizer
+from backend.resources.authorizer.authorizer import ResourceAuthorizer
+from backend.resources.exceptions import ResourceNotFound
 from backend.resources.models import Resource, ResourceStatus, ResourceType
-from backend.resources.types import Actor
-from typing import Generator
+from backend.resources.types import Actor, ResourceManagerPolicy, ResourceSubtype
 
 
-class ResourceSubtype(Protocol):
-    @property
-    def id(self) -> UUID: ...
-
-
-class ResourceNotFound(LookupError):
-    """The requested resource or its subtype could not be loaded."""
-
-
-class ResourceManager[ActorT: Actor, RecordT: ResourceSubtype, CreateT, UpdateT](ABC):
+class ResourceManager[
+    ActorT: Actor,
+    RecordT: ResourceSubtype,
+    CreateT,
+    UpdateT,
+    ActionT,
+](ABC):
     def __init__(
         self,
         session: Session,
@@ -32,17 +27,19 @@ class ResourceManager[ActorT: Actor, RecordT: ResourceSubtype, CreateT, UpdateT]
         authorizer: ResourceAuthorizer[ActorT],
         *,
         resource_type: ResourceType,
+        policy: ResourceManagerPolicy[ActionT],
     ) -> None:
         self._session = session
         self._resources = resources
         self._records = records
         self._authorizer = authorizer
         self._resource_type = resource_type
+        self._policy = policy
 
     def get(self, actor: ActorT, resource_id: UUID) -> tuple[Resource, RecordT]:
-        """Load the resource and subtype for an actor with view access."""
+        """Load the resource and subtype after checking the view action."""
         with self._rollback_on_error():
-            return self._load(actor, resource_id, AccessLevel.VIEW)
+            return self._load(actor, resource_id, self._policy.view_action)
 
     def create(
         self, actor: ActorT, payload: CreateT | None = None
@@ -67,12 +64,11 @@ class ResourceManager[ActorT: Actor, RecordT: ResourceSubtype, CreateT, UpdateT]
         resource_id: UUID,
         update: UpdateT | None = None,
         *,
-        minimum_level: AccessLevel,
         status: ResourceStatus | None = None,
     ) -> tuple[Resource, RecordT]:
         """Apply shared status changes and subtype updates after authorization."""
         with self._rollback_on_error():
-            resource, record = self._load(actor, resource_id, minimum_level)
+            resource, record = self._load(actor, resource_id, self._policy.edit_action)
 
             if status is not None:
                 resource.status = status
@@ -86,12 +82,12 @@ class ResourceManager[ActorT: Actor, RecordT: ResourceSubtype, CreateT, UpdateT]
             self._session.commit()
             return resource, record
 
-    def delete(
-        self, actor: ActorT, resource_id: UUID, *, minimum_level: AccessLevel
-    ) -> None:
+    def delete(self, actor: ActorT, resource_id: UUID) -> None:
         """Run subtype cleanup and delete both rows after authorization."""
         with self._rollback_on_error():
-            resource, record = self._load(actor, resource_id, minimum_level)
+            resource, record = self._load(
+                actor, resource_id, self._policy.delete_action
+            )
             self._cleanup_record(record)
             self._records.delete(record)
             self._session.flush()
@@ -113,14 +109,14 @@ class ResourceManager[ActorT: Actor, RecordT: ResourceSubtype, CreateT, UpdateT]
         raise NotImplementedError
 
     def _load(
-        self, actor: ActorT, resource_id: UUID, minimum_level: AccessLevel
+        self, actor: ActorT, resource_id: UUID, action: ActionT
     ) -> tuple[Resource, RecordT]:
         """Validate the resource type and authorize before loading the subtype."""
         resource = self._resources.get(resource_id)
         if resource is None or resource.type != self._resource_type:
             raise ResourceNotFound(str(resource_id))
 
-        self._authorizer.require(actor, resource_id, minimum_level)
+        self._authorizer.require_action(actor, resource_id, action, policy=self._policy)
 
         record = self._records.get(resource_id)
         if record is None:
@@ -133,7 +129,7 @@ class ResourceManager[ActorT: Actor, RecordT: ResourceSubtype, CreateT, UpdateT]
             raise ValueError("Subtype must use the resource ID")
 
     @contextmanager
-    def _rollback_on_error(self) -> Generator[None]:
+    def _rollback_on_error(self) -> Iterator[None]:
         try:
             yield
         except Exception:
@@ -141,7 +137,7 @@ class ResourceManager[ActorT: Actor, RecordT: ResourceSubtype, CreateT, UpdateT]
             raise
 
 
-class RecordResourceManager[ActorT: Actor, RecordT: ResourceSubtype](
-    ResourceManager[ActorT, RecordT, RecordT, RecordT]
+class RecordResourceManager[ActorT: Actor, RecordT: ResourceSubtype, ActionT](
+    ResourceManager[ActorT, RecordT, RecordT, RecordT, ActionT]
 ):
     """Use the subtype record as both the create payload and update input."""

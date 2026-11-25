@@ -14,6 +14,10 @@ class DeveloperCollectionAction(StrEnum):
 
 
 class DeveloperCollectionPolicy:
+    view_action = DeveloperCollectionAction.VIEW
+    edit_action = DeveloperCollectionAction.UPDATE
+    delete_action = DeveloperCollectionAction.DELETE
+
     _ACTION_ACCESS = {
         DeveloperCollectionAction.VIEW: AccessLevel.VIEW,
         DeveloperCollectionAction.ADD_QUESTION: AccessLevel.EDIT,

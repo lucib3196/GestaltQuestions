@@ -1,9 +1,8 @@
-from typing import Protocol
 from uuid import UUID
 
-from backend.authorization import AccessLevel
-from backend.authorization.resources.exceptions import ResourceAccessDenied
-from backend.resources.types import Actor
+from backend.resources.exceptions import ResourceAccessDenied
+from backend.resources.models import AccessLevel
+from backend.resources.types import ActionPolicy, Actor, EffectiveAccess
 
 ACCESS_RANK: dict[AccessLevel, int] = {
     AccessLevel.VIEW: 1,
@@ -11,12 +10,6 @@ ACCESS_RANK: dict[AccessLevel, int] = {
     AccessLevel.FULL: 3,
     AccessLevel.OWNER: 4,
 }
-
-
-class EffectiveAccess[ActorT: Actor](Protocol):
-    def effective_level(
-        self, actor: ActorT, resource_id: UUID
-    ) -> AccessLevel | None: ...
 
 
 class ResourceAuthorizer[ActorT: Actor]:
@@ -37,3 +30,14 @@ class ResourceAuthorizer[ActorT: Actor]:
                 reason=f"Requires {minimum_level.value} access",
                 resource_id=str(resource_id),
             )
+
+    def require_action[ActionT](
+        self,
+        actor: ActorT,
+        resource_id: UUID,
+        action: ActionT,
+        *,
+        policy: ActionPolicy[ActionT],
+    ) -> None:
+        """Require the level specified by the action policy."""
+        self.require(actor, resource_id, policy.required_level(action))
