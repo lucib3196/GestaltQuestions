@@ -29,6 +29,7 @@ class AccessManager[ActorT: Actor]:
     def create(
         self, granter: ActorT, grantee: ActorT, resource_id: UUID, level: AccessLevel
     ) -> ResourceAccess:
+        """Create or update the recipient's direct grant."""
         return self.batch_share_to(granter, [grantee], resource_id, level)[0]
 
     def update(
@@ -46,7 +47,19 @@ class AccessManager[ActorT: Actor]:
         resource_id: UUID,
         level: AccessLevel,
     ) -> list[ResourceAccess]:
-        return self._save_grants(granter, grantees, resource_id, level, create=True)
+        return self.batch_share_resources(granter, grantees, [resource_id], level)
+
+    def batch_share_resources(
+        self,
+        granter: ActorT,
+        grantees: Sequence[ActorT],
+        resource_ids: Sequence[UUID],
+        level: AccessLevel,
+    ) -> list[ResourceAccess]:
+        """Give each recipient the same access level on each resource."""
+        return self._save_grants(
+            granter, grantees, resource_ids, level, allow_create=True
+        )
 
     def batch_update_to(
         self,
@@ -55,7 +68,9 @@ class AccessManager[ActorT: Actor]:
         resource_id: UUID,
         level: AccessLevel,
     ) -> list[ResourceAccess]:
-        return self._save_grants(granter, grantees, resource_id, level, create=False)
+        return self._save_grants(
+            granter, grantees, [resource_id], level, allow_create=False
+        )
 
     def batch_remove(
         self, granter: ActorT, grantees: Sequence[ActorT], resource_id: UUID
@@ -75,47 +90,67 @@ class AccessManager[ActorT: Actor]:
         self,
         granter: ActorT,
         grantees: Sequence[ActorT],
-        resource_id: UUID,
+        resource_ids: Sequence[UUID],
         level: AccessLevel,
         *,
-        create: bool,
+        allow_create: bool,
     ) -> list[ResourceAccess]:
+        ids = list(dict.fromkeys(resource_ids))
+        if not ids:
+            return []
+
+        recipient_ids = list(dict.fromkeys(grantee.id for grantee in grantees))
+
         with self._transaction():
-            self._require_owner(granter, resource_id)
+            for resource_id in sorted(ids):
+                self._require_owner(granter, resource_id)
+
             if level == AccessLevel.OWNER:
                 raise ResourceAccessValidationError(
                     "Ownership comes from the resource owner",
-                    resource_id=str(resource_id),
+                    resource_id=str(ids[0]),
                 )
 
+            if not recipient_ids:
+                return []
+
+            statement = (
+                select(ResourceAccess)
+                .where(
+                    col(ResourceAccess.resource_id).in_(ids),
+                    col(ResourceAccess.granted_to_id).in_(recipient_ids),
+                )
+                .execution_options(populate_existing=True)
+            )
+            existing = {
+                (grant.resource_id, grant.granted_to_id): grant
+                for grant in self._session.exec(statement)
+            }
+
             grants: list[ResourceAccess] = []
-            for grantee in grantees:
-                grant = self.get(grantee, resource_id)
-                if create:
-                    if grant is not None:
-                        raise ResourceAccessValidationError(
-                            "Access already exists",
-                            resource_id=str(resource_id),
-                            profile_id=str(grantee.id),
-                        )
-                    grant = self._access.add(
-                        ResourceAccess(
-                            resource_id=resource_id,
-                            granted_by_id=granter.id,
-                            granted_to_id=grantee.id,
-                            access_level=level,
-                        )
-                    )
-                else:
+            for resource_id in ids:
+                for recipient_id in recipient_ids:
+                    grant = existing.get((resource_id, recipient_id))
                     if grant is None:
-                        raise ResourceAccessValidationError(
-                            "Access does not exist",
-                            resource_id=str(resource_id),
-                            profile_id=str(grantee.id),
+                        if not allow_create:
+                            raise ResourceAccessValidationError(
+                                "Access does not exist",
+                                resource_id=str(resource_id),
+                                profile_id=str(recipient_id),
+                            )
+                        grant = self._access.add(
+                            ResourceAccess(
+                                resource_id=resource_id,
+                                granted_by_id=granter.id,
+                                granted_to_id=recipient_id,
+                                access_level=level,
+                            )
                         )
-                    grant.access_level = level
-                    grant = self._access.edit(grant)
-                grants.append(grant)
+                    else:
+                        grant.access_level = level
+                        grant = self._access.edit(grant)
+
+                    grants.append(grant)
             return grants
 
     def _require_owner(self, granter: ActorT, resource_id: UUID) -> None:
