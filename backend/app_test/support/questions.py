@@ -4,15 +4,18 @@ import pytest
 from sqlmodel import Session
 
 from app_test.factories.question_factory import MakeQuestion
-from backend.question import Question, QuestionDB
+from backend.question import Question, QuestionRepository
 from backend.question.manager import QuestionManager
 from backend.question.storage import QuestionStorage
 from backend.storage import Storage
 
 
 @pytest.fixture
-def question_db(db_session: Session, seed_qtypes: None) -> QuestionDB:  # noqa: ARG001
-    return QuestionDB(db_session)
+def question_repository(
+    db_session: Session,
+    seed_qtypes: None,  # noqa: ARG001
+) -> QuestionRepository:
+    return QuestionRepository(db_session)
 
 
 @pytest.fixture
@@ -25,9 +28,15 @@ def question_file_service(
 
 @pytest.fixture
 def question_manager(
-    question_file_service: QuestionStorage, question_db: QuestionDB
+    db_session: Session,
+    question_file_service: QuestionStorage,
+    question_repository: QuestionRepository,
 ) -> QuestionManager:
-    return QuestionManager(storage=question_file_service, qdb=question_db)
+    return QuestionManager(
+        session=db_session,
+        storage=question_file_service,
+        repository=question_repository,
+    )
 
 
 @pytest.fixture

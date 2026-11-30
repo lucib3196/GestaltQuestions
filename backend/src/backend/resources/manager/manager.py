@@ -3,6 +3,7 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 from uuid import UUID
 
+from pydantic import BaseModel
 from sqlmodel import Session
 
 from backend.interfaces.repository import Repository
@@ -10,6 +11,7 @@ from backend.resources.authorizer.authorizer import ResourceAuthorizer
 from backend.resources.exceptions import ResourceNotFound
 from backend.resources.models import Resource, ResourceStatus, ResourceType
 from backend.resources.types import Actor, ResourceManagerPolicy, ResourceSubtype
+from typing import Generator
 
 
 class ResourceManager[
@@ -22,8 +24,8 @@ class ResourceManager[
     def __init__(
         self,
         session: Session,
-        resources: Repository[Resource],
-        records: Repository[RecordT],
+        resources: Repository[Resource, BaseModel],
+        records: Repository[RecordT, UpdateT],
         authorizer: ResourceAuthorizer[ActorT],
         *,
         resource_type: ResourceType,
@@ -41,9 +43,7 @@ class ResourceManager[
         with self._rollback_on_error():
             return self._load(actor, resource_id, self._policy.view_action)
 
-    def create(
-        self, actor: ActorT, payload: CreateT | None = None
-    ) -> tuple[Resource, RecordT]:
+    def create(self, actor: ActorT, payload: CreateT) -> tuple[Resource, RecordT]:
         """Create the shared resource and its subtype in one transaction."""
         with self._rollback_on_error():
             resource = self._resources.add(
@@ -77,7 +77,6 @@ class ResourceManager[
             if update is not None:
                 self._apply_update(record, update)
                 self._check_resource_id(record, resource_id)
-                self._records.edit(record)
 
             self._session.commit()
             return resource, record
@@ -89,17 +88,17 @@ class ResourceManager[
                 actor, resource_id, self._policy.delete_action
             )
             self._cleanup_record(record)
-            self._records.delete(record)
             self._session.flush()
             self._resources.delete(resource)
             self._session.commit()
 
     @abstractmethod
-    def _build_record(self, resource_id: UUID, payload: CreateT | None) -> RecordT:
+    def _build_record(self, resource_id: UUID, payload: CreateT) -> RecordT:
         """Build a subtype record linked to the new resource."""
         raise NotImplementedError
 
-    def _apply_update(self, _record: RecordT, _update: UpdateT) -> None:
+    @abstractmethod
+    def _apply_update(self, record: RecordT, update: UpdateT) -> None:
         """Apply the update to the loaded subtype record in place."""
         raise NotImplementedError
 
@@ -129,7 +128,7 @@ class ResourceManager[
             raise ValueError("Subtype must use the resource ID")
 
     @contextmanager
-    def _rollback_on_error(self) -> Iterator[None]:
+    def _rollback_on_error(self) -> Generator[None]:
         try:
             yield
         except Exception:
