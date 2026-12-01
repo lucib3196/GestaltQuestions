@@ -20,7 +20,7 @@ from backend.question.models import Question, QuestionSourceReference
 from backend.shared import ID
 
 
-class DeveloperImportService:
+class QuestionImportService:
     def __init__(
         self,
         session: Session,
