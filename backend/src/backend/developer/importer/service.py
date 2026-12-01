@@ -5,7 +5,7 @@ from typing import Any
 from sqlalchemy.exc import SQLAlchemyError
 from sqlmodel import Session
 
-from backend.question.manager.manager import QuestionManager
+from backend.developer.profiles import DeveloperProfileService
 from backend.question import Status
 from backend.question.importer import (
     MissingQuestionMetadataError,
@@ -15,9 +15,9 @@ from backend.question.importer import (
     ZipQuestionPackage,
 )
 from backend.question.manager.exceptions import DeveloperQuestionServiceError
+from backend.question.manager.manager import QuestionManager
 from backend.question.models import Question, QuestionSourceReference
 from backend.shared import ID
-from backend.developer.profiles import DeveloperProfileService
 
 
 class DeveloperImportService:

@@ -93,6 +93,7 @@ QuestionManagerDependency = Annotated[QuestionManager, Depends(get_question_mana
 
 # Authorization Specific
 
+
 def require_question_download(
     question_id: UUID,
     actor: DeveloperActorDep,
@@ -106,6 +107,3 @@ def require_question_download(
             status_code=status.HTTP_403_FORBIDDEN, detail="Question download denied"
         ) from exc
     return question_id
-
-
-

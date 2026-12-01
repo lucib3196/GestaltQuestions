@@ -7,10 +7,10 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Response, UploadFile
 from fastapi.concurrency import run_in_threadpool
-from pydantic import BaseModel
 from starlette import status
 
 from backend.api.dependencies.users import CurrentUser, DeveloperActorDep
+from backend.api.questions.schema import WriteFilePayload
 from backend.question import (
     QuestionCreate,
     QuestionNotFound,
@@ -23,21 +23,15 @@ from backend.storage import FileData, UploadFileDataConverter, download_zip
 from backend.utils import convert_uuid
 
 from .dependencies import (
-    require_question_download,
-    QuestionDownloadId,
     QuestionBookmarkDep,
     QuestionDownloadDep,
+    QuestionDownloadId,
     QuestionManagerDependency,
+    require_question_download,
 )
 
 router = APIRouter(prefix="/questions", tags=["Questions"])
 download_router = APIRouter(tags=["Export"])
-
-
-class WriteFilePayload(BaseModel):
-    """Content to write to a question file."""
-
-    content: str
 
 
 @router.get("/bookmarks", response_model=list[str])

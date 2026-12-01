@@ -9,11 +9,7 @@ from backend.api.dependencies.users import CurrentUser
 from backend.authorization.exceptions import AccessPolicyDenied
 from backend.authorization.profiles.exceptions import ProfileNotSet
 from backend.collections.models import QuestionCollectionMembership
-from backend.question import (
-    QuestionFilter,
-    QuestionNotFound,
-    QuestionRead,
-)
+from backend.question import QuestionFilter, QuestionNotFound, QuestionRead
 from backend.shared import ID
 
 router = APIRouter(

@@ -3,6 +3,7 @@ from backend.authorization.resources import (
     ResourceAccessDenied,
     ResourceAccessValidationError,
 )
+from backend.developer.collections import CollectionSharing, DeveloperCollectionService
 from backend.question.access.services.question_access_service import (
     QuestionAccessService,
 )
@@ -17,7 +18,6 @@ from backend.api.developer.collections import (
 )
 from backend.authorization import AccessLevel
 from backend.authorization.profiles import ProfileAccessDenied
-from backend.developer.collections import CollectionSharing, DeveloperCollectionService
 from backend.developer.profiles import DeveloperProfileService
 from backend.question.manager import QuestionManager
 from backend.resources.models import ResourceAccess
