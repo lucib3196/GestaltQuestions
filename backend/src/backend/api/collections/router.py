@@ -4,7 +4,11 @@ from uuid import UUID
 
 from fastapi import APIRouter, HTTPException
 
-from backend.api.dependencies.users import CurrentUser
+from backend.api.dependencies.users import (
+    CurrentUser,
+    DeveloperActorDep,
+    DeveloperReaderDep,
+)
 from backend.collections.exceptions import (
     QuestionCollectionError,
     QuestionCollectionNotFoundError,
@@ -20,13 +24,7 @@ from backend.resources.exceptions import ResourceAccessDenied, ResourceNotFound
 from backend.resources.models import Resource, ResourceStatus
 from backend.utils import convert_uuid
 
-from .dependencies import (
-    CollectionActorDep,
-    CollectionBookmarkDep,
-    CollectionManagerDep,
-    CollectionReaderDep,
-    CollectionRepoDep,
-)
+from .dependencies import CollectionBookmarkDep, CollectionManagerDep, CollectionRepoDep
 
 router = APIRouter(prefix="/collections", tags=["Collections"])
 
@@ -58,7 +56,7 @@ def collection_detail(
 @router.post("/", status_code=201)
 def create_collection(
     payload: QuestionCollectionCreate,
-    actor: CollectionActorDep,
+    actor: DeveloperActorDep,
     manager: CollectionManagerDep,
 ) -> QuestionCollectionRead:
     """Create a collection owned by the current developer."""
@@ -99,7 +97,7 @@ async def remove_collection_bookmark(
 @router.get("/{collection_id}")
 def get_collection(
     collection_id: UUID,
-    actor: CollectionReaderDep,
+    actor: DeveloperReaderDep,
     manager: CollectionManagerDep,
     repo: CollectionRepoDep,
 ) -> QuestionCollectionRead:
@@ -113,7 +111,7 @@ def get_collection(
 def update_collection(
     collection_id: UUID,
     payload: QuestionCollectionUpdate,
-    actor: CollectionActorDep,
+    actor: DeveloperActorDep,
     manager: CollectionManagerDep,
     repo: CollectionRepoDep,
 ) -> QuestionCollectionRead:
@@ -131,7 +129,7 @@ def update_collection(
 @router.delete("/{collection_id}")
 def delete_collection(
     collection_id: UUID,
-    actor: CollectionActorDep,
+    actor: DeveloperActorDep,
     manager: CollectionManagerDep,
 ) -> bool:
     """Delete an owned collection."""
