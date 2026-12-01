@@ -33,7 +33,7 @@ CollectionPolicy = ResourceAccessPolicy[CollectionAction](
         CollectionAction.REMOVE_QUESTION: AccessLevel.EDIT,
         CollectionAction.UPDATE: AccessLevel.FULL,
         CollectionAction.CREATE_CHILD: AccessLevel.FULL,
-        CollectionAction.SHARE: AccessLevel.FULL,
+        CollectionAction.SHARE: AccessLevel.OWNER,
         CollectionAction.DELETE: AccessLevel.OWNER,
     },
 )
