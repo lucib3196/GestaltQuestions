@@ -6,9 +6,7 @@ from fastapi.concurrency import run_in_threadpool
 from pydantic import BaseModel
 from starlette import status
 
-from backend.api.dependencies.core import SessionDep
-from backend.api.dependencies.users import CurrentUser
-from backend.api.developer.dependencies.profiles import DeveloperProfileDependency
+from backend.api.dependencies.users import CurrentUser, DeveloperActorDep
 from backend.question import (
     QuestionCreate,
     QuestionNotFound,
@@ -16,12 +14,11 @@ from backend.question import (
     QuestionReadError,
     QuestionUpdate,
 )
-from backend.question.services import QuestionBookmarkService
 from backend.shared import ID
 from backend.storage import FileData, UploadFileDataConverter
 from backend.utils import convert_uuid
 
-from .dependencies import QuestionManagerDependency
+from .dependencies import QuestionBookmarkDep, QuestionManagerDependency
 
 router = APIRouter(prefix="/questions", tags=["Questions"])
 
@@ -35,12 +32,10 @@ class WriteFilePayload(BaseModel):
 @router.get("/bookmarks", response_model=list[str])
 async def list_question_bookmarks(
     current_user: CurrentUser,
-    session: SessionDep,
+    bookmarks: QuestionBookmarkDep,
 ) -> Sequence[str]:
     try:
-        question_ids = await QuestionBookmarkService(session).list_bookmarks(
-            convert_uuid(current_user)
-        )
+        question_ids = await bookmarks.list_bookmarks(convert_uuid(current_user))
         return [str(question_id) for question_id in question_ids]
     except QuestionReadError as e:
         raise HTTPException(
@@ -53,10 +48,10 @@ async def list_question_bookmarks(
 async def add_question_bookmark(
     question_id: str,
     current_user: CurrentUser,
-    session: SessionDep,
+    bookmarks: QuestionBookmarkDep,
 ) -> bool:
     try:
-        return await QuestionBookmarkService(session).add_bookmark(
+        return await bookmarks.add_bookmark(
             convert_uuid(current_user),
             convert_uuid(question_id),
         )
@@ -73,10 +68,10 @@ async def add_question_bookmark(
 async def remove_question_bookmark(
     question_id: str,
     current_user: CurrentUser,
-    session: SessionDep,
+    bookmarks: QuestionBookmarkDep,
 ) -> bool:
     try:
-        return await QuestionBookmarkService(session).remove_bookmark(
+        return await bookmarks.remove_bookmark(
             convert_uuid(current_user),
             convert_uuid(question_id),
         )
@@ -90,12 +85,10 @@ async def remove_question_bookmark(
 @router.post("/", status_code=status.HTTP_201_CREATED)
 async def create_question(
     payload: QuestionCreate,
-    current_user: CurrentUser,
-    profiles: DeveloperProfileDependency,
+    actor: DeveloperActorDep,
     manager: QuestionManagerDependency,
 ) -> QuestionRead:
     try:
-        actor = await profiles.get_profile(current_user)
         resource, question = await run_in_threadpool(manager.create, actor, payload)
         return QuestionRead.from_question(resource, question)
     except Exception as e:
@@ -108,12 +101,10 @@ async def create_question(
 @router.get("/{question_id}")
 async def get_question(
     question_id: ID,
-    current_user: CurrentUser,
-    profiles: DeveloperProfileDependency,
+    actor: DeveloperActorDep,
     manager: QuestionManagerDependency,
 ) -> QuestionRead:
     try:
-        actor = await profiles.get_profile(current_user)
         resource, question = await run_in_threadpool(
             manager.get, actor, convert_uuid(question_id)
         )
@@ -129,12 +120,10 @@ async def get_question(
 async def update_question(
     question_id: ID,
     update: QuestionUpdate,
-    current_user: CurrentUser,
-    profiles: DeveloperProfileDependency,
+    actor: DeveloperActorDep,
     manager: QuestionManagerDependency,
 ) -> QuestionRead:
     try:
-        actor = await profiles.get_profile(current_user)
         resource, question = await run_in_threadpool(
             manager.edit, actor, convert_uuid(question_id), update
         )
@@ -149,12 +138,10 @@ async def update_question(
 @router.delete("/{question_id}")
 async def delete_question(
     question_id: ID,
-    current_user: CurrentUser,
-    profiles: DeveloperProfileDependency,
+    actor: DeveloperActorDep,
     manager: QuestionManagerDependency,
 ) -> bool:
     try:
-        actor = await profiles.get_profile(current_user)
         await run_in_threadpool(manager.delete, actor, convert_uuid(question_id))
         return True
     except Exception as e:
@@ -167,12 +154,10 @@ async def delete_question(
 @router.get("/{question_id}/files")
 async def get_question_files(
     question_id: ID,
-    current_user: CurrentUser,
-    profiles: DeveloperProfileDependency,
+    actor: DeveloperActorDep,
     manager: QuestionManagerDependency,
 ) -> Sequence[str]:
     try:
-        actor = await profiles.get_profile(current_user)
         return await manager.list_files(actor, convert_uuid(question_id))
     except Exception as e:
         raise HTTPException(
@@ -184,12 +169,10 @@ async def get_question_files(
 @router.get("/{question_id}/filedata")
 async def get_question_filedata(
     question_id: ID,
-    current_user: CurrentUser,
-    profiles: DeveloperProfileDependency,
+    actor: DeveloperActorDep,
     manager: QuestionManagerDependency,
 ) -> Sequence[FileData]:
     try:
-        actor = await profiles.get_profile(current_user)
         return await manager.read_all_files(actor, convert_uuid(question_id))
     except Exception as e:
         raise HTTPException(
@@ -202,12 +185,10 @@ async def get_question_filedata(
 async def upload_files(
     question_id: ID,
     files: list[UploadFile],
-    current_user: CurrentUser,
-    profiles: DeveloperProfileDependency,
+    actor: DeveloperActorDep,
     manager: QuestionManagerDependency,
 ) -> list[str]:
     try:
-        actor = await profiles.get_profile(current_user)
         converter = UploadFileDataConverter()
         file_data = await asyncio.gather(
             *[converter.convert_to_filedata(file) for file in files]
@@ -224,12 +205,10 @@ async def upload_files(
 async def read_file(
     question_id: ID,
     filename: str,
-    current_user: CurrentUser,
-    profiles: DeveloperProfileDependency,
+    actor: DeveloperActorDep,
     manager: QuestionManagerDependency,
 ) -> bytes | None:
     try:
-        actor = await profiles.get_profile(current_user)
         return await manager.read_file(actor, convert_uuid(question_id), filename)
     except Exception as e:
         raise HTTPException(
@@ -243,12 +222,10 @@ async def write_file(
     question_id: ID,
     filename: str,
     data: WriteFilePayload,
-    current_user: CurrentUser,
-    profiles: DeveloperProfileDependency,
+    actor: DeveloperActorDep,
     manager: QuestionManagerDependency,
 ) -> str:
     try:
-        actor = await profiles.get_profile(current_user)
         return await manager.write_file(
             actor, convert_uuid(question_id), filename, data.content
         )
@@ -263,12 +240,10 @@ async def write_file(
 async def delete_file(
     question_id: ID,
     filename: str,
-    current_user: CurrentUser,
-    profiles: DeveloperProfileDependency,
+    actor: DeveloperActorDep,
     manager: QuestionManagerDependency,
 ) -> None:
     try:
-        actor = await profiles.get_profile(current_user)
         await manager.delete_file(actor, convert_uuid(question_id), filename)
     except Exception as e:
         raise HTTPException(

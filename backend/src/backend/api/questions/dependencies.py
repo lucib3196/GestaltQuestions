@@ -8,6 +8,7 @@ from backend.api.resources.dependencies import ResourceGrantsDep, ResourceRepoDe
 from backend.question.manager import QuestionManager
 from backend.question.manager.authorizer import QuestionAuthorizer
 from backend.question.repository import QuestionRepository
+from backend.question.services import QuestionBookmarkService
 from backend.question.storage import QuestionStorage
 
 
@@ -18,6 +19,16 @@ def get_question_repository(session: SessionDep) -> QuestionRepository:
 
 QuestionRepositoryDependency = Annotated[
     QuestionRepository, Depends(get_question_repository)
+]
+
+
+def get_question_bookmark_service(session: SessionDep) -> QuestionBookmarkService:
+    """Build the bookmark service for this request."""
+    return QuestionBookmarkService(session)
+
+
+QuestionBookmarkDep = Annotated[
+    QuestionBookmarkService, Depends(get_question_bookmark_service)
 ]
 
 
