@@ -77,9 +77,7 @@ class QuestionManager(
         question.storage_path = self._build_storage_path(
             actor.storage_path, question.title, resource.id
         )
-        question.created_by_id = actor.id
-        question.status = payload.status or Status.DRAFT
-        resource.status = ResourceStatus(question.status.value)
+        resource.status = ResourceStatus((payload.status or Status.DRAFT).value)
         self._session.flush()
         return resource, question
 
@@ -121,12 +119,8 @@ class QuestionManager(
         *,
         status: ResourceStatus | None = None,
     ) -> tuple[Resource, Question]:
-        """Authorize an edit and keep question and resource statuses in sync."""
-        if status is not None:
-            update = (update or QuestionUpdate()).model_copy(
-                update={"status": Status(status.value)}
-            )
-        elif update is not None and update.status is not None:
+        """Authorize an edit and apply any status change to the resource."""
+        if status is None and update is not None and update.status is not None:
             status = ResourceStatus(update.status.value)
         return super().edit(actor, resource_id, update, status=status)
 
