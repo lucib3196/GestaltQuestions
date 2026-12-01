@@ -12,7 +12,9 @@ from backend.question.repository import QuestionRepository
 from backend.question.services import QuestionBookmarkService
 from backend.question.storage import QuestionStorage
 from backend.question_runtime.service.runtime_db import QuestionRuntimeDB
-from backend.api.dependencies.users import DeveloperActorDep
+from backend.api.dependencies.users import DeveloperActorDep, DeveloperProfileDependency
+from backend.question.importer.service import QuestionImportService
+
 
 def get_question_repository(session: SessionDep) -> QuestionRepository:
     """Build the question repository for this request."""
@@ -91,7 +93,17 @@ def get_question_manager(
 QuestionManagerDependency = Annotated[QuestionManager, Depends(get_question_manager)]
 
 
+def get_question_importer(
+    session: SessionDep, manager: QuestionManager, profiles: DeveloperProfileDependency
+) -> QuestionImportService:
+    return QuestionImportService(session, manager, profiles)
+
+
+QuestionImporterDependency = Annotated[
+    QuestionImportService, Depends(get_question_importer)
+]
 # Authorization Specific
+
 
 def require_question_download(
     question_id: UUID,
