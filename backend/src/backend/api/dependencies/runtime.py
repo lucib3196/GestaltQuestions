@@ -2,13 +2,13 @@ from typing import Annotated
 
 from fastapi import Depends
 
+from backend.api.questions.dependencies import QuestionManagerDependency
 from backend.question_runtime.service.question_runtime import QuestionRunTimeService
 from backend.question_runtime.service.runtime_db import QuestionRuntimeDB
 from backend.question_runtime.service.runtime_sync import QuestionRunTimeSyncService
 from backend.sandbox_client import SandboxClient
 
 from .core import SessionDep, SettingDependency
-from backend.api.questions.dependencies import QuestionManagerDependency
 
 
 def get_sandbox(app_settings: SettingDependency) -> SandboxClient:

@@ -15,16 +15,17 @@ from backend.resources.exceptions import (
     ResourceAccessValidationError,
 )
 from backend.resources.models import AccessLevel, ResourceAccess, ResourceType
+
+from .dependencies import ResourceGrantsDep, ResourceRepoDep
 from .schema import (
-    ShareLevelPayload,
+    BatchShare,
     BatchTargets,
     BatchUpdate,
-    BatchShare,
+    CurrentAccessRead,
     GrantRead,
     ListedGrantRead,
-    CurrentAccessRead,
+    ShareLevelPayload,
 )
-from .dependencies import ResourceGrantsDep, ResourceRepoDep
 
 router = APIRouter(prefix="/resource-access", tags=["Resource Access"])
 

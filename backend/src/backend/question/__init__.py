@@ -12,7 +12,6 @@ from backend.question.exceptions import (
     QuestionNotFound,
     QuestionPathError,
     QuestionReadError,
-    QuestionStorageTypeError,
     QuestionUpdateError,
     QuestionValidationError,
 )
