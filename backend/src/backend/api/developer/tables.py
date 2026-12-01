@@ -15,7 +15,7 @@ from backend.developer.tables.schemas import (
     SharedWithMeQuestionTableRow,
 )
 from backend.question.views.schema import QuestionSearchParams
-from backend.api.collections.dependencies import CollectionManager
+from backend.api.collections.dependencies import CollectionManagerDep
 from .dependencies import (
     DeveloperPersonalQuestionTablesDependency,
     DeveloperProfileDependency,
@@ -53,7 +53,7 @@ async def search_my_questions(
 )
 async def search_my_collection_questions(
     current_user: CurrentUser,
-    collections: CollectionManager,
+    collections: CollectionManagerDep,
     tables: DeveloperPersonalQuestionTablesDependency,
     params: QuestionSearchParams,
 ) -> Sequence[PersonalQuestionTableRow]:

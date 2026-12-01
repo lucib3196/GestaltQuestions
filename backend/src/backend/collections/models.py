@@ -36,7 +36,7 @@ class QuestionCollectionBase(SQLModel):
 
 
 class QuestionCollection(QuestionCollectionBase, table=True):
-    __tablename__ = "question_collection"  # type: ignore
+    __tablename__ = "collection"  # type: ignore
 
     id: UUID = SQLField(primary_key=True, foreign_key="resource.id")
     customization: dict[str, Any] | None = SQLField(
@@ -46,7 +46,7 @@ class QuestionCollection(QuestionCollectionBase, table=True):
     # Nested information
     parent_id: UUID | None = SQLField(
         default=None,
-        foreign_key="question_collection.id",
+        foreign_key="collection.id",
         index=True,
     )
     parent: Optional["QuestionCollection"] = Relationship(
@@ -71,7 +71,7 @@ class QuestionCollectionLink(SQLModel, table=True):
     )
     collection_id: UUID = SQLField(
         sa_column=Column(
-            ForeignKey("question_collection.id", ondelete="CASCADE"),
+            ForeignKey("collection.id", ondelete="CASCADE"),
             nullable=False,
             primary_key=True,
         ),
@@ -90,7 +90,7 @@ class QuestionCollectionBookmark(SQLModel, table=True):
     )
     collection_id: UUID = SQLField(
         sa_column=Column(
-            ForeignKey("question_collection.id", ondelete="CASCADE"),
+            ForeignKey("collection.id", ondelete="CASCADE"),
             nullable=False,
             primary_key=True,
         ),

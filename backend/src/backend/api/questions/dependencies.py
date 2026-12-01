@@ -96,7 +96,7 @@ QuestionManagerDependency = Annotated[QuestionManager, Depends(get_question_mana
 
 
 def get_question_importer(
-    session: SessionDep, manager: QuestionManager, profiles: DeveloperProfileDependency
+    session: SessionDep, manager: QuestionManagerDependency, profiles: DeveloperProfileDependency
 ) -> QuestionImportService:
     return QuestionImportService(session, manager, profiles)
 
