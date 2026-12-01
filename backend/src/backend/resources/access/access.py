@@ -23,9 +23,13 @@ class AccessManager[ActorT: Actor]:
 
     def get(self, grantee: ActorT, resource_id: UUID) -> ResourceAccess | None:
         """Find the grantee's direct grant for a resource."""
-        statement = select(ResourceAccess).where(
-            col(ResourceAccess.resource_id) == resource_id,
-            col(ResourceAccess.granted_to_id) == grantee.id,
+        statement = (
+            select(ResourceAccess)
+            .where(
+                col(ResourceAccess.resource_id) == resource_id,
+                col(ResourceAccess.granted_to_id) == grantee.id,
+            )
+            .execution_options(populate_existing=True)
         )
         return self._session.exec(statement).one_or_none()
 
@@ -35,6 +39,19 @@ class AccessManager[ActorT: Actor]:
         """Create or update the recipient's direct grant."""
         return self.batch_share_to(granter, [grantee], resource_id, level)[0]
 
+    def grant(
+        self, granter: ActorT, grantee: ActorT, resource_id: UUID, level: AccessLevel
+    ) -> ResourceAccess:
+        """Create a direct grant for a recipient who has no existing grant."""
+        return self._save_grants(
+            granter,
+            [grantee],
+            [resource_id],
+            level,
+            allow_create=True,
+            allow_update=False,
+        )[0]
+
     def update(
         self, granter: ActorT, grantee: ActorT, resource_id: UUID, level: AccessLevel
     ) -> ResourceAccess:
@@ -42,6 +59,28 @@ class AccessManager[ActorT: Actor]:
 
     def delete(self, granter: ActorT, grantee: ActorT, resource_id: UUID) -> bool:
         return self.batch_remove(granter, [grantee], resource_id)
+
+    def revoke(
+        self, granter: ActorT, grantee: ActorT, resource_id: UUID
+    ) -> ResourceAccess:
+        """Remove a direct grant and return the row removed by the transaction."""
+        with self._transaction():
+            self._require_owner(granter, resource_id)
+            if grantee.id == granter.id:
+                raise ResourceAccessValidationError(
+                    "Cannot revoke owner access",
+                    resource_id=str(resource_id),
+                    profile_id=str(grantee.id),
+                )
+            grant = self.get(grantee, resource_id)
+            if grant is None:
+                raise ResourceAccessValidationError(
+                    "Access does not exist",
+                    resource_id=str(resource_id),
+                    profile_id=str(grantee.id),
+                )
+            self._access.delete(grant)
+            return grant
 
     def batch_share_to(
         self,
@@ -97,6 +136,7 @@ class AccessManager[ActorT: Actor]:
         level: AccessLevel,
         *,
         allow_create: bool,
+        allow_update: bool = True,
     ) -> list[ResourceAccess]:
         ids = list(dict.fromkeys(resource_ids))
         if not ids:
@@ -150,6 +190,12 @@ class AccessManager[ActorT: Actor]:
                             )
                         )
                     else:
+                        if not allow_update:
+                            raise ResourceAccessValidationError(
+                                "Access already exists",
+                                resource_id=str(resource_id),
+                                profile_id=str(recipient_id),
+                            )
                         grant.access_level = level
                         grant = self._access.edit(grant)
 
