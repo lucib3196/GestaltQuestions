@@ -38,12 +38,11 @@ class QType(StrEnum):
 # Shared relationship models
 class QuestionRelationships(BaseModel):
     topics: Sequence[str] = Field(default_factory=list)
-    qType: Sequence[QType] = Field(default_factory=list)
+    qType: Sequence[str] = Field(default_factory=list)
 
 
 # Question request models
 class QuestionCreate(QuestionRelationships):
-    id: UUID | str | None = None
     title: str
     ai_generated: bool = False
     isAdaptive: bool = False

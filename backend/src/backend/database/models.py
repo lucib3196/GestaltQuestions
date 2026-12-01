@@ -9,6 +9,7 @@ MODEL_MODULES = (
     "backend.question.collections.models",
     "backend.question_attempt.model",
     "backend.question_runtime.model",
+    "backend.resources.models",
     "backend.storage.model",
 )
 

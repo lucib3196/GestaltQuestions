@@ -1,17 +1,11 @@
-import sqlalchemy.sql
-from sqlalchemy.sql.selectable import Subquery
-
 from sqlalchemy.sql import Select
 from sqlalchemy.sql.selectable import Subquery
 from sqlmodel import col
 
-from backend.tables import TableExtension
-
+from backend.accounts.model import Institution, User
+from backend.developer.model import DeveloperProfile
 from backend.question import Status
 from backend.tables import TableExtension
-from backend.accounts.model import User
-from backend.developer.model import DeveloperProfile
-from backend.accounts.model import Institution
 
 
 class PublishedQuestionTableExtension(TableExtension):

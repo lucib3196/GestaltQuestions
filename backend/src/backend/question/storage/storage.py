@@ -5,12 +5,17 @@ from google.cloud.storage.blob import Blob
 from sqlmodel import Session
 
 from backend.core import logger
-from backend.question.exceptions import QuestionDBError
+from backend.question.exceptions import (
+    QuestionDBError,
+    QuestionNotFound,
+    QuestionReadError,
+)
 from backend.question.models import Question
-from backend.question.reader import QuestionReader
+from backend.question.repository import QuestionRepository
 from backend.shared import ID
 from backend.storage import FileData, Storage
 from backend.storage.filedata import guess_mime_type, normalize_filedata
+from backend.utils import convert_uuid
 
 from .exceptions import (
     FileListError,
@@ -28,24 +33,28 @@ from .exceptions import (
 class QuestionStorage:
     """Question-aware storage service for resolving questions and managing files."""
 
-    def __init__(self, storage: Storage, reader: QuestionReader) -> None:
-        """Create the service with a storage backend and question reader."""
+    def __init__(self, storage: Storage, repository: QuestionRepository) -> None:
         self.storage = storage
-        self._reader = reader
+        self._repository = repository
 
     @classmethod
     def from_session(cls, storage: Storage, session: Session) -> Self:
-        """Build a question storage service using a session-backed reader."""
-        return cls(storage=storage, reader=QuestionReader(session))
+        return cls(storage=storage, repository=QuestionRepository(session))
 
     async def get_storage_path(self, question: Question | ID) -> str:
         """Resolve a question instance or ID to its configured storage path."""
         try:
-            question = self._reader.get_question(question)
-            storage_path = question.storage_path
-            if not storage_path:
+            if not isinstance(question, Question):
+                question_id = convert_uuid(question)
+                question = self._repository.get(question_id)
+                if question is None:
+                    raise QuestionNotFound(question_id)
+
+            if question.id is None:
+                raise QuestionReadError("Question instance does not have an id.")
+            if not question.storage_path:
                 raise StoragePathNotFoundError(str(question.id))
-            return storage_path
+            return question.storage_path
         except (QuestionDBError, QuestionStorageException):
             raise
         except Exception as e:
@@ -119,7 +128,7 @@ class QuestionStorage:
                 str(e),
             ) from e
 
-    async def get_filedata(self, question: Question | ID) -> list[FileData]:
+    async def read_all_files(self, question: Question | ID) -> list[FileData]:
         """Return normalized FileData objects for all files attached to a question."""
         try:
             storage_path = await self.get_storage_path(question)
@@ -128,6 +137,10 @@ class QuestionStorage:
             raise
         except Exception as e:
             raise FileOperationError("read", str(question), str(e)) from e
+
+    async def get_filedata(self, question: Question | ID) -> list[FileData]:
+        """Keep existing callers working during the manager transition."""
+        return await self.read_all_files(question)
 
     async def upload_files(
         self,
