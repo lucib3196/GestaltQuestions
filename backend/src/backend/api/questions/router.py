@@ -27,7 +27,6 @@ from backend.utils import convert_uuid
 from .dependencies import (
     QuestionBookmarkDep,
     QuestionDownloadDep,
-    QuestionDownloadId,
     QuestionImporterDependency,
     QuestionManagerDependency,
     require_question_download,
@@ -332,5 +331,5 @@ async def import_zip_question(
         ) from e
 
 
-router.add_route(download_router)
-router.add_route(import_router)
+router.include_router(download_router)
+router.include_router(import_router)

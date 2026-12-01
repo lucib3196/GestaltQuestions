@@ -1,0 +1,60 @@
+from datetime import datetime
+from typing import Literal
+from uuid import UUID
+
+from pydantic import BaseModel, ConfigDict, Field
+
+from backend.resources.models import AccessLevel, ResourceType
+
+
+class ShareLevelPayload(BaseModel):
+    """Request a direct access level for a resource."""
+
+    level: AccessLevel
+
+
+class BatchTargets(BaseModel):
+    """Identify the accounts affected by a batch operation."""
+
+    target_user_ids: list[UUID] = Field(min_length=1)
+
+
+class BatchUpdate(BatchTargets):
+    """Set one access level for multiple accounts."""
+
+    level: AccessLevel
+
+
+class BatchShare(BatchUpdate):
+    """Share multiple resources with multiple accounts."""
+
+    resource_ids: list[UUID] = Field(min_length=1)
+
+
+class GrantRead(BaseModel):
+    """Return a direct grant for a question or collection."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: UUID
+    resource_id: UUID
+    granted_by_id: UUID | None
+    granted_to_id: UUID
+    access_level: AccessLevel
+    created_at: datetime
+    updated_at: datetime
+
+
+class ListedGrantRead(GrantRead):
+    """Include the resource type when listing shares."""
+
+    resource_type: ResourceType
+
+
+class CurrentAccessRead(BaseModel):
+    """Describe the caller's access to a resource."""
+
+    resource_id: UUID
+    resource_type: ResourceType
+    access_level: AccessLevel
+    source: Literal["owner", "direct"]

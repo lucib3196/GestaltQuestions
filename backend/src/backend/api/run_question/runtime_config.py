@@ -2,10 +2,11 @@ from uuid import UUID
 
 from fastapi import APIRouter, HTTPException
 from starlette import status
-
-from backend.api.deps import (
+from backend.api.questions.dependencies import (
     QuestionManagerDependency,
     QuestionRepositoryDependency,
+)
+from backend.api.deps import (
     QuestionRuntimeDBDependency,
     QuestionRuntimeSyncDependency,
 )
