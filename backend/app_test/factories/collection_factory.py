@@ -1,7 +1,6 @@
 from typing import Any, Protocol
 
 import pytest
-
 from backend.question.collections import QuestionCollection
 
 

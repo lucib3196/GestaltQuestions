@@ -15,7 +15,6 @@ class SQLModelRepository[RecordT: SQLModel, UpdateT: BaseModel](
         self._session = session
         self._model = model
 
-
     def add(self, record: RecordT) -> RecordT:
         self._session.add(record)
         return record
@@ -35,7 +34,7 @@ class SQLModelRepository[RecordT: SQLModel, UpdateT: BaseModel](
 
     def get(self, record_id: UUID) -> RecordT | None:
         return self._session.get(self._model, record_id)
-    
+
     @property
     def model(self) -> type[RecordT]:
         """Return the mapped table class for this repository."""

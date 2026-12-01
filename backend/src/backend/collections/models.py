@@ -121,7 +121,6 @@ class QuestionCollectionUpdate(BaseModel):
     description: str | None = None
     status: Status | None = None
     customization: CollectionCustomization | None = None
-    parent_id: UUID | str | None = None
 
 
 class QuestionCollectionMembership(BaseModel):

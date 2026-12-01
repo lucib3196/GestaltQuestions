@@ -1,8 +1,8 @@
 from collections.abc import Sequence
 
+from backend.question.collections import QuestionCollection
 from sqlmodel import Session
 
-from backend.question.collections import QuestionCollection
 from backend.question.views.schema import CollectionSearchParams
 from backend.tables import Table, TableExtension, TableQueryComposer
 

@@ -1,7 +1,7 @@
 import pytest
+from backend.question.collections import QuestionCollectionValidationError
 
 from backend.collections.exceptions import QuestionCollectionDeleteError
-from backend.question.collections import QuestionCollectionValidationError
 
 
 @pytest.mark.asyncio

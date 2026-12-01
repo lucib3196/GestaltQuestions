@@ -1,5 +1,4 @@
 import pytest
-
 from backend.question.collections import QuestionCollection
 
 
