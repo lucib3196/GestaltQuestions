@@ -5,7 +5,7 @@ from sqlmodel import Session
 
 from app_test.factories.question_factory import MakeQuestionPayload
 from app_test.support.developer import DeveloperActor
-from backend.question.export.service import QuestionDownload
+from backend.question.download.download import QuestionDownload
 from backend.question.manager import QuestionManager
 from backend.question.repository import QuestionRepository
 from backend.question_runtime.model import QuestionRunTime, RuntimeLanguage
@@ -19,7 +19,7 @@ def downloader(
     db_session: Session,
 ) -> QuestionDownload:
     return QuestionDownload(
-        question_manager, question_repository, QuestionRuntimeDB(db_session)
+        question_manager.storage, question_repository, QuestionRuntimeDB(db_session)
     )
 
 
@@ -55,7 +55,7 @@ async def test_download_prepares_zip_payload(
     )
     db_session.commit()
 
-    download = await downloader.download(question)
+    download = await downloader.download(question.id)
 
     assert download.question_id == question.id
     assert download.folder_name == question.title
@@ -86,7 +86,7 @@ async def test_download_file_returns_single_file_content(
         payload.files or [],
     )
 
-    content = await downloader.download_file(question, "solution.html")
+    content = await downloader.download_file(question.id, "solution.html")
 
     assert content == b"<p>Solution</p>"
 
@@ -105,6 +105,6 @@ async def test_download_file_returns_empty_bytes_when_file_is_missing(
         payload.files or [],
     )
 
-    content = await downloader.download_file(question, "missing.html")
+    content = await downloader.download_file(question.id, "missing.html")
 
     assert content == b""

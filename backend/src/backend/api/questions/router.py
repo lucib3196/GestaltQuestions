@@ -1,7 +1,11 @@
 import asyncio
+import re
 from collections.abc import Sequence
+from typing import Annotated
+from urllib.parse import quote
+from uuid import UUID
 
-from fastapi import APIRouter, HTTPException, UploadFile
+from fastapi import APIRouter, Depends, HTTPException, Response, UploadFile
 from fastapi.concurrency import run_in_threadpool
 from pydantic import BaseModel
 from starlette import status
@@ -15,12 +19,19 @@ from backend.question import (
     QuestionUpdate,
 )
 from backend.shared import ID
-from backend.storage import FileData, UploadFileDataConverter
+from backend.storage import FileData, UploadFileDataConverter, download_zip
 from backend.utils import convert_uuid
 
-from .dependencies import QuestionBookmarkDep, QuestionManagerDependency
+from .dependencies import (
+    require_question_download,
+    QuestionDownloadId,
+    QuestionBookmarkDep,
+    QuestionDownloadDep,
+    QuestionManagerDependency,
+)
 
 router = APIRouter(prefix="/questions", tags=["Questions"])
+download_router = APIRouter(tags=["Export"])
 
 
 class WriteFilePayload(BaseModel):
@@ -250,3 +261,46 @@ async def delete_file(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=f"Failed to delete question file: {e}",
         ) from e
+
+
+QuestionDownloadId = Annotated[UUID, Depends(require_question_download)]
+
+
+@download_router.post("/{question_id}/download")
+async def download_question_as_zip(
+    question_id: QuestionDownloadId,
+    downloader: QuestionDownloadDep,
+) -> Response:
+    """Download a question archive and its metadata."""
+    payload = await downloader.download(question_id)
+    return _attachment_response(
+        download_zip(payload.files, folder_name=payload.folder_name),
+        "application/zip",
+        f"{payload.folder_name}.zip",
+    )
+
+
+@download_router.post("/{question_id}/{filename}/download")
+async def download_question_file(
+    question_id: QuestionDownloadId,
+    filename: str,
+    downloader: QuestionDownloadDep,
+) -> Response:
+    """Download a single file from the question."""
+    content = await downloader.download_file(question_id, filename)
+    return _attachment_response(content, "application/octet-stream", filename)
+
+
+def _attachment_response(
+    content: bytes | bytearray, media_type: str, filename: str
+) -> Response:
+    """Return a binary attachment with an ASCII fallback for its filename."""
+    fallback = re.sub(r'[^ -~]|["\\/]', "_", filename)
+    disposition = f'attachment; filename="{fallback}"'
+    if fallback != filename:
+        disposition += f"; filename*=UTF-8''{quote(filename, safe='')}"
+    return Response(
+        content=bytes(content),
+        media_type=media_type,
+        headers={"Content-Disposition": disposition},
+    )

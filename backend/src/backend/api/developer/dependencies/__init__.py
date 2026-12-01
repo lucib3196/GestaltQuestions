@@ -3,11 +3,9 @@ from .importer import DevImporterDep
 from .profiles import DeveloperProfileDependency, get_developer_profile_service
 from .questions import (
     DevQManager,
-    ExporterDep,
     QuestionAccessDependency,
     QuestionAuthorizer,
     QuestionSharingDependency,
-    get_dev_exporter,
     get_dev_question_manager,
     get_developer_question_authorizer,
     get_question_access,
@@ -35,7 +33,6 @@ __all__ = [
     "DeveloperPublishedQuestionTablesDependency",
     "DeveloperRoleAccess",
     "DeveloperSharedQuestionTablesDependency",
-    "ExporterDep",
     "QuestionAccessDependency",
     "QuestionAuthorizer",
     "QuestionCollectionAccessAdapterDependency",
@@ -46,7 +43,6 @@ __all__ = [
     "UserLookupDependency",
     "get_collection_sharing",
     "get_dev_collection_manager",
-    "get_dev_exporter",
     "get_dev_question_manager",
     "get_developer_collection_authorizer",
     "get_developer_personal_question_tables",

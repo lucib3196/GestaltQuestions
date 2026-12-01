@@ -4,6 +4,7 @@ from uuid import UUID
 
 from sqlmodel import Session
 
+from backend.developer.model import DeveloperProfile
 from backend.question.exceptions import QuestionNotFound, QuestionValidationError
 from backend.question.models import (
     Question,
@@ -19,6 +20,7 @@ from backend.question.models import (
 from backend.question.repository.qtype import QuestionTypeRepository
 from backend.question.repository.topics import TopicRepository
 from backend.repository import SQLModelRepository
+from backend.resources.models import Resource
 
 
 class QuestionRepository(SQLModelRepository[Question, QuestionUpdate]):
@@ -94,7 +96,12 @@ class QuestionRepository(SQLModelRepository[Question, QuestionUpdate]):
     ) -> QuestionInfo:
         question = self._require_question(question_id)
         relationships = self.get_relationships(question_id)
-        developer = question.created_by
+        resource = self._session.get(Resource, question_id)
+        developer = (
+            self._session.get(DeveloperProfile, resource.owner_id)
+            if resource is not None and resource.owner_id is not None
+            else None
+        )
         user = developer.user if developer is not None else None
         institution = user.institution if user is not None else None
 
