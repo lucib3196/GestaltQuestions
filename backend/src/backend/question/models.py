@@ -9,6 +9,8 @@ from sqlalchemy import JSON, Column, Enum, ForeignKey, UniqueConstraint
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlmodel import Field as SQLField, Relationship, SQLModel
 
+from backend.resources.models import Resource
+
 # =============================================================================
 # Enums and shared fields
 # =============================================================================
@@ -244,6 +246,17 @@ class QuestionRead(QuestionBase, QuestionRelationships):
     created_by_id: UUID | None = None
     isAdaptive: bool = Field(...)
     ai_generated: bool = Field(...)
+
+    @classmethod
+    def from_question(cls, resource: Resource, question: Question) -> "QuestionRead":
+        """Build a question response from the resource and question rows."""
+        return cls(
+            **question.model_dump(),
+            status=Status(resource.status.value),
+            created_by_id=resource.owner_id,
+            topics=[topic.name for topic in question.topics],
+            qType=[question_type.name for question_type in question.qType],
+        )
 
 
 class QuestionTableRow(BaseModel):

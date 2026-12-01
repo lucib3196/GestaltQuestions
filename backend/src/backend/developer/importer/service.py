@@ -5,7 +5,7 @@ from typing import Any
 from sqlalchemy.exc import SQLAlchemyError
 from sqlmodel import Session
 
-from backend.developer.questions import DeveloperQuestionService
+from backend.question.manager.manager import QuestionManager
 from backend.question import Status
 from backend.question.importer import (
     MissingQuestionMetadataError,
@@ -17,16 +17,19 @@ from backend.question.importer import (
 from backend.question.manager.exceptions import DeveloperQuestionServiceError
 from backend.question.models import Question, QuestionSourceReference
 from backend.shared import ID
+from backend.developer.profiles import DeveloperProfileService
 
 
 class DeveloperImportService:
     def __init__(
         self,
         session: Session,
-        developer_questions: DeveloperQuestionService,
+        manager: QuestionManager,
+        profiles=DeveloperProfileService,
     ) -> None:
         self._session = session
-        self._developer_questions = developer_questions
+        self._manager = manager
+        self._profiles = profiles
 
     async def import_question(
         self,
@@ -40,8 +43,8 @@ class DeveloperImportService:
             package = importer.prepare_question(source)
             if status is not None:
                 package.question.status = status
-            return await self._developer_questions.create_question(
-                user_id=user_id,
+            return await self._manager.create_with_files(
+                actor=await self._profiles.get_profile(user_id),
                 payload=package.question,
                 files=package.files,
             )
