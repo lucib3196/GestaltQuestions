@@ -4,8 +4,7 @@ from typing import Any, TypeVar
 
 from PIL import Image, UnidentifiedImageError
 
-from backend.question import QuestionCreate
-from backend.question.schema import QuestionInfo
+from backend.question.models import QuestionCreate, QuestionInfo
 from backend.storage import FileData
 
 from .schema import QuestionPackage

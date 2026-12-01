@@ -13,6 +13,7 @@ from .utils import coerce_str_enum, normalize_list
 
 EnumMap = dict[str, type[StrEnum]]
 
+
 class QuestionSearchParamsBase(BaseModel):
     question_id: UUID | None = Field(
         default=None, description="Filter questions based on question id"

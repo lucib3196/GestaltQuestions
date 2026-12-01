@@ -1,8 +1,8 @@
 from uuid import UUID
 
 from backend.accounts.model import User
+from backend.collections.models import QuestionCollectionAccess
 from backend.developer import DeveloperProfile
-from backend.question.collections.models import QuestionCollectionAccess
 
 from .resource_access import AccessTableConfig, ResourceAccessTableExtension
 

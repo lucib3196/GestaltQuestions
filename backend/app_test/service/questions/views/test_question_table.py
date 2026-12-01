@@ -89,9 +89,7 @@ def test_search_filters_by_ai_generated(
         ai_generated=False,
     )
 
-    rows = QuestionTable(db_session).search(
-        QuestionSearchParamsBase(ai_generated=True)
-    )
+    rows = QuestionTable(db_session).search(QuestionSearchParamsBase(ai_generated=True))
 
     assert {row.question_id for row in rows} == {ai_question.id}
     assert manual_question.id not in {row.question_id for row in rows}

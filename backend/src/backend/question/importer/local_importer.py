@@ -2,7 +2,7 @@ import json
 from pathlib import Path
 from typing import Any
 
-from backend.question.schema import QuestionInfo
+from backend.question.models import QuestionInfo
 from backend.storage import FileData
 from backend.storage.filedata import normalize_filedata
 

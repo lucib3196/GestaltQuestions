@@ -15,7 +15,7 @@ from backend.api import ALL_ROUTES
 from backend.authorization.roles.repository import RoleDB
 from backend.core import get_settings, initialize_firebase_app, logger
 from backend.database import engine
-from backend.question import QuestionQTypeDB
+from backend.question.repository import QuestionTypeRepository, seed_question_types
 
 settings = get_settings()
 
@@ -74,8 +74,9 @@ async def seed_database(session: Session) -> None:
     logger.info("[Initialization] Roles Created/verified Successfully")
     await InstitutionDB(session).seed_institution()
     logger.info("[Initialization] Institution Created/verified Successfully")
-    QuestionQTypeDB(session).seed_types()
-    logger.info("[Initialization] QuestionQTypeDB Created/verified Successfully")
+    seed_question_types(QuestionTypeRepository(session))
+    session.commit()
+    logger.info("[Initialization] Question types seeded")
 
 
 ## Intializes the database

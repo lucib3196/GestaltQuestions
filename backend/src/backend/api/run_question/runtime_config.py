@@ -5,10 +5,12 @@ from starlette import status
 
 from backend.api.deps import (
     QuestionManagerDependency,
+    QuestionRepositoryDependency,
     QuestionRuntimeDBDependency,
     QuestionRuntimeSyncDependency,
 )
 from backend.question_runtime.schema import QuestionRuntimeCreate, QuestionRuntimeRead
+from backend.utils import convert_uuid
 
 router = APIRouter(
     prefix="/questions/{qid}/runtimes",
@@ -35,8 +37,9 @@ async def sync_from_files(
     qid: UUID | str,
     qm: QuestionManagerDependency,
     sync: QuestionRuntimeSyncDependency,
+    repository: QuestionRepositoryDependency,
 ):
-    question = await qm.qdb.get_question(qid)
+    question = repository.get(convert_uuid(qid))
     if not question:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
@@ -44,6 +47,6 @@ async def sync_from_files(
         )
 
     # Get the question files and prepare
-    question_files = await qm.get_question_filedata(qid)
+    question_files = await qm.storage.read_all_files(question)
     # logger.info("Question Files", question_files)
     return await sync.sync_from_files(qid, question_files)

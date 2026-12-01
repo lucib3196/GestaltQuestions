@@ -1,6 +1,12 @@
 from dataclasses import dataclass
 
 import pytest
+from backend.developer.questions import DeveloperQuestionService
+from backend.developer.questions.authorizer import DeveloperQuestionAuthorizer
+from backend.question.access.services.question_access_service import (
+    QuestionAccessService,
+)
+from backend.question.access.services.question_sharing import QuestionSharing
 from sqlmodel import Session
 
 from app_test.factories.developer_factory import (
@@ -19,17 +25,17 @@ from backend.developer.collections import (
     QuestionCollectionAccessService,
 )
 from backend.developer.profiles import DeveloperProfileService
-from backend.developer.questions import DeveloperQuestionService
-from backend.developer.questions.access import QuestionAccessService
-from backend.developer.questions.authorizer import DeveloperQuestionAuthorizer
-from backend.developer.questions.sharing import QuestionSharing
 from backend.question import Question
-from backend.question.access import QuestionAccessAdapter
 from backend.question.collections import (
     QuestionCollectionAdapter,
     QuestionCollectionService,
 )
 from backend.question.manager import QuestionManager
+from backend.resources.access.access import AccessManager
+from backend.resources.repository.repositories import (
+    ResourceAccessRepository,
+    ResourceRepository,
+)
 
 # Actor test data
 
@@ -133,23 +139,20 @@ def collection_sharing(
 
 
 @pytest.fixture
-def question_adapter(db_session: Session) -> QuestionAccessAdapter:
-    return QuestionAccessAdapter(db_session)
-
-
-@pytest.fixture
 def collection_access_reader(db_session: Session) -> QuestionCollectionAccessReader:
     return QuestionCollectionAccessReader(db_session)
 
 
 @pytest.fixture
 def developer_question_access(
+    db_session: Session,
     developer_profile_service: DeveloperProfileService,
-    question_adapter: QuestionAccessAdapter,
     collection_access_reader: QuestionCollectionAccessReader,
 ) -> QuestionAccessService:
     return QuestionAccessService(
-        adapter=question_adapter,
+        session=db_session,
+        grants=AccessManager(db_session, ResourceAccessRepository(db_session)),
+        resources=ResourceRepository(db_session),
         profile_service=developer_profile_service,
         access_reader=collection_access_reader,
     )

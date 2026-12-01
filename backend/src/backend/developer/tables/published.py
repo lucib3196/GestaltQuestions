@@ -1,37 +1,23 @@
 from collections.abc import Sequence
-
-from backend.developer.tables.base import DeveloperTables
-from backend.developer.tables.extensions import (
-    PublishedQuestionTableExtension,
-    CreatedByTableExtension,
-)
-from collections.abc import Sequence
 from uuid import UUID
 
-
-from backend.question.views.schema import QuestionSearchParamsBase, QuestionTableRowBase
-from backend.tables import Table, TableExtension
-
-
-from backend.tables import TableExtension
-
-from backend.question.views.schema import (
-    QuestionSearchParamsBase,
-    QuestionTableRowBase,
-)
-from uuid import UUID
-from backend.question.views.services.tables import QuestionTableQueryComposer
 from sqlalchemy import Subquery
-from backend.tables import TableExtension
 from sqlalchemy.sql.elements import ColumnElement
 from sqlalchemy.sql.selectable import Subquery
 from sqlmodel import col
-from backend.tables import Table
-from backend.accounts.model import Institution, User
+
+from backend.accounts.schemas import ValidInstitutions
+from backend.developer.tables.base import DeveloperTables
+from backend.developer.tables.extensions import (
+    CreatedByTableExtension,
+    PublishedQuestionTableExtension,
+)
+from backend.question.views.schema import QuestionSearchParamsBase, QuestionTableRowBase
+from backend.question.views.services.tables import QuestionTableQueryComposer
 from backend.question.views.services.tables.question_table_filters import (
     QuestionTableFilterBuilder,
 )
-from backend.accounts.schemas import ValidInstitutions
+from backend.tables import Table
 
 
 class PublishedQuestionRow(QuestionTableRowBase):
@@ -58,7 +44,7 @@ class PublishedQuestionFilterBuilder(
 
         if self.params.institution is not None:
             self.filters.append(col(subquery.c.institution) == self.params.institution)
-        return None
+        return
 
     def add_created_by_email(self, subquery: Subquery) -> None:
         email = (self.params.created_by_email or "").strip()

@@ -1,17 +1,19 @@
 import pytest
+from sqlmodel import Session
 
-from app_test.factories.question_factory import MakeQuestion
 from app_test.support.developer import DeveloperActor
 from backend.authorization import AccessLevel
+from backend.collections.models import Status as CollectionStatus
 from backend.developer import DeveloperProfile
 from backend.developer.collections import DeveloperCollectionService
-from backend.question import Status as QuestionStatus
+from backend.question import QuestionCreate, Status as QuestionStatus
 from backend.question.collections import (
     QuestionCollection,
     QuestionCollectionNotFoundError,
     QuestionCollectionService,
 )
-from backend.question.collections.models import Status as CollectionStatus
+from backend.question.manager import QuestionManager
+from backend.resources.models import ResourceStatus
 
 
 @pytest.mark.asyncio
@@ -63,7 +65,8 @@ async def test_update_collection_status_updates_linked_questions_only(
     developer_collection_service: DeveloperCollectionService,
     question_collection_service: QuestionCollectionService[DeveloperProfile],
     dev_owner: DeveloperActor,
-    make_question: MakeQuestion,
+    question_manager: QuestionManager,
+    db_session: Session,
     collection_status: CollectionStatus,
     initial_question_status: QuestionStatus,
     expected_question_status: QuestionStatus,
@@ -72,15 +75,13 @@ async def test_update_collection_status_updates_linked_questions_only(
     collection = await developer_collection_service.create_collection(
         user, title="Status propagation"
     )
-    linked_question = make_question(
+    linked_resource, linked_question = question_manager.create(
         dev_owner.profile,
-        title="Linked question",
-        status=initial_question_status,
+        QuestionCreate(title="Linked question", status=initial_question_status),
     )
-    unrelated_question = make_question(
+    unrelated_resource, unrelated_question = question_manager.create(
         dev_owner.profile,
-        title="Unrelated question",
-        status=QuestionStatus.ARCHIVED,
+        QuestionCreate(title="Unrelated question", status=QuestionStatus.ARCHIVED),
     )
     await developer_collection_service.add_question(
         user, collection.id, linked_question.id
@@ -99,6 +100,10 @@ async def test_update_collection_status_updates_linked_questions_only(
     )
     assert updated_linked.status == expected_question_status
     assert unchanged_unrelated.status == QuestionStatus.ARCHIVED
+    db_session.refresh(linked_resource)
+    db_session.refresh(unrelated_resource)
+    assert linked_resource.status is ResourceStatus(expected_question_status.value)
+    assert unrelated_resource.status is ResourceStatus.ARCHIVED
 
 
 @pytest.mark.asyncio

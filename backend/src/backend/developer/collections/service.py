@@ -2,23 +2,18 @@ from collections.abc import Sequence
 from typing import Literal
 
 from backend.accounts import User
+from backend.collections.models import (
+    CollectionCustomization,
+    QuestionCollection,
+    QuestionCollectionLink,
+    QuestionCollectionMembership,
+    QuestionCollectionRead,
+    Status,
+)
 from backend.developer.collections.actions import DeveloperCollectionAction
 from backend.developer.collections.authorizer import DeveloperCollectionAuthorizer
 from backend.developer.model import DeveloperProfile
 from backend.question import Question
-from backend.question.collections.models import (
-    QuestionCollection,
-    QuestionCollectionLink,
-    Status,
-)
-from backend.question.collections.schema import (
-    CollectionCustomization,
-    QuestionCollectionMembership,
-    QuestionCollectionRead,
-)
-from backend.question.collections.services.question_collection_reader import (
-    QuestionCollectionReader,
-)
 from backend.question.collections.services.question_collection_service import (
     _UNSET,
     QuestionCollectionService,
@@ -35,7 +30,6 @@ class DeveloperCollectionService:
     ) -> None:
         self._collections = collections
         self._authorizer = authorizer
-
 
     async def create_collection(
         self, user: User | ID, title: str, *, description: str | None = None
@@ -158,13 +152,12 @@ class DeveloperCollectionService:
         offset: int | None = None,
         limit: int | None = 10,
     ) -> Sequence[QuestionCollectionRead]:
-        results = await self._collections.search_published_collections(
+        return await self._collections.search_published_collections(
             title=title,
             offset=offset,
             limit=limit,
             method="detail-read",
         )
-        return results  # type: ignore[return-value]
 
     async def get_questions_in_collection(
         self, user: User | DeveloperProfile | ID, collection: QuestionCollection | ID
@@ -173,22 +166,3 @@ class DeveloperCollectionService:
         return self._collections.get_questions_in_collection(
             self._collections.get_collection(collection)
         )
-
-    async def _require_action(
-        self,
-        user: User | ID | DeveloperProfile,
-        collection: ID | QuestionCollection,
-        action: DeveloperCollectionAction,
-    ) -> None:
-        if action == DeveloperCollectionAction.VIEW:
-            collection_model = self._collections.get_collection(collection)
-            if collection_model.status == Status.PUBLISHED:
-                return
-        await self._authorizer.require_action(user, collection, action)
-
-    async def check_access(
-        self,
-        user: User | ID,
-        collection_id: ID,
-    ):
-        return await self._authorizer.check_access(user, collection_id)

@@ -21,7 +21,9 @@ class QuestionBookmarkService:
             )
             return self._session.exec(stmt).all()
         except SQLAlchemyError as e:
-            raise QuestionReadError(f"Failed to retrieve question bookmarks: {e}") from e
+            raise QuestionReadError(
+                f"Failed to retrieve question bookmarks: {e}"
+            ) from e
 
     async def add_bookmark(self, user_id: UUID, question_id: UUID) -> bool:
         question = self._session.get(Question, question_id)
@@ -53,6 +55,4 @@ class QuestionBookmarkService:
             return True
         except SQLAlchemyError as e:
             self._session.rollback()
-            raise QuestionReadError(
-                f"Failed to remove question bookmark: {e}"
-            ) from e
+            raise QuestionReadError(f"Failed to remove question bookmark: {e}") from e

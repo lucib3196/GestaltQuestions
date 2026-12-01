@@ -19,7 +19,6 @@ from .profiles import DeveloperProfileDependency, get_developer_profile_service
 from .questions import (
     DevQManager,
     ExporterDep,
-    QuestionAccessAdapterDependency,
     QuestionAccessDependency,
     QuestionAuthorizer,
     QuestionSharingDependency,
@@ -27,7 +26,6 @@ from .questions import (
     get_dev_question_manager,
     get_developer_question_authorizer,
     get_question_access,
-    get_question_access_adapter,
     get_question_sharing,
 )
 from .roles import DeveloperRoleAccess, get_developer_role_access
@@ -53,7 +51,6 @@ __all__ = [
     "DeveloperRoleAccess",
     "DeveloperSharedQuestionTablesDependency",
     "ExporterDep",
-    "QuestionAccessAdapterDependency",
     "QuestionAccessDependency",
     "QuestionAuthorizer",
     "QuestionCollectionAccessAdapterDependency",
@@ -74,7 +71,6 @@ __all__ = [
     "get_developer_role_access",
     "get_developer_shared_question_tables",
     "get_question_access",
-    "get_question_access_adapter",
     "get_question_collection_access",
     "get_question_collection_access_adapter",
     "get_question_collection_access_reader",

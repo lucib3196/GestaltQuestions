@@ -3,8 +3,7 @@ from sqlmodel import Session, select
 
 from backend.accounts.model import Institution, User
 from backend.developer.model import DeveloperProfile
-from backend.question.models import Question
-from backend.question.schema import QuestionTableRow
+from backend.question.models import Question, QuestionTableRow
 
 
 class QuestionQueryService:

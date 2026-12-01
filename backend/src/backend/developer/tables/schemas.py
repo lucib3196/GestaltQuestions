@@ -5,7 +5,7 @@ from uuid import UUID
 from pydantic import BaseModel, field_validator
 
 from backend.authorization import AccessLevel
-from backend.question.collections.models import Status as CollectionStatus
+from backend.collections.models import Status as CollectionStatus
 from backend.question.views.schema import QuestionTableRowBase
 from backend.question.views.utils import coerce_str_enum, normalize_list
 

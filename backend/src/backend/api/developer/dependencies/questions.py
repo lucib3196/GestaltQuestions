@@ -1,40 +1,42 @@
 from typing import Annotated
 
+from backend.developer.questions import DeveloperQuestionService
+from backend.developer.questions.authorizer import DeveloperQuestionAuthorizer
+from backend.question.access.services.question_access_service import (
+    QuestionAccessService,
+)
+from backend.question.access.services.question_sharing import QuestionSharing
 from fastapi import Depends
 
-from backend.api.dependencies import QuestionManagerDependency
+from backend.api.dependencies import (
+    QuestionManagerDependency,
+    QuestionRepositoryDependency,
+    QuestionRuntimeDBDependency,
+)
 from backend.api.dependencies.core import SessionDep
 from backend.developer.export.service import DeveloperDownloadService
-from backend.developer.questions import DeveloperQuestionService
-from backend.developer.questions.access import QuestionAccessService
-from backend.developer.questions.authorizer import DeveloperQuestionAuthorizer
-from backend.developer.questions.sharing import QuestionSharing
-from backend.question.access import QuestionAccessAdapter
 from backend.question.export import QuestionDownload
-from backend.question.reader import QuestionReader
+from backend.resources.access.access import AccessManager
+from backend.resources.repository.repositories import (
+    ResourceAccessRepository,
+    ResourceRepository,
+)
 
 from .collections import QuestionCollectionAccessReaderDependency
 from .profiles import DeveloperProfileDependency
 
 
-def get_question_access_adapter(session: SessionDep) -> QuestionAccessAdapter:
-    return QuestionAccessAdapter(session)
-
-
-QuestionAccessAdapterDependency = Annotated[
-    QuestionAccessAdapter,
-    Depends(get_question_access_adapter),
-]
-
-
 def get_question_access(
-    adapter: QuestionAccessAdapterDependency,
+    session: SessionDep,
     profile: DeveloperProfileDependency,
     access_reader: QuestionCollectionAccessReaderDependency,
 ) -> QuestionAccessService:
+    """Build question access around the resource access tables."""
     return QuestionAccessService(
-        adapter,
-        profile,
+        session=session,
+        grants=AccessManager(session, ResourceAccessRepository(session)),
+        resources=ResourceRepository(session),
+        profile_service=profile,
         access_reader=access_reader,
     )
 
@@ -94,13 +96,15 @@ DevQManager = Annotated[
 
 
 def get_dev_exporter(
-    session: SessionDep,
     question_manager: QuestionManagerDependency,
     authorizer: QuestionAuthorizer,
+    repository: QuestionRepositoryDependency,
+    runtime_db: QuestionRuntimeDBDependency,
 ) -> DeveloperDownloadService:
     downloader = QuestionDownload(
-        reader=QuestionReader(session),
         question_manager=question_manager,
+        repository=repository,
+        runtime_db=runtime_db,
     )
     return DeveloperDownloadService(
         authorizer=authorizer,

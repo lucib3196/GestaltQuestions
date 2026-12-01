@@ -1,0 +1,80 @@
+from uuid import uuid4
+
+import pytest
+
+from app_test.factories.developer_factory import MakeDeveloperProfile
+from app_test.factories.question_factory import MakeQuestion
+from app_test.factories.user_factory import MakeUser
+from app_test.support.developer import DeveloperActor
+from backend.accounts import Role, UserRoles, ValidInstitutions
+from backend.question import QuestionNotFound, QuestionRepository
+from backend.utils import convert_uuid
+
+
+@pytest.fixture
+def owner(
+    make_user: MakeUser, make_developer_profile: MakeDeveloperProfile
+) -> DeveloperActor:
+    user = make_user(
+        email="dev1@gmail.com",
+        roles=[Role(name=UserRoles.DEVELOPER.value)],
+        institution=ValidInstitutions.UCR,
+    )
+    profile = make_developer_profile(user)
+    return DeveloperActor(user=user, profile=profile)
+
+
+def test_to_info_includes_expected_fields(
+    question_repository: QuestionRepository,
+    make_question: MakeQuestion,
+) -> None:
+    question = make_question(title="Reader Question")
+
+    data = question_repository.to_info(convert_uuid(question.id))
+
+    assert data.id == question.id
+    assert data.title == "Reader Question"
+    assert data.topic == ["math"]
+    assert data.qType == ["mc"]
+    assert data.createdBy == ""
+    assert data.institution == ""
+    assert data.codelang == []
+
+
+def test_to_info_includes_owner_fields(
+    question_repository: QuestionRepository,
+    make_question: MakeQuestion,
+    owner: DeveloperActor,
+) -> None:
+    question = make_question(owner.profile, title="Owned Reader Question")
+
+    data = question_repository.to_info(convert_uuid(question.id))
+
+    assert data.id == question.id
+    assert data.title == "Owned Reader Question"
+    assert data.createdBy == "dev1@gmail.com"
+    assert data.institution == ValidInstitutions.UCR
+
+
+def test_to_read_includes_relationship_names(
+    question_repository: QuestionRepository,
+    make_question: MakeQuestion,
+) -> None:
+    question = make_question(title="Projected Question")
+
+    data = question_repository.to_read(convert_uuid(question.id))
+
+    assert data.id == question.id
+    assert data.title == question.title
+    assert data.topics == ["math"]
+    assert data.qType == ["mc"]
+
+
+@pytest.mark.parametrize("method", ["to_info", "to_read"])
+def test_projection_raises_not_found_for_missing_id(
+    question_repository: QuestionRepository, method: str
+) -> None:
+    missing_id = uuid4()
+
+    with pytest.raises(QuestionNotFound, match=str(missing_id)):
+        getattr(question_repository, method)(missing_id)

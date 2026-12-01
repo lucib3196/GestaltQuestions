@@ -1,21 +1,21 @@
 from collections.abc import Sequence
 from uuid import UUID
 
-from fastapi import APIRouter, HTTPException
-from starlette import status
-
-from backend.api.dependencies.users import CurrentUser
-from backend.authorization import AccessPolicyError, ResourceAccessRevokeResult
-from backend.question.access.exceptions import QuestionAccessError
-from backend.question.access.models import QuestionAccess
 from backend.question.access.schema import (
     QuestionAccessDetailRead,
     QuestionAccessRead,
     ShareQuestionAccessPayload,
     ShareQuestionBatchResult,
+    ShareQuestionFailure,
     ShareQuestionsWithUsersPayload,
     UpdateQuestionAccessPayload,
 )
+from fastapi import APIRouter, HTTPException
+from starlette import status
+
+from backend.api.dependencies.users import CurrentUser
+from backend.authorization import AccessPolicyError, ResourceAccessRevokeResult
+from backend.resources.models import ResourceAccess
 from backend.shared import ID
 
 from .dependencies import QuestionAccessDependency, QuestionSharingDependency
@@ -29,7 +29,7 @@ router = APIRouter(
 @router.get("/shared-with-me", response_model=list[QuestionAccessRead])
 async def get_shared_with_me(
     current_user: CurrentUser, question_sharing: QuestionSharingDependency
-) -> Sequence[QuestionAccess]:
+) -> Sequence[ResourceAccess]:
     try:
         return await question_sharing.list_shared_with_me(current_user)
     except AccessPolicyError as e:
@@ -52,7 +52,7 @@ async def list_question_access_details(
         return await question_access.list_resource_access_details(
             qid, owner=current_user
         )
-    except QuestionAccessError as e:
+    except AccessPolicyError as e:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=str(e),
@@ -67,7 +67,7 @@ async def list_question_access_details(
 @router.get("/shared-by-me", response_model=list[QuestionAccessRead])
 async def get_shared_by_me(
     current_user: CurrentUser, question_sharing: QuestionSharingDependency
-) -> Sequence[QuestionAccess]:
+) -> Sequence[ResourceAccess]:
     try:
         return await question_sharing.list_shared_by_me(current_user)
     except AccessPolicyError as e:
@@ -87,7 +87,7 @@ async def check_access(
     current_user: CurrentUser,
     question_access: QuestionAccessDependency,
     qid: UUID | str,
-) -> QuestionAccess:
+) -> ResourceAccess | QuestionAccessRead:
     try:
         access = await question_access.retrieve_access(current_user, qid)
         if not access:
@@ -111,7 +111,7 @@ async def share_question(
     current_user: CurrentUser,
     question_sharing: QuestionSharingDependency,
     payload: ShareQuestionAccessPayload,
-) -> QuestionAccess:
+) -> ResourceAccess:
     """Updating is the safer version for this"""
     try:
         return await question_sharing.update_user_access(
@@ -141,14 +141,15 @@ async def share_questions_with_users(
     current_user: CurrentUser,
     question_sharing: QuestionSharingDependency,
     payload: ShareQuestionsWithUsersPayload,
-) -> ShareQuestionBatchResult:
+) -> dict[str, list[ResourceAccess] | list[ShareQuestionFailure]]:
     try:
-        return await question_sharing.share_questions_with_users(
+        shared, failed = await question_sharing.share_questions_with_users(
             current_user,
             payload.question_ids,
             payload.target_user_ids,
             payload.level,
         )
+        return {"shared": shared, "failed": failed}
     except AccessPolicyError as e:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
@@ -171,7 +172,7 @@ async def update_question_share(
     current_user: CurrentUser,
     question_sharing: QuestionSharingDependency,
     payload: UpdateQuestionAccessPayload,
-) -> QuestionAccess:
+) -> ResourceAccess:
     try:
         return await question_sharing.update_user_access(
             current_user,
