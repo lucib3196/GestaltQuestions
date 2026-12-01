@@ -1,11 +1,11 @@
 from uuid import UUID
 
-from backend.resources.models import ResourceAccess
 from sqlalchemy.sql import Select
 from sqlalchemy.sql.selectable import Subquery
 from sqlmodel import col
 
 from backend.authorization import AccessLevel
+from backend.resources.models import ResourceAccess
 from backend.tables import TableExtension
 
 

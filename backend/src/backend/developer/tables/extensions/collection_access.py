@@ -3,6 +3,7 @@ from uuid import UUID
 from backend.accounts.model import User
 from backend.developer import DeveloperProfile
 from backend.resources.models import ResourceAccess
+
 from .resource_access import AccessTableConfig, ResourceAccessTableExtension
 
 collection_access_config = AccessTableConfig(

@@ -9,6 +9,7 @@ from sqlalchemy.sql import Select
 from sqlalchemy.sql.selectable import Subquery
 from sqlmodel import col
 
+from backend.collections.models import QuestionCollection, QuestionCollectionLink
 from backend.developer import DeveloperProfile
 from backend.developer.tables.extensions.collection_access import (
     CollectionAccessTableExtension,
@@ -17,7 +18,6 @@ from backend.developer.tables.schemas import (
     SharedByMeCollectionTableRow,
     SharedWithMeCollectionTableRow,
 )
-from backend.collections.models import QuestionCollection, QuestionCollectionLink
 from backend.tables import TableExtension
 from backend.tables.exceptions import TableExecutionError, TableRowValidationError
 

@@ -3,6 +3,7 @@ from collections.abc import Sequence
 from fastapi import APIRouter, HTTPException
 from starlette import status
 
+from backend.api.collections.dependencies import CollectionManagerDep
 from backend.api.dependencies.users import CurrentUser
 from backend.developer.exceptions import DeveloperAccessDenied, DeveloperProfileError
 from backend.developer.tables.published import (
@@ -15,7 +16,7 @@ from backend.developer.tables.schemas import (
     SharedWithMeQuestionTableRow,
 )
 from backend.question.views.schema import QuestionSearchParams
-from backend.api.collections.dependencies import CollectionManagerDep
+
 from .dependencies import (
     DeveloperPersonalQuestionTablesDependency,
     DeveloperProfileDependency,

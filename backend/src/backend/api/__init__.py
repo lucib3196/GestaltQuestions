@@ -1,13 +1,13 @@
 from backend.api.accounts.users import user_routes
+from backend.api.collections.router import router as collection_router
 from backend.api.developer.router import router as dev_router
 from backend.api.general import routes as general_routes
 from backend.api.health import health_routes
 from backend.api.langchain.langchain import router as agent_router
+from backend.api.questions.router import router as question_router
+from backend.api.resources.resource_access import router as resource_access_router
 from backend.api.run_question import RUNTIME_ROUTES
 from backend.api.threads import router as chat_router
-from backend.api.questions.router import router as question_router
-from backend.api.collections.router import router as collection_router
-from backend.api.resources.resource_access import router as resource_access_router
 
 ALL_ROUTES = [
     *user_routes,

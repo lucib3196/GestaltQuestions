@@ -2,13 +2,11 @@ from uuid import UUID
 
 from fastapi import APIRouter, HTTPException
 from starlette import status
+
+from backend.api.deps import QuestionRuntimeDBDependency, QuestionRuntimeSyncDependency
 from backend.api.questions.dependencies import (
     QuestionManagerDependency,
     QuestionRepositoryDependency,
-)
-from backend.api.deps import (
-    QuestionRuntimeDBDependency,
-    QuestionRuntimeSyncDependency,
 )
 from backend.question_runtime.schema import QuestionRuntimeCreate, QuestionRuntimeRead
 from backend.utils import convert_uuid
