@@ -3,6 +3,7 @@ from contextlib import contextmanager
 from uuid import UUID
 
 from pydantic import BaseModel
+from sqlalchemy.sql.elements import ColumnElement
 from sqlmodel import Session, col, select
 
 from backend.interfaces.repository import Repository
@@ -10,7 +11,7 @@ from backend.resources.exceptions import (
     ResourceAccessDenied,
     ResourceAccessValidationError,
 )
-from backend.resources.models import AccessLevel, Resource, ResourceAccess
+from backend.resources.models import AccessLevel, Resource, ResourceAccess, ResourceType
 from backend.resources.types import Actor
 
 
@@ -127,6 +128,37 @@ class AccessManager[ActorT: Actor]:
                     self._access.delete(grant)
                     removed = True
             return removed
+
+    def list_shared_by_me(
+        self, actor: ActorT, *, resource_type: ResourceType | None = None
+    ) -> list[tuple[ResourceAccess, ResourceType]]:
+        """List direct grants issued by the actor."""
+        return self._list_shares(
+            col(ResourceAccess.granted_by_id) == actor.id, resource_type
+        )
+
+    def list_shared_with_me(
+        self, actor: ActorT, *, resource_type: ResourceType | None = None
+    ) -> list[tuple[ResourceAccess, ResourceType]]:
+        """List direct grants received by the actor."""
+        return self._list_shares(
+            col(ResourceAccess.granted_to_id) == actor.id, resource_type
+        )
+
+    def _list_shares(
+        self, condition: ColumnElement[bool], resource_type: ResourceType | None
+    ) -> list[tuple[ResourceAccess, ResourceType]]:
+        """Load matching grants alongside their resource types."""
+        stmt = (
+            select(ResourceAccess, col(Resource.type))
+            .join(Resource, col(Resource.id) == col(ResourceAccess.resource_id))
+            .where(condition)
+            .order_by(col(ResourceAccess.created_at).desc(), col(ResourceAccess.id))
+        )
+        if resource_type is not None:
+            stmt = stmt.where(col(Resource.type) == resource_type)
+
+        return [(grant, kind) for grant, kind in self._session.exec(stmt)]
 
     def _save_grants(
         self,
