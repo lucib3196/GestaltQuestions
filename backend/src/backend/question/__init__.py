@@ -34,7 +34,6 @@ from backend.question.models import (
     UpdateFile,
 )
 from backend.question.repository import QuestionRepository, QuestionTypeRepository
-from backend.question.services.question_table import QuestionQueryService
 
 __all__ = [
     "QType",
@@ -50,7 +49,6 @@ __all__ = [
     "QuestionNotFound",
     "QuestionPathError",
     "QuestionQTypeLink",
-    "QuestionQueryService",
     "QuestionRead",
     "QuestionReadError",
     "QuestionRelationships",
