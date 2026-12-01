@@ -1,47 +1,69 @@
 from collections.abc import Sequence
 from uuid import UUID
 
-from sqlalchemy.exc import SQLAlchemyError
 from sqlmodel import Session, col, select
 
 from backend.collections.models import (
     QuestionCollection,
     QuestionCollectionLink,
-    QuestionCollectionRead,
     QuestionCollectionUpdate,
 )
 from backend.question import Question
-from backend.question.models import Question
 from backend.repository import SQLModelRepository
 
 
 class CollectionRepository(
     SQLModelRepository[QuestionCollection, QuestionCollectionUpdate]
 ):
+    """Persist collections and their question memberships."""
+
     def __init__(self, session: Session) -> None:
+        """Bind the repository to the caller's session."""
         super().__init__(session, QuestionCollection)
 
-    def get_questions_in_collection(self, collection_id: UUID) -> Sequence[Question]:
-        try:
-            stmt = (
-                select(Question)
-                .join(
-                    QuestionCollectionLink,
-                    col(QuestionCollectionLink.question_id == Question.id),
-                )
-                .where(QuestionCollectionLink.collection_id == collection_id)
-            )
-            return self._session.exec(stmt).all()
-        except SQLAlchemyError as e:
-            raise Exception(f"Failed to fetch {e}") from e
-
-    def to_read(self, collection_id: UUID):
-        collection = self.get(collection_id)
-        if not collection:
-            raise ValueError("Failed to get collection")
-        questions = self.get_questions_in_collection(collection)
-        question_ids = [q.id for q in questions if q.id is not None]
-        return QuestionCollectionRead.from_collection(
-            collection=collection,
-            question_ids=question_ids,
+    def add_question(
+        self, collection_id: UUID, question_id: UUID
+    ) -> QuestionCollectionLink:
+        """Stage a question membership for insertion."""
+        link = QuestionCollectionLink(
+            collection_id=collection_id,
+            question_id=question_id,
         )
+        self._session.add(link)
+        return link
+
+    def remove_question(self, collection_id: UUID, question_id: UUID) -> bool:
+        """Stage deletion of a membership and report whether it existed."""
+        link = self._session.get(
+            QuestionCollectionLink,
+            {"collection_id": collection_id, "question_id": question_id},
+        )
+        if link is None:
+            return False
+
+        self._session.delete(link)
+        return True
+
+    def get_questions_in_collection(self, collection_id: UUID) -> Sequence[Question]:
+        """Return the questions linked to a collection."""
+        stmt = (
+            select(Question)
+            .join(
+                QuestionCollectionLink,
+                col(QuestionCollectionLink.question_id) == col(Question.id),
+            )
+            .where(col(QuestionCollectionLink.collection_id) == collection_id)
+        )
+        return self._session.exec(stmt).all()
+
+    def reconstruct_path(self, collection: QuestionCollection) -> str:
+        parts: list[str] = []
+        current: QuestionCollection | None = collection
+
+        while current is not None:
+            parts.append(current.title)
+            if current.parent_id is None:
+                break
+            current = self.get_collection(current.parent_id)
+
+        return "->".join(reversed(parts))
