@@ -9,7 +9,7 @@ from sqlmodel import Session, col, select
 
 from backend.interfaces.repository import Repository
 from backend.resources.authorizer.authorizer import ResourceAuthorizer
-from backend.resources.exceptions import ResourceAccessDenied, ResourceNotFound
+from backend.resources.exceptions import ResourceNotFound
 from backend.resources.models import Resource, ResourceStatus, ResourceType
 from backend.resources.types import Actor, ResourceSubtype
 
