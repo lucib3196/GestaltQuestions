@@ -1,5 +1,5 @@
 from __future__ import annotations
-
+from uuid import UUID
 from typing import Any
 
 from sqlalchemy.exc import SQLAlchemyError
@@ -17,7 +17,6 @@ from backend.question.importer import (
 from backend.question.manager.exceptions import DeveloperQuestionServiceError
 from backend.question.manager.manager import QuestionManager
 from backend.question.models import Question, QuestionSourceReference
-from backend.shared import ID
 
 
 class QuestionImportService:
@@ -33,7 +32,7 @@ class QuestionImportService:
 
     async def import_question(
         self,
-        user_id: ID,
+        user_id: UUID,
         importer: QuestionImporter,
         source: Any,
         status: Status | None = Status.DRAFT,
@@ -86,7 +85,7 @@ class QuestionImportService:
 
     async def import_zip_question(
         self,
-        user_id: ID,
+        user_id: UUID,
         content: bytes,
         status: Status | None = Status.DRAFT,
     ) -> Question:

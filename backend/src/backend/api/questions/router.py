@@ -4,7 +4,7 @@ from collections.abc import Sequence
 from typing import Annotated
 from urllib.parse import quote
 from uuid import UUID
-
+from backend.question.models import Question
 from fastapi import APIRouter, Depends, HTTPException, Response, UploadFile
 from fastapi.concurrency import run_in_threadpool
 from starlette import status
@@ -28,10 +28,14 @@ from .dependencies import (
     QuestionDownloadId,
     QuestionManagerDependency,
     require_question_download,
+    QuestionImporterDependency
+    
 )
+from backend.resources.models import ResourceStatus
 
 router = APIRouter(prefix="/questions", tags=["Questions"])
 download_router = APIRouter(tags=["Export"])
+import_router = APIRouter(tags=["Import"])
 
 
 @router.get("/bookmarks", response_model=list[str])
@@ -285,6 +289,9 @@ async def download_question_file(
     return _attachment_response(content, "application/octet-stream", filename)
 
 
+
+
+
 def _attachment_response(
     content: bytes | bytearray, media_type: str, filename: str
 ) -> Response:
@@ -298,3 +305,35 @@ def _attachment_response(
         media_type=media_type,
         headers={"Content-Disposition": disposition},
     )
+
+
+@router.post("/zip", status_code=status.HTTP_201_CREATED)
+async def import_zip_question(
+    actor: DeveloperActorDep,
+    importer: QuestionImporterDependency,
+    file: UploadFile,
+    question_status: ResourceStatus | None = ResourceStatus.DRAFT,
+) -> Question:
+    try:
+        filename = file.filename or ""
+        if not filename.endswith(".zip"):
+            raise ValueError("Expected a .zip file")
+
+        content = await file.read()
+        if not content:
+            raise ValueError("Zip file is empty")
+
+        return await importer.import_zip_question(
+            user_id=actor.id,
+            content=content,
+            status=question_status,
+        )
+    except Exception as e:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Failed to import zip question: {e}",
+        ) from e
+
+
+router.add_route(download_router)
+router.add_route(import_router)
