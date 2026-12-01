@@ -1,6 +1,4 @@
-
 from .profiles import DeveloperProfileDependency, get_developer_profile_service
-
 from .roles import DeveloperRoleAccess, get_developer_role_access
 from .tables import (
     DeveloperPersonalQuestionTablesDependency,
