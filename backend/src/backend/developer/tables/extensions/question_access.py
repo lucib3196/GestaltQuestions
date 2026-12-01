@@ -2,12 +2,12 @@ from uuid import UUID
 
 from backend.accounts.model import User
 from backend.developer import DeveloperProfile
-from backend.question.access import QuestionAccess
+from backend.resources.models import ResourceAccess
 
 from .resource_access import AccessTableConfig, ResourceAccessTableExtension
 
 question_access_config = AccessTableConfig(
-    access_model=QuestionAccess,
+    access_model=ResourceAccess,
     subject_model=DeveloperProfile,
     user_model=User,
     resource_id_attr="question_id",
@@ -16,7 +16,7 @@ question_access_config = AccessTableConfig(
 
 
 class QuestionAccessTableExtension(
-    ResourceAccessTableExtension[QuestionAccess, DeveloperProfile, User]
+    ResourceAccessTableExtension[ResourceAccess, DeveloperProfile, User]
 ):
     """Adds shared access metadata to question table queries."""
 

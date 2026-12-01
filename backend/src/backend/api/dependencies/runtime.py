@@ -8,7 +8,7 @@ from backend.question_runtime.service.runtime_sync import QuestionRunTimeSyncSer
 from backend.sandbox_client import SandboxClient
 
 from .core import SessionDep, SettingDependency
-from .questions import QuestionManagerDependency
+from backend.api.questions.dependencies import QuestionManagerDependency
 
 
 def get_sandbox(app_settings: SettingDependency) -> SandboxClient:

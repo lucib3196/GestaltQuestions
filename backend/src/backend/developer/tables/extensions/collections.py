@@ -4,7 +4,7 @@ from sqlalchemy.sql import Select
 from sqlalchemy.sql.selectable import Subquery
 from sqlmodel import col
 
-from backend.question.collections import QuestionCollection, QuestionCollectionLink
+from backend.collections.models import QuestionCollection, QuestionCollectionLink
 from backend.tables import TableExtension
 
 
