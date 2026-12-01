@@ -4,7 +4,7 @@ from collections.abc import Sequence
 from typing import Annotated
 from urllib.parse import quote
 from uuid import UUID
-from backend.question.models import Question
+
 from fastapi import APIRouter, Depends, HTTPException, Response, UploadFile
 from fastapi.concurrency import run_in_threadpool
 from starlette import status
@@ -18,6 +18,8 @@ from backend.question import (
     QuestionReadError,
     QuestionUpdate,
 )
+from backend.question.models import Question
+from backend.resources.models import ResourceStatus
 from backend.shared import ID
 from backend.storage import FileData, UploadFileDataConverter, download_zip
 from backend.utils import convert_uuid
@@ -26,12 +28,10 @@ from .dependencies import (
     QuestionBookmarkDep,
     QuestionDownloadDep,
     QuestionDownloadId,
+    QuestionImporterDependency,
     QuestionManagerDependency,
     require_question_download,
-    QuestionImporterDependency
-    
 )
-from backend.resources.models import ResourceStatus
 
 router = APIRouter(prefix="/questions", tags=["Questions"])
 download_router = APIRouter(tags=["Export"])
@@ -287,9 +287,6 @@ async def download_question_file(
     """Download a single file from the question."""
     content = await downloader.download_file(question_id, filename)
     return _attachment_response(content, "application/octet-stream", filename)
-
-
-
 
 
 def _attachment_response(

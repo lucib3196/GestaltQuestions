@@ -1,6 +1,7 @@
 from __future__ import annotations
-from uuid import UUID
+
 from typing import Any
+from uuid import UUID
 
 from sqlalchemy.exc import SQLAlchemyError
 from sqlmodel import Session

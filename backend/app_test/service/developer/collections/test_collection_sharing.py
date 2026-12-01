@@ -1,4 +1,8 @@
 import pytest
+from backend.api.developer.collections import (
+    CollectionQuestionPayload,
+    add_question_to_collection,
+)
 from backend.authorization.resources import (
     ResourceAccessDenied,
     ResourceAccessValidationError,
@@ -12,10 +16,6 @@ from sqlmodel import Session
 
 from app_test.factories.question_factory import MakeQuestion
 from app_test.support.developer import DeveloperActor
-from backend.api.developer.collections import (
-    CollectionQuestionPayload,
-    add_question_to_collection,
-)
 from backend.authorization import AccessLevel
 from backend.authorization.profiles import ProfileAccessDenied
 from backend.developer.profiles import DeveloperProfileService
