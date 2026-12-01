@@ -174,33 +174,15 @@ class ResourceManager[
     ) -> tuple[Resource, RecordT]:
         """Authorize the operation or action before loading the subtype."""
         resource = self._require_resource(resource_id)
-        authorizer = self._require_authorizer(resource_id)
 
         if operation is not None and action is None:
-            authorizer.require_operation(actor, resource_id, operation)
+            self._authorizer.require_operation(actor, resource_id, operation)
         elif action is not None and operation is None:
-            authorizer.require_action(actor, resource_id, action)
+            self._authorizer.require_action(actor, resource_id, action)
         else:
             raise ValueError("Pass exactly one resource operation or action")
 
         return resource, self._require_record(resource_id)
-
-    def _require_resource(self, resource_id: UUID) -> Resource:
-        """Load a resource of the expected type or raise if absent."""
-        resource = self._find_resource(resource_id)
-        if resource is None:
-            raise ResourceNotFound(str(resource_id))
-        return resource
-
-    def _require_authorizer(
-        self, resource_id: UUID
-    ) -> ResourceAuthorizer[ActorT, ActionT]:
-        """Return the configured authorizer or deny the operation."""
-        if self._authorizer is None:
-            raise ResourceAccessDenied(
-                reason="No resource authorizer configured", resource_id=str(resource_id)
-            )
-        return self._authorizer
 
     def _require_record(self, resource_id: UUID) -> RecordT:
         """Load the subtype record or raise if absent."""
@@ -209,12 +191,19 @@ class ResourceManager[
             raise ResourceNotFound(str(resource_id))
         return record
 
-    def _find_resource(self, resource_id: UUID) -> Resource | None:
+    def _get_resource(self, resource_id: UUID) -> Resource | None:
         """Find a resource of the type handled by this manager."""
         resource = self._resources.get(resource_id)
         if resource is not None and resource.type == self._resource_type:
             return resource
         return None
+
+    def _require_resource(self, resource_id: UUID) -> Resource:
+        """Load a resource of the expected type or raise if absent."""
+        resource = self._get_resource(resource_id)
+        if resource is None:
+            raise ResourceNotFound(str(resource_id))
+        return resource
 
     @contextmanager
     def _rollback_on_error(self) -> Generator[None]:
