@@ -1,273 +1,226 @@
-from typing import Any, Literal, overload
+from contextlib import ExitStack
+from typing import Any
+from uuid import UUID
+
+from sqlmodel import Session
 
 from backend.core import logger
+from backend.developer import DeveloperProfile, DeveloperProfileError
+from backend.question.manager.authorizer import QuestionAction, QuestionAuthorizer
 from backend.question.manager.exceptions import (
-    InvalidQuestionDataError,
-    MissingQuestionDataError,
-    QuestionCopyFailure,
     QuestionCreationError,
-    QuestionDeletionError,
     QuestionManagerException,
-    QuestionNotFound,
-    QuestionUpdateError,
 )
 from backend.question.models import Question
-from backend.question.schema import QuestionCreate, QuestionRead, QuestionUpdate
-from backend.question.services.question import QuestionDB
+from backend.question.repository import QuestionRepository
+from backend.question.schema import QuestionCreate, QuestionUpdate, Status
 from backend.question.storage import (
     QuestionStorage,
     QuestionStorageException,
     StorageDirectoryNotFoundError,
-    StoragePathNotFoundError,
 )
-from backend.shared import ID
+from backend.resources.manager.manager import ResourceManager
+from backend.resources.models import Resource, ResourceStatus, ResourceType
+from backend.resources.repository.repositories import ResourceRepository
 from backend.storage import FileData
 from backend.utils import safe_dir_name
 
 
-class QuestionManager:
-    """Coordinate question database records with their backing storage files."""
+class QuestionManager(
+    ResourceManager[
+        DeveloperProfile,
+        Question,
+        QuestionCreate,
+        QuestionUpdate,
+        QuestionAction,
+    ]
+):
+    """Manage questions and their files through the shared resource lifecycle."""
 
-    def __init__(self, storage: QuestionStorage, qdb: QuestionDB) -> None:
-        """Create a manager backed by a storage implementation and question DB."""
+    # Public methods
 
-        self.qdb = qdb
+    def __init__(
+        self,
+        session: Session,
+        storage: QuestionStorage,
+        repository: QuestionRepository,
+        resources: ResourceRepository,
+        authorizer: QuestionAuthorizer,
+    ) -> None:
+        """Configure question persistence, storage, and authorization."""
+        super().__init__(
+            session=session,
+            resources=resources,
+            records=repository,
+            authorizer=authorizer,
+            resource_type=ResourceType.QUESTION,
+        )
+        self._questions = repository
         self.storage = storage
-        logger.debug("QuestionManager initialized with %s", storage.__class__.__name__)
 
-    async def create_question(
+    def stage_create(
         self,
-        qdata: QuestionCreate,
-        storage_base_path: str,
-        files: list[FileData] | None = None,
-    ) -> Question:
-        """Create a question record and optionally save its initial files.
+        actor: DeveloperProfile,
+        payload: QuestionCreate,
+        *,
+        resource_id: UUID | None = None,
+    ) -> tuple[Resource, Question]:
+        """Stage question metadata while leaving commit and rollback to the caller."""
+        if not actor.storage_path:
+            raise DeveloperProfileError(
+                "retrieve storage path",
+                str(actor.id),
+                "Developer profile storage path is not set",
+            )
+        resource, question = super().stage_create(
+            actor, payload, resource_id=resource_id
+        )
+        question.storage_path = self._build_storage_path(
+            actor.storage_path, question.title, resource.id
+        )
+        question.created_by_id = actor.id
+        question.status = payload.status or Status.DRAFT
+        resource.status = ResourceStatus(question.status.value)
+        self._session.flush()
+        return resource, question
 
-        If file storage fails after the database record is created, the manager
-        rolls back the newly created question and any files saved in this call.
-        """
-        question: Question | None = None
+    async def create_with_files(
+        self, actor: DeveloperProfile, payload: QuestionCreate, files: list[FileData]
+    ) -> tuple[Resource, Question]:
+        """Create a question and remove its uploaded files if the commit fails."""
         saved_files: list[str] = []
-
         try:
-            qdata = self._validate_question_data(qdata)
-            question = await self.qdb.create_question(qdata)
-
-            question_slug = safe_dir_name(
-                question.title or "Untitled Question", max_length=80
-            )
-            storage_path = (
-                f"{storage_base_path.rstrip('/')}/questions/"
-                f"{question_slug}_{str(question.id)[:8]}/"
-            )
-            question = await self.qdb.set_question_path(question.id, path=storage_path)
-
-            if not question.storage_path:
-                raise StoragePathNotFoundError(str(question.id))
-            if files:
+            with self._rollback_on_error():
+                resource, question = self.stage_create(actor, payload)
                 saved_files = await self.storage.upload_files(question, files)
-            logger.info("Created question %s", question.id)
-            return question
-        except (QuestionManagerException, QuestionStorageException):
-            if question is not None:
+                self._session.commit()
+            return resource, question
+        except Exception as error:
+            rollback_error = self.storage.rollback_saved_files(saved_files)
+            if rollback_error is not None:
                 logger.warning(
-                    "Rolling back question %s after create failure", question.id
+                    "Failed to remove uploaded question files: %s", rollback_error
                 )
-                await self._rollback_created_question(question, saved_files)
-            raise
-        except Exception as e:
-            if question is not None:
-                logger.warning(
-                    "Rolling back question %s after unexpected create failure",
-                    question.id,
-                )
-                await self._rollback_created_question(question, saved_files)
-            raise QuestionCreationError("database or storage error", str(e)) from e
+            if isinstance(
+                error,
+                (
+                    DeveloperProfileError,
+                    QuestionManagerException,
+                    QuestionStorageException,
+                ),
+            ):
+                raise
+            raise QuestionCreationError(
+                "database or storage error", str(error)
+            ) from error
 
-    @overload
-    async def get_question(
+    def edit(
         self,
-        qid: ID,
-        method: Literal["default"] = "default",
-    ) -> Question: ...
-
-    @overload
-    async def get_question(
-        self,
-        qid: ID,
-        method: Literal["full"],
-    ) -> QuestionRead: ...
-
-    async def get_question(
-        self, qid: ID, method: Literal["default", "full"] = "default"
-    ) -> Question | QuestionRead:
-        if method == "default":
-            q = await self.qdb.get_question(qid)
-        elif method == "full":
-            q = await self.qdb.get_question_data(qid)
-        else:
-            raise ValueError("Method {method} is not allowed for method get_question")
-        if not q:
-            raise QuestionNotFound(str(qid))
-        return q
-
-    async def copy_question(self, qid: ID, storage_base_path: str) -> Question:
-        try:
-            question = await self.qdb.get_question_data(qid)
-            qdata = QuestionCreate(
-                topics=question.topics,
-                qType=question.qType,
-                title=f"{question.title}_copy",
-                ai_generated=question.ai_generated,
-                isAdaptive=question.isAdaptive,
+        actor: DeveloperProfile,
+        resource_id: UUID,
+        update: QuestionUpdate | None = None,
+        *,
+        status: ResourceStatus | None = None,
+    ) -> tuple[Resource, Question]:
+        """Authorize an edit and keep question and resource statuses in sync."""
+        if status is not None:
+            update = (update or QuestionUpdate()).model_copy(
+                update={"status": Status(status.value)}
             )
-            qfiles = await self.storage.get_filedata(qid)
-            return await self.create_question(
-                qdata, storage_base_path=storage_base_path, files=qfiles
-            )
-        except (QuestionManagerException, QuestionStorageException):
-            raise
-        except Exception as e:
-            raise QuestionCopyFailure(
-                reason="Failed to copy question ", details=str(e)
-            ) from e
+        elif update is not None and update.status is not None:
+            status = ResourceStatus(update.status.value)
+        return super().edit(actor, resource_id, update, status=status)
 
-    async def update_question_meta(
-        self, id: ID, update: QuestionUpdate
-    ) -> QuestionRead:
-        """Update database-backed question metadata and relationship fields."""
-        try:
-            logger.debug("Updating question metadata for %s", id)
-            return await self.qdb.update_question(id, update)
-        except (QuestionManagerException, QuestionStorageException):
-            raise
-        except Exception as e:
-            raise QuestionUpdateError(question_id=str(id), reason=str(e)) from e
-
-    async def delete_question(self, qid: ID) -> bool:
-        """Delete a question record and its storage directory.
-
-        Storage files are snapshotted first so they can be restored if the
-        storage delete succeeds but the database delete fails.
-        """
-        storage_path = ""
-        storage_snapshot: list[FileData] = []
-
-        # First delete the directory
-        try:
-            logger.debug("Deleting question %s", qid)
-            storage_path = await self.get_storage_path(qid)
-            storage_snapshot = self.storage.snapshot_dir(storage_path)
-            self.storage.delete_dir(storage_path)
-        except StorageDirectoryNotFoundError:
-            print("Directory does not exist cannot delete the question")
-        except QuestionStorageException:
-            raise
-        try:
-            await self.qdb.delete_question(qid)
-            logger.info("Deleted question %s", qid)
-            return True
-        except QuestionManagerException:
-            raise
-        except Exception as e:
-            details = str(e)
-            if storage_path:
-                logger.warning(
-                    "Restoring storage files for question %s after delete failure",
-                    qid,
-                )
-                try:
-                    self.storage.restore_files(storage_path, storage_snapshot)
-                except QuestionStorageException as restore_error:
-                    logger.exception(
-                        "Failed to restore storage files for question %s",
-                        qid,
-                    )
-                    details = f"{details}; storage restore failed: {restore_error}"
-            raise QuestionDeletionError(
-                question_id=str(qid),
-                reason="database or storage error",
-                details=details,
-            ) from e
-
-    async def get_question_files(self, question: Question | ID) -> list[str]:
-        """Return storage paths for files attached to a question."""
+    async def list_files(self, actor: DeveloperProfile, question_id: UUID) -> list[str]:
+        """List the paths of files the developer can read for a question."""
+        _, question = self._load(actor, question_id, action=QuestionAction.READ_FILE)
         return await self.storage.list_files(question)
 
-    async def read_file(self, question: Question | ID, filename: str) -> bytes | None:
-        """Read one file from a question's storage directory."""
+    async def read_all_files(
+        self, actor: DeveloperProfile, question_id: UUID
+    ) -> list[FileData]:
+        """Read all question files with their names and content."""
+        _, question = self._load(actor, question_id, action=QuestionAction.READ_FILE)
+        return await self.storage.read_all_files(question)
+
+    async def read_file(
+        self, actor: DeveloperProfile, question_id: UUID, filename: str
+    ) -> bytes | None:
+        """Read the bytes of a named question file."""
+        _, question = self._load(actor, question_id, action=QuestionAction.READ_FILE)
         return await self.storage.read_file(question, filename)
 
     async def write_file(
-        self,
-        question: Question | ID,
-        filename: str,
-        data: Any,
+        self, actor: DeveloperProfile, question_id: UUID, filename: str, data: Any
     ) -> str:
-        """Write or replace one file in a question's storage directory."""
+        """Write or replace a named question file."""
+        _, question = self._load(actor, question_id, action=QuestionAction.WRITE_FILE)
         return await self.storage.write_file(question, filename, data)
 
-    async def delete_file(self, question: Question | ID, filename: str) -> None:
-        """Delete one file from a question's storage directory."""
-        return await self.storage.delete_file(question, filename)
+    async def delete_file(
+        self, actor: DeveloperProfile, question_id: UUID, filename: str
+    ) -> None:
+        """Delete a named question file."""
+        _, question = self._load(actor, question_id, action=QuestionAction.DELETE_FILE)
+        await self.storage.delete_file(question, filename)
 
     async def rename_file(
         self,
-        question: Question | ID,
+        actor: DeveloperProfile,
+        question_id: UUID,
         old_filename: str,
         new_filename: str,
     ) -> str:
-        """Rename one file in a question's storage directory."""
+        """Rename a question file and return its new storage path."""
+        _, question = self._load(actor, question_id, action=QuestionAction.RENAME_FILE)
         return await self.storage.rename_file(question, old_filename, new_filename)
 
-    async def get_question_filedata(self, question: Question | ID) -> list[FileData]:
-        """Return every question file as FileData objects."""
-        return await self.storage.get_filedata(question)
-
     async def upload_files(
-        self,
-        question: Question | ID,
-        files: list[FileData],
+        self, actor: DeveloperProfile, question_id: UUID, files: list[FileData]
     ) -> list[str]:
-        """Save additional files to an existing question.
-
-        If one file fails after earlier files were saved, the files saved during
-        this call are removed before the error is raised.
-        """
+        """Upload a batch of question files and return their storage paths."""
+        _, question = self._load(actor, question_id, action=QuestionAction.UPLOAD_FILES)
         return await self.storage.upload_files(question, files)
 
-    async def get_storage_path(self, question: Question | ID) -> str:
-        """Resolve the persisted storage path for a question."""
-        return await self.storage.get_storage_path(question)
+    # Abstract hook implementations
 
-    def _validate_question_data(self, question_data: QuestionCreate) -> QuestionCreate:
-        """Validate the required fields needed to create a question."""
-        try:
-            if not question_data.title:
-                raise MissingQuestionDataError("title")
-            return question_data
-        except QuestionManagerException:
-            raise
-        except Exception as e:
-            raise InvalidQuestionDataError("question_data", str(e)) from e
+    def _build_record(self, resource_id: UUID, payload: QuestionCreate) -> Question:
+        """Build a question that uses the shared resource ID."""
+        question = self._questions.create_record(payload)
+        question.id = resource_id
+        return question
 
-    async def _rollback_created_question(
-        self, question: Question, saved_files: list[str]
-    ) -> None:
-        """Best-effort cleanup for a question created during a failed operation."""
-        rollback_error = self.storage.rollback_saved_files(saved_files)
-        if rollback_error is not None:
-            logger.warning(
-                "Failed to roll back saved files for question %s: %s",
-                question.id,
-                rollback_error,
-            )
-        if not question.id:
+    def _apply_update(self, record: Question, update: QuestionUpdate) -> None:
+        """Apply question metadata and relationship changes in place."""
+        self._questions.edit(record, update)
+
+    def _cleanup_record(self, record: Question, recovery: ExitStack) -> None:
+        """Remove stored files and register recovery if deletion fails."""
+        path = record.storage_path
+        if not path:
             return
         try:
-            await self.qdb.delete_question(question.id)
-        except Exception:
-            logger.exception(
-                "Failed to roll back created question %s after create failure",
-                question.id,
-            )
+            snapshot = self.storage.snapshot_dir(path)
+        except StorageDirectoryNotFoundError:
+            return
+        recovery.callback(self._restore_deleted_files, path, snapshot)
+        self.storage.delete_dir(path)
+
+    # Private helpers
+
+    def _restore_deleted_files(self, path: str, snapshot: list[FileData]) -> None:
+        """Restore the stored files after a failed question deletion."""
+        try:
+            self.storage.restore_files(path, snapshot)
+        except QuestionStorageException:
+            logger.exception("Failed to restore question files at %s", path)
+
+    # Static methods
+
+    @staticmethod
+    def _build_storage_path(
+        base_path: str, title: str | None, question_id: UUID
+    ) -> str:
+        """Build the storage directory for a question."""
+        slug = safe_dir_name(title or "Untitled Question", max_length=80)
+        return f"{base_path.rstrip('/')}/questions/{slug}_{str(question_id)[:8]}/"

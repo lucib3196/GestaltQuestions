@@ -6,7 +6,6 @@ from .exceptions import (
     QuestionAccessError,
     QuestionAccessValidationError,
 )
-from .models import QuestionAccess
 from .schema import (
     QuestionAccessDetailRead,
     ShareQuestionAccessPayload,
