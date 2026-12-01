@@ -1,5 +1,6 @@
 from fastapi import APIRouter
 
+from backend.api.collections.router import router as core_collection_router
 from backend.api.developer import (
     collections,
     export,
@@ -17,6 +18,7 @@ router.include_router(profile.router)
 router.include_router(resource_access.router)
 router.include_router(question_manager.router)
 router.include_router(collections.router)
+router.include_router(core_collection_router)
 router.include_router(roles.router)
 router.include_router(tables.router)
 router.include_router(user_lookup.router)

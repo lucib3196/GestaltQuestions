@@ -8,7 +8,6 @@ from backend.question.collections import (
     QuestionCollectionLink,
     QuestionCollectionNotFoundError,
 )
-from backend.question.collections.services.question_collection_service import _UNSET
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
 from starlette import status
@@ -17,11 +16,7 @@ from backend.api.dependencies import QuestionManagerDependency, SessionDep
 from backend.api.dependencies.users import CurrentUser
 from backend.authorization import AccessLevel
 from backend.collections.bookmarks import CollectionBookmarkService
-from backend.collections.models import (
-    QuestionCollectionCreate,
-    QuestionCollectionRead,
-    QuestionCollectionUpdate,
-)
+from backend.collections.models import QuestionCollectionRead
 from backend.developer.exceptions import DeveloperAccessDenied
 from backend.developer.model import DeveloperProfile
 from backend.question import Question
@@ -42,29 +37,6 @@ router = APIRouter(
 
 class CollectionQuestionPayload(BaseModel):
     question_id: str | UUID
-
-
-@router.post(
-    "/",
-    response_model=QuestionCollection,
-    status_code=status.HTTP_201_CREATED,
-)
-async def create_collection(
-    current_user: CurrentUser,
-    collections: DevCollectionManager,
-    payload: QuestionCollectionCreate,
-) -> QuestionCollection:
-    try:
-        return await collections.create_collection(
-            current_user, title=payload.title, description=payload.description
-        )
-    except DeveloperAccessDenied as e:
-        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=str(e)) from e
-    except QuestionCollectionError as e:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail=str(e),
-        ) from e
 
 
 @router.get(
@@ -202,87 +174,6 @@ async def remove_collection_bookmark(
         return await CollectionBookmarkService(session).remove_bookmark(
             convert_uuid(current_user), collection_id
         )
-    except QuestionCollectionError as e:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail=str(e),
-        ) from e
-
-
-@router.get("/{collection_id}", response_model=QuestionCollectionRead)
-async def get_collection(
-    collection_id: ID,
-    current_user: CurrentUser,
-    collections: DevCollectionManager,
-) -> QuestionCollectionRead:
-    try:
-        return await collections.get_collection(current_user, collection_id)
-    except DeveloperAccessDenied as e:
-        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=str(e)) from e
-    except QuestionCollectionNotFoundError as e:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(e)) from e
-    except QuestionCollectionError as e:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail=str(e),
-        ) from e
-
-
-@router.patch("/{collection_id}", response_model=QuestionCollection)
-async def update_collection(
-    collection_id: ID,
-    current_user: CurrentUser,
-    collections: DevCollectionManager,
-    payload: QuestionCollectionUpdate,
-) -> QuestionCollection:
-    try:
-        description = (
-            payload.description if "description" in payload.model_fields_set else _UNSET
-        )
-        collection_status = (
-            payload.status if "status" in payload.model_fields_set else _UNSET
-        )
-        customization = (
-            payload.customization
-            if "customization" in payload.model_fields_set
-            else _UNSET
-        )
-        parent_id = (
-            payload.parent_id if "parent_id" in payload.model_fields_set else _UNSET
-        )
-
-        return await collections.update_collection(
-            current_user,
-            collection_id,
-            title=payload.title,
-            description=description,
-            status=collection_status,
-            customization=customization,
-            parent_id=parent_id,
-        )
-    except DeveloperAccessDenied as e:
-        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=str(e)) from e
-    except QuestionCollectionNotFoundError as e:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(e)) from e
-    except QuestionCollectionError as e:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail=str(e),
-        ) from e
-
-
-@router.delete("/{collection_id}", response_model=bool)
-async def delete_collection(
-    collection_id: ID,
-    current_user: CurrentUser,
-    collections: DevCollectionManager,
-) -> bool:
-    try:
-        return await collections.delete_collection(current_user, collection_id)
-    except DeveloperAccessDenied as e:
-        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=str(e)) from e
-    except QuestionCollectionNotFoundError as e:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(e)) from e
     except QuestionCollectionError as e:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,

@@ -44,6 +44,17 @@ class CollectionRepository(
         self._session.delete(link)
         return True
 
+    def list_question_ids(self, collection_id: UUID) -> list[UUID]:
+        """Return the IDs of questions linked to the collection."""
+        stmt = select(col(QuestionCollectionLink.question_id)).where(
+            col(QuestionCollectionLink.collection_id) == collection_id
+        )
+        return [
+            question_id
+            for question_id in self._session.exec(stmt)
+            if question_id is not None
+        ]
+
     def get_questions_in_collection(self, collection_id: UUID) -> Sequence[Question]:
         """Return the questions linked to a collection."""
         stmt = (

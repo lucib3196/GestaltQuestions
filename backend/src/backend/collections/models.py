@@ -8,6 +8,8 @@ from sqlalchemy import JSON, Column, ForeignKey
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlmodel import Field as SQLField, Relationship, SQLModel
 
+from backend.resources.models import Resource
+
 # =============================================================================
 # Enums and shared fields
 # =============================================================================
@@ -147,14 +149,16 @@ class QuestionCollectionRead(QuestionCollectionBase):
     @classmethod
     def from_collection(
         cls,
+        resource: Resource,
         collection: QuestionCollection,
         question_ids: list[UUID] | None = None,
     ) -> "QuestionCollectionRead":
+        """Build a collection response from the shared resource and subtype rows."""
         return cls(
             id=collection.id,
-            owner_id=collection.owner_id,
+            owner_id=resource.owner_id,
             title=collection.title,
-            status=collection.status,
+            status=Status(resource.status.value),
             description=collection.description,
             customization=(
                 CollectionCustomization.model_validate(collection.customization)
@@ -162,8 +166,8 @@ class QuestionCollectionRead(QuestionCollectionBase):
                 else None
             ),
             parent_id=collection.parent_id,
-            created_at=collection.created_at,
-            updated_at=collection.updated_at,
+            created_at=resource.created_at,
+            updated_at=resource.updated_at,
             question_ids=question_ids or [],
             subcollections_len=len(collection.children),
         )
