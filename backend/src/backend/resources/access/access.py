@@ -2,6 +2,7 @@ from collections.abc import Generator, Sequence
 from contextlib import contextmanager
 from uuid import UUID
 
+from pydantic import BaseModel
 from sqlmodel import Session, col, select
 
 from backend.interfaces.repository import Repository
@@ -14,7 +15,9 @@ from backend.resources.types import Actor
 
 
 class AccessManager[ActorT: Actor]:
-    def __init__(self, session: Session, access: Repository[ResourceAccess]) -> None:
+    def __init__(
+        self, session: Session, access: Repository[ResourceAccess, BaseModel]
+    ) -> None:
         self._session = session
         self._access = access
 

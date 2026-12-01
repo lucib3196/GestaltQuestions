@@ -48,6 +48,13 @@ coordinates the work:
 - `packages/` contains shared Python packages.
 - `compose.yaml` defines the local development stack.
 
+## Class layout
+
+Put the constructor first, followed by public methods, abstract methods or
+their implementations, private helpers, and static methods. Use section
+comments when they help readers scan the class, and omit empty sections. Give
+each class and method a short docstring that explains its purpose.
+
 ## Development and verification
 
 - Start the local stack from the repository root with `docker compose up --build`.
