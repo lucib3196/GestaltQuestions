@@ -7,6 +7,7 @@ from backend.api.dependencies.users import CurrentUser
 from backend.api.developer.dependencies.profiles import DeveloperProfileDependency
 from backend.api.resources.dependencies import ResourceGrantsDep, ResourceRepoDep
 from backend.authorization.profiles.exceptions import ProfileAccessDenied, ProfileNotSet
+from backend.collections.bookmarks import CollectionBookmarkService
 from backend.collections.manager.authorization import CollectionAuthorizer
 from backend.collections.manager.manager import CollectionManager
 from backend.collections.repository.collections import CollectionRepository
@@ -19,6 +20,16 @@ def get_collection_repository(session: SessionDep) -> CollectionRepository:
 
 
 CollectionRepoDep = Annotated[CollectionRepository, Depends(get_collection_repository)]
+
+
+def get_collection_bookmark_service(session: SessionDep) -> CollectionBookmarkService:
+    """Build the bookmark service for this request."""
+    return CollectionBookmarkService(session)
+
+
+CollectionBookmarkDep = Annotated[
+    CollectionBookmarkService, Depends(get_collection_bookmark_service)
+]
 
 
 def get_collection_manager(
