@@ -3,6 +3,7 @@ import asyncio
 from pathlib import Path
 from uuid import UUID
 
+from backend.developer.collections.access import QuestionCollectionAccessReader
 from backend.developer.questions import DeveloperQuestionService
 from backend.developer.questions.authorizer import DeveloperQuestionAuthorizer
 from backend.question.access.services.question_access_service import (
@@ -15,7 +16,6 @@ from backend.accounts.users import UserManager
 from backend.api.dependencies.storage import get_storage_manager
 from backend.core.firebase import initialize_firebase_app
 from backend.database.config import engine
-from backend.developer.collections.access import QuestionCollectionAccessReader
 from backend.developer.importer import DeveloperImportService
 from backend.developer.profiles import DeveloperProfileService
 from backend.question import Status

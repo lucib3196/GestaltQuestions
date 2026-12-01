@@ -1,11 +1,11 @@
 import pytest
 from backend.question.access import QuestionAccess
+from backend.question.collections import QuestionCollectionAccess
 
 from app_test.factories.question_factory import MakeQuestion
 from backend.api.dependencies.users import get_current_user_id
 from backend.authorization import AccessLevel
 from backend.question import Status
-from backend.question.collections import QuestionCollectionAccess
 
 
 def override_current_user(api_client, user_id) -> None:

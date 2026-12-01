@@ -1,4 +1,9 @@
 import pytest
+from backend.question.collections import (
+    QuestionCollection,
+    QuestionCollectionNotFoundError,
+    QuestionCollectionService,
+)
 from sqlmodel import Session
 
 from app_test.support.developer import DeveloperActor
@@ -7,11 +12,6 @@ from backend.collections.models import Status as CollectionStatus
 from backend.developer import DeveloperProfile
 from backend.developer.collections import DeveloperCollectionService
 from backend.question import QuestionCreate, Status as QuestionStatus
-from backend.question.collections import (
-    QuestionCollection,
-    QuestionCollectionNotFoundError,
-    QuestionCollectionService,
-)
 from backend.question.manager import QuestionManager
 from backend.resources.models import ResourceStatus
 
