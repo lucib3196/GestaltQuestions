@@ -13,6 +13,7 @@ from backend.question.manager import QuestionManager
 from backend.question.manager.authorizer import QuestionAuthorizer
 from backend.question.repository import QuestionRepository
 from backend.question.services import QuestionBookmarkService
+from backend.question.services.question_table import QuestionQueryService
 from backend.question.storage import QuestionStorage
 from backend.question_runtime.service.runtime_db import QuestionRuntimeDB
 
@@ -103,6 +104,15 @@ def get_question_importer(
 QuestionImporterDependency = Annotated[
     QuestionImportService, Depends(get_question_importer)
 ]
+
+
+def get_question_query(
+    session: SessionDep,
+) -> QuestionQueryService:
+    return QuestionQueryService(session)
+
+
+QuestionQueryDependency = Annotated[QuestionQueryService, Depends(get_question_query)]
 # Authorization Specific
 
 
