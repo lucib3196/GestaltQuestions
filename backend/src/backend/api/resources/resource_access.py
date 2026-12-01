@@ -7,23 +7,18 @@ from fastapi import APIRouter, Depends, HTTPException, Response
 from fastapi.concurrency import run_in_threadpool
 from pydantic import BaseModel, ConfigDict, Field
 
-from backend.api.dependencies.core import SessionDep
 from backend.api.dependencies.users import CurrentUser
+from backend.api.developer.dependencies.profiles import DeveloperProfileDependency
 from backend.authorization.profiles.exceptions import ProfileAccessDenied, ProfileNotSet
 from backend.developer.model import DeveloperProfile
-from backend.resources.access.access import AccessManager
 from backend.resources.access.resolver import DirectResourceAccessResolver
 from backend.resources.exceptions import (
     ResourceAccessDenied,
     ResourceAccessValidationError,
 )
 from backend.resources.models import AccessLevel, ResourceAccess, ResourceType
-from backend.resources.repository.repositories import (
-    ResourceAccessRepository,
-    ResourceRepository,
-)
 
-from .dependencies.profiles import DeveloperProfileDependency
+from .dependencies import ResourceGrantsDep, ResourceRepoDep
 
 router = APIRouter(prefix="/resource-access", tags=["Resource Access"])
 
@@ -81,11 +76,6 @@ class CurrentAccessRead(BaseModel):
     source: Literal["owner", "direct"]
 
 
-def get_access_manager(session: SessionDep) -> AccessManager[DeveloperProfile]:
-    """Build the grant manager for the current request."""
-    return AccessManager(session, ResourceAccessRepository(session))
-
-
 async def require_profile(
     profiles: DeveloperProfileDependency, user_id: str | UUID
 ) -> DeveloperProfile:
@@ -132,14 +122,15 @@ async def write_grants[T](operation: Callable[..., T], *args: object) -> T:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 
 
-AccessDep = Annotated[AccessManager[DeveloperProfile], Depends(get_access_manager)]
 ActorDep = Annotated[DeveloperProfile, Depends(get_actor)]
 RecipientDep = Annotated[DeveloperProfile, Depends(get_recipient)]
 
 
 @router.get("/shared-with-me")
 def shared_with_me(
-    actor: ActorDep, access: AccessDep, resource_type: ResourceType | None = None
+    actor: ActorDep,
+    access: ResourceGrantsDep,
+    resource_type: ResourceType | None = None,
 ) -> list[ListedGrantRead]:
     """List grants received by the current developer."""
     return [
@@ -152,7 +143,9 @@ def shared_with_me(
 
 @router.get("/shared-by-me")
 def shared_by_me(
-    actor: ActorDep, access: AccessDep, resource_type: ResourceType | None = None
+    actor: ActorDep,
+    access: ResourceGrantsDep,
+    resource_type: ResourceType | None = None,
 ) -> list[ListedGrantRead]:
     """List grants issued by the current developer."""
     return [
@@ -163,10 +156,12 @@ def shared_by_me(
 
 @router.get("/{resource_id}")
 def get_current_access(
-    resource_id: UUID, actor: ActorDep, access: AccessDep, session: SessionDep
+    resource_id: UUID,
+    actor: ActorDep,
+    access: ResourceGrantsDep,
+    resources: ResourceRepoDep,
 ) -> CurrentAccessRead:
     """Return access derived from the resource owner or a direct grant."""
-    resources = ResourceRepository(session)
     resource = resources.get(resource_id)
     if resource is None:
         raise HTTPException(status_code=404, detail="Resource does not exist")
@@ -190,7 +185,7 @@ def get_current_access(
 async def share_batch(
     payload: BatchShare,
     actor: ActorDep,
-    access: AccessDep,
+    access: ResourceGrantsDep,
     profiles: DeveloperProfileDependency,
 ) -> list[ResourceAccess]:
     """Create or update grants for each resource and recipient pair."""
@@ -209,7 +204,7 @@ async def update_batch(
     resource_id: UUID,
     payload: BatchUpdate,
     actor: ActorDep,
-    access: AccessDep,
+    access: ResourceGrantsDep,
     profiles: DeveloperProfileDependency,
 ) -> list[ResourceAccess]:
     """Update existing grants on a resource in one transaction."""
@@ -224,7 +219,7 @@ async def revoke_batch(
     resource_id: UUID,
     payload: BatchTargets,
     actor: ActorDep,
-    access: AccessDep,
+    access: ResourceGrantsDep,
     profiles: DeveloperProfileDependency,
 ) -> Response:
     """Remove matching grants on a resource in one transaction."""
@@ -241,7 +236,7 @@ async def create_share(
     payload: ShareLevelPayload,
     actor: ActorDep,
     recipient: RecipientDep,
-    access: AccessDep,
+    access: ResourceGrantsDep,
 ) -> ResourceAccess:
     """Create a direct grant for a recipient."""
     return await write_grants(
@@ -255,7 +250,7 @@ async def update_share(
     payload: ShareLevelPayload,
     actor: ActorDep,
     recipient: RecipientDep,
-    access: AccessDep,
+    access: ResourceGrantsDep,
 ) -> ResourceAccess:
     """Set the level of an existing direct grant."""
     return await write_grants(
@@ -265,7 +260,10 @@ async def update_share(
 
 @router.delete("/{resource_id}/shares/{target_user_id}", status_code=204)
 async def revoke_share(
-    resource_id: UUID, actor: ActorDep, recipient: RecipientDep, access: AccessDep
+    resource_id: UUID,
+    actor: ActorDep,
+    recipient: RecipientDep,
+    access: ResourceGrantsDep,
 ) -> Response:
     """Revoke an existing direct grant."""
     await write_grants(access.revoke, actor, recipient, resource_id)
