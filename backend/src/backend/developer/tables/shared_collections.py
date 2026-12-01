@@ -17,7 +17,7 @@ from backend.developer.tables.schemas import (
     SharedByMeCollectionTableRow,
     SharedWithMeCollectionTableRow,
 )
-from backend.question.collections import QuestionCollection, QuestionCollectionLink
+from backend.collections.models import QuestionCollection, QuestionCollectionLink
 from backend.tables import TableExtension
 from backend.tables.exceptions import TableExecutionError, TableRowValidationError
 
@@ -142,8 +142,9 @@ class DeveloperSharedCollectionTables(DeveloperTables):
     def _execute(
         self,
         stmt: Select,
-        row_model: type[SharedWithMeCollectionTableRow]
-        | type[SharedByMeCollectionTableRow],
+        row_model: (
+            type[SharedWithMeCollectionTableRow] | type[SharedByMeCollectionTableRow]
+        ),
     ) -> Sequence[SharedWithMeCollectionTableRow | SharedByMeCollectionTableRow]:
         try:
             rows = self._session.execute(stmt).mappings().all()

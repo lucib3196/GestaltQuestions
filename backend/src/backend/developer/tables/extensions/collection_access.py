@@ -2,11 +2,11 @@ from uuid import UUID
 
 from backend.accounts.model import User
 from backend.developer import DeveloperProfile
-
+from backend.resources.models import ResourceAccess
 from .resource_access import AccessTableConfig, ResourceAccessTableExtension
 
 collection_access_config = AccessTableConfig(
-    access_model=QuestionCollectionAccess,
+    access_model=ResourceAccess,
     subject_model=DeveloperProfile,
     user_model=User,
     resource_id_attr="collection_id",
@@ -16,7 +16,7 @@ collection_access_config = AccessTableConfig(
 
 
 class CollectionAccessTableExtension(
-    ResourceAccessTableExtension[QuestionCollectionAccess, DeveloperProfile, User]
+    ResourceAccessTableExtension[ResourceAccess, DeveloperProfile, User]
 ):
     """Adds shared access metadata to collection table queries."""
 
