@@ -1,11 +1,11 @@
 from abc import ABC, abstractmethod
-from collections.abc import Generator
+from collections.abc import Generator, Sequence
 from contextlib import ExitStack, contextmanager
 from typing import Literal
 from uuid import UUID
 
 from pydantic import BaseModel
-from sqlmodel import Session
+from sqlmodel import Session, col, select
 
 from backend.interfaces.repository import Repository
 from backend.resources.authorizer.authorizer import ResourceAuthorizer
@@ -122,6 +122,28 @@ class ResourceManager[
         self._session.flush()
         if resource is not None:
             self._resources.delete(resource)
+
+    def list_owned_resource(
+        self,
+        actor: ActorT,
+        *,
+        offset: int | None = None,
+        limit: int | None = None,
+    ) -> Sequence[RecordT]:
+        """Return a page of subtype records owned by the actor."""
+        model = self._records.model
+        stmt = (
+            select(model)
+            .join(Resource, col(Resource.id) == col(model.id))
+            .where(
+                col(Resource.owner_id) == actor.id,
+                col(Resource.type) == self._resource_type,
+            )
+            .order_by(col(Resource.id))
+            .offset(offset)
+            .limit(limit)
+        )
+        return self._session.exec(stmt).all()
 
     # Abstract methods
 

@@ -5,7 +5,6 @@ from sqlmodel import Field, Relationship, SQLModel
 
 if TYPE_CHECKING:
     from backend.accounts import User
-    from backend.question import Question
 
 
 class DeveloperProfile(SQLModel, table=True):
