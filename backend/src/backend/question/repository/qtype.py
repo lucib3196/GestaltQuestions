@@ -1,8 +1,7 @@
 from pydantic import BaseModel
 from sqlmodel import Session, select
 
-from backend.question.models import QuestionType
-from backend.question.schema import QType
+from backend.question.models import QType, QuestionType
 from backend.repository import SQLModelRepository
 
 VALID_QTYPES: dict[QType, str] = {
