@@ -1,8 +1,8 @@
 from enum import StrEnum
-from uuid import UUID
 
 from backend.developer.model import DeveloperProfile
 from backend.resources.access.access import AccessManager
+from backend.resources.access.resolver import DirectResourceAccessResolver
 from backend.resources.authorizer.authorizer import (
     ResourceAccessPolicy,
     ResourceAuthorizer,
@@ -48,32 +48,6 @@ QuestionPolicy = ResourceAccessPolicy[QuestionAction](
 )
 
 
-class QuestionAccessResolver:
-    """Resolve ownership and direct grants for questions."""
-
-    def __init__(
-        self,
-        resources: ResourceRepository,
-        grants: AccessManager[DeveloperProfile],
-    ) -> None:
-        """Configure the resource and direct-grant lookups."""
-        self._resources = resources
-        self._grants = grants
-
-    def resolve_access_level(
-        self, actor: DeveloperProfile, resource_id: UUID
-    ) -> AccessLevel | None:
-        """Return the actor's access level for this question."""
-        resource = self._resources.get(resource_id)
-        if resource is None or resource.type != ResourceType.QUESTION:
-            return None
-        if resource.owner_id == actor.id:
-            return AccessLevel.OWNER
-
-        grant = self._grants.get(actor, resource_id)
-        return grant.access_level if grant is not None else None
-
-
 class QuestionAuthorizer(ResourceAuthorizer[DeveloperProfile, QuestionAction]):
     """Authorize question actions using the question access policy."""
 
@@ -84,6 +58,8 @@ class QuestionAuthorizer(ResourceAuthorizer[DeveloperProfile, QuestionAction]):
     ) -> None:
         """Bind the question policy and resolver."""
         super().__init__(
-            access=QuestionAccessResolver(resources, grants),
+            access=DirectResourceAccessResolver(
+                resources, grants, resource_type=ResourceType.QUESTION
+            ),
             policy=QuestionPolicy,
         )
