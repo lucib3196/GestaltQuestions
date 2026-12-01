@@ -5,17 +5,19 @@ from uuid import UUID
 from sqlmodel import Session
 
 from backend.question.exceptions import QuestionNotFound, QuestionValidationError
-from backend.question.models import Question, QuestionType, Topic
-from backend.question.repository.qtype import QuestionTypeRepository
-from backend.question.repository.topics import TopicRepository
-from backend.question.schema import (
+from backend.question.models import (
+    Question,
     QuestionCreate,
     QuestionInfo,
     QuestionRead,
     QuestionRelationships,
+    QuestionType,
     QuestionUpdate,
     Status,
+    Topic,
 )
+from backend.question.repository.qtype import QuestionTypeRepository
+from backend.question.repository.topics import TopicRepository
 from backend.repository import SQLModelRepository
 
 

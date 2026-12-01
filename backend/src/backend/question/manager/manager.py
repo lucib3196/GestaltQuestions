@@ -11,9 +11,8 @@ from backend.question.manager.exceptions import (
     QuestionCreationError,
     QuestionManagerException,
 )
-from backend.question.models import Question
+from backend.question.models import Question, QuestionCreate, QuestionUpdate, Status
 from backend.question.repository import QuestionRepository
-from backend.question.schema import QuestionCreate, QuestionUpdate, Status
 from backend.question.storage import (
     QuestionStorage,
     QuestionStorageException,
