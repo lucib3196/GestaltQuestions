@@ -3,7 +3,7 @@ from collections.abc import Sequence
 from uuid import UUID
 
 from sqlalchemy.exc import SQLAlchemyError
-from sqlmodel import Session, select
+from sqlmodel import Session, col, select
 
 from backend.collections.exceptions import (
     QuestionCollectionNotFoundError,
@@ -13,43 +13,76 @@ from backend.collections.models import (
     QuestionCollection,
     QuestionCollectionBookmark,
     QuestionCollectionRead,
-    Status,
 )
 from backend.collections.repository.collections import CollectionRepository
+from backend.resources.models import Resource, ResourceStatus, ResourceType
 
 
 class CollectionBookmarkService:
+    """Manage account bookmarks for published collections."""
+
     def __init__(self, session: Session) -> None:
+        """Bind bookmark operations to the caller's session."""
         self._session = session
         self._collections = CollectionRepository(session)
 
     async def list_bookmarks(self, user_id: UUID) -> Sequence[QuestionCollectionRead]:
-        try:
-            stmt = (
-                select(QuestionCollection)
-                .join(
-                    QuestionCollectionBookmark,
-                    QuestionCollectionBookmark.collection_id == QuestionCollection.id,
-                )
-                .where(
-                    QuestionCollectionBookmark.user_id == user_id,
-                    QuestionCollection.status == Status.PUBLISHED,
-                )
-                .order_by(QuestionCollectionBookmark.created_at.desc())
-            )
-            collections = self._session.exec(stmt).all()
-            return await asyncio.gather(
-                *[
-                    self._collections.get_collection_detail_read(collection)
-                    for collection in collections
-                ]
-            )
-        except SQLAlchemyError as e:
-            raise QuestionCollectionOperationError("retrieve bookmarks", str(e)) from e
+        """Return the user's published collection bookmarks."""
+        return await asyncio.to_thread(self._list_bookmarks, user_id)
 
     async def add_bookmark(self, user_id: UUID, collection_id: UUID) -> bool:
-        collection = self._session.get(QuestionCollection, collection_id)
-        if collection is None or collection.status != Status.PUBLISHED:
+        """Ensure the user has bookmarked a published collection."""
+        return await asyncio.to_thread(self._add_bookmark, user_id, collection_id)
+
+    async def remove_bookmark(self, user_id: UUID, collection_id: UUID) -> bool:
+        """Ensure the user's bookmark has been removed."""
+        return await asyncio.to_thread(self._remove_bookmark, user_id, collection_id)
+
+    def _list_bookmarks(self, user_id: UUID) -> Sequence[QuestionCollectionRead]:
+        """Load published collection details ordered by bookmark recency."""
+        try:
+            stmt = (
+                select(Resource, QuestionCollection)
+                .join(
+                    QuestionCollection, col(QuestionCollection.id) == col(Resource.id)
+                )
+                .join(
+                    QuestionCollectionBookmark,
+                    col(QuestionCollectionBookmark.collection_id)
+                    == col(QuestionCollection.id),
+                )
+                .where(
+                    col(QuestionCollectionBookmark.user_id) == user_id,
+                    col(Resource.type) == ResourceType.COLLECTION,
+                    col(Resource.status) == ResourceStatus.PUBLISHED,
+                )
+                .order_by(col(QuestionCollectionBookmark.created_at).desc())
+            )
+            return [
+                QuestionCollectionRead.from_collection(
+                    resource,
+                    collection,
+                    self._collections.list_question_ids(collection.id),
+                )
+                for resource, collection in self._session.exec(stmt)
+            ]
+        except SQLAlchemyError as exc:
+            raise QuestionCollectionOperationError(
+                "retrieve bookmarks", str(exc)
+            ) from exc
+
+    def _add_bookmark(self, user_id: UUID, collection_id: UUID) -> bool:
+        """Check publication and insert the bookmark if necessary."""
+        stmt = (
+            select(col(QuestionCollection.id))
+            .join(Resource, col(Resource.id) == col(QuestionCollection.id))
+            .where(
+                col(QuestionCollection.id) == collection_id,
+                col(Resource.type) == ResourceType.COLLECTION,
+                col(Resource.status) == ResourceStatus.PUBLISHED,
+            )
+        )
+        if self._session.exec(stmt).one_or_none() is None:
             raise QuestionCollectionNotFoundError(str(collection_id))
 
         bookmark_id = (user_id, collection_id)
@@ -69,7 +102,8 @@ class CollectionBookmarkService:
             self._session.rollback()
             raise QuestionCollectionOperationError("bookmark", str(e)) from e
 
-    async def remove_bookmark(self, user_id: UUID, collection_id: UUID) -> bool:
+    def _remove_bookmark(self, user_id: UUID, collection_id: UUID) -> bool:
+        """Delete the user's bookmark if it exists."""
         bookmark = self._session.get(
             QuestionCollectionBookmark, (user_id, collection_id)
         )
