@@ -17,8 +17,8 @@ from backend.developer.tables.schemas import (
 from backend.question.views.schema import QuestionSearchParams
 
 from .dependencies import (
-    DeveloperPersonalQuestionTablesDependency,
     DevCollectionManager,
+    DeveloperPersonalQuestionTablesDependency,
     DeveloperProfileDependency,
     DeveloperPublishedQuestionTablesDependency,
     DeveloperSharedQuestionTablesDependency,

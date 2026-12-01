@@ -5,8 +5,7 @@ from sqlmodel import select
 
 from backend.authorization import AccessLevel
 from backend.chat.model import Message, Thread  # noqa: F401
-from backend.question import Status
-from backend.question.access.models import QuestionAccess
+from backend.resources.models import Resource, ResourceAccess, ResourceStatus
 
 
 @pytest.fixture
@@ -109,10 +108,13 @@ async def test_question_owner_gets_owner_access(
 
 @pytest.mark.asyncio
 async def test_published_question_grants_view_access_without_shared_access(
+    db_session,
     developer_question_access,
     owned_question,
 ) -> None:
-    owned_question.question.status = Status.PUBLISHED
+    resource = db_session.get(Resource, owned_question.question.id)
+    assert resource is not None
+    resource.status = ResourceStatus.PUBLISHED
 
     decision = await developer_question_access.has_access(
         owned_question.requester.id,
@@ -146,8 +148,8 @@ async def test_grant_access(
         owned_question.question.id,
         level,
     )
-    assert qaccess.question_id == owned_question.question.id
-    assert qaccess.developer_id == owned_question.requester_profile.id
+    assert qaccess.resource_id == owned_question.question.id
+    assert qaccess.granted_to_id == owned_question.requester_profile.id
     assert qaccess.access_level == level
 
     decision = await developer_question_access.has_access(
@@ -213,7 +215,7 @@ async def test_revoke_access_removes_question_access(
     )
 
     stored_access = db_session.exec(
-        select(QuestionAccess).where(QuestionAccess.id == qaccess.id)
+        select(ResourceAccess).where(ResourceAccess.id == qaccess.id)
     ).first()
     assert stored_access is None
 

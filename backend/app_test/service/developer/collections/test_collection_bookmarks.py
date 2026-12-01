@@ -2,10 +2,10 @@ import pytest
 from sqlmodel import Session
 
 from app_test.support.developer import DeveloperActor
-from backend.developer.collections.bookmarks import CollectionBookmarkService
+from backend.collections.bookmarks import CollectionBookmarkService
+from backend.collections.models import Status
 from backend.developer.collections.service import DeveloperCollectionService
 from backend.question.collections import QuestionCollectionNotFoundError
-from backend.question.collections.models import Status
 
 
 @pytest.mark.asyncio

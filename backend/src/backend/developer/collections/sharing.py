@@ -1,16 +1,16 @@
 from collections.abc import Sequence
 
+from backend.authorization.resources import ResourceSharingService
 from pydantic import BaseModel
 
-from backend.authorization.resources import ResourceSharingService
 from backend.authorization.types import AccessLevel
+from backend.collections.models import QuestionCollection
 from backend.developer.collections.access import (
     DetailRead,
     QuestionCollectionAccessService,
 )
 from backend.developer.model import DeveloperProfile
 from backend.question.collections import QuestionCollectionAccess
-from backend.question.collections.models import QuestionCollection
 from backend.shared import ID
 
 

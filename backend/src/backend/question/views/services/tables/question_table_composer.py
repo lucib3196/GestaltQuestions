@@ -1,5 +1,5 @@
 from collections.abc import Sequence
-from typing import Generic, Literal, TypeVar
+from typing import Literal, TypeVar
 
 from sqlalchemy import String, cast, func, select
 from sqlalchemy.dialects.postgresql import ARRAY
@@ -17,16 +17,15 @@ from backend.question import (
 )
 from backend.question.views.schema import QuestionSearchParamsBase
 from backend.question_runtime.model import QuestionRunTime
-from backend.tables import TableExtension, TableQueryComposer, FilterBuilder
+from backend.tables import FilterBuilder, TableExtension, TableQueryComposer
 
 from .question_table_filters import QuestionTableFilterBuilder
-
 
 QuestionParams = TypeVar("QuestionParams", bound=QuestionSearchParamsBase)
 
 
-class QuestionTableQueryComposer(
-    TableQueryComposer[QuestionParams], Generic[QuestionParams]
+class QuestionTableQueryComposer[QuestionParams: QuestionSearchParamsBase](
+    TableQueryComposer[QuestionParams]
 ):
     """Builds question table SQL statements without executing them."""
 

@@ -24,14 +24,15 @@ class QuestionRuntimeDB:
         self._session = session
 
     async def list_question_runtimes(
-        self, question_id: ID
+        self, question_id: ID, *, include_disabled: bool = False
     ) -> Sequence[QuestionRunTime]:
-        """Return enabled runtimes for a question."""
+        """Return a question's runtimes, limited to enabled ones by default."""
         try:
             stmt = select(QuestionRunTime).where(
                 QuestionRunTime.question_id == convert_uuid(question_id),
-                QuestionRunTime.enabled,
             )
+            if not include_disabled:
+                stmt = stmt.where(QuestionRunTime.enabled)
             return list(self._session.exec(stmt).all())
 
         except SQLAlchemyError as e:

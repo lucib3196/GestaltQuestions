@@ -4,10 +4,9 @@ from uuid import UUID
 from sqlmodel import Session
 
 from backend.question.views.schema import QuestionSearchParamsBase, QuestionTableRowBase
-from backend.tables import Table, TableExtension
+from backend.tables import Table, TableExtension, TableQueryComposer
 
 from .question_table_composer import QuestionTableQueryComposer
-from backend.tables import TableExtension, TableQueryComposer
 
 
 class QuestionTable(Table[QuestionTableRowBase, QuestionSearchParamsBase]):
@@ -19,13 +18,13 @@ class QuestionTable(Table[QuestionTableRowBase, QuestionSearchParamsBase]):
         *,
         composer: TableQueryComposer[QuestionSearchParamsBase] | None = None,
         row_model: type[QuestionTableRowBase] = QuestionTableRowBase,
-        extensions: Sequence[TableExtension] = []
+        extensions: Sequence[TableExtension] = [],
     ) -> None:
         if composer is None:
             composer = QuestionTableQueryComposer(
                 dialect_name=session.get_bind().dialect.name,
                 search_model=QuestionSearchParamsBase,
-                extensions=extensions
+                extensions=extensions,
             )
 
         super().__init__(

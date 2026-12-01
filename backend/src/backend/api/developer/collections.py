@@ -8,7 +8,12 @@ from starlette import status
 from backend.api.dependencies import QuestionManagerDependency, SessionDep
 from backend.api.dependencies.users import CurrentUser
 from backend.authorization import AccessLevel
-from backend.developer.collections.bookmarks import CollectionBookmarkService
+from backend.collections.bookmarks import CollectionBookmarkService
+from backend.collections.models import (
+    QuestionCollectionCreate,
+    QuestionCollectionRead,
+    QuestionCollectionUpdate,
+)
 from backend.developer.exceptions import DeveloperAccessDenied
 from backend.developer.model import DeveloperProfile
 from backend.question import Question
@@ -18,11 +23,6 @@ from backend.question.collections import (
     QuestionCollectionError,
     QuestionCollectionLink,
     QuestionCollectionNotFoundError,
-)
-from backend.question.collections.schema import (
-    QuestionCollectionCreate,
-    QuestionCollectionRead,
-    QuestionCollectionUpdate,
 )
 from backend.question.collections.services.question_collection_service import _UNSET
 from backend.shared import ID
@@ -308,7 +308,7 @@ async def add_question_to_collection(
     try:
         question_id = UUID(str(payload.question_id))
         collection = await collections.get_collection(current_user, collection_id)
-        question = await questions.get_question(question_id)
+        question = questions.get_record(question_id)
         profile = await profiles.get_profile(current_user)
         collection_owner = (
             session.get(DeveloperProfile, collection.owner_id)

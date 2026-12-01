@@ -1,4 +1,5 @@
 from collections.abc import Callable
+from contextlib import ExitStack
 from typing import ClassVar
 from uuid import UUID
 
@@ -35,7 +36,7 @@ class ResourceTestRecord(SQLModel, table=True):
 
 class SampleManager(
     ResourceManager[
-        DeveloperProfile, ResourceTestRecord, str, str, DeveloperQuestionAction
+        DeveloperProfile, ResourceTestRecord, str | None, str, DeveloperQuestionAction
     ]
 ):
     cleaned_id: UUID | None = None
@@ -49,7 +50,7 @@ class SampleManager(
     def _apply_update(self, record: ResourceTestRecord, update: str) -> None:
         record.title = update
 
-    def _cleanup_record(self, record: ResourceTestRecord) -> None:
+    def _cleanup_record(self, record: ResourceTestRecord, _recovery: ExitStack) -> None:
         self.cleaned_id = record.id
 
 
@@ -100,7 +101,9 @@ def test_create_commits_shared_id_and_owner(
 def test_get_uses_view_action(
     make_manager: MakeManager, dev_owner: DeveloperActor, dev_other: DeveloperActor
 ) -> None:
-    resource, _ = make_manager(AccessLevel.OWNER).create(dev_owner.profile)
+    resource, _ = make_manager(AccessLevel.OWNER).create(
+        dev_owner.profile, payload=None
+    )
 
     with pytest.raises(ResourceAccessDenied, match="Requires view access"):
         make_manager(None).get(dev_other.profile, resource.id)
@@ -112,7 +115,9 @@ def test_get_uses_view_action(
 def test_edit_uses_policy_and_updates_subtype(
     make_manager: MakeManager, dev_owner: DeveloperActor, dev_other: DeveloperActor
 ) -> None:
-    resource, _ = make_manager(AccessLevel.OWNER).create(dev_owner.profile)
+    resource, _ = make_manager(AccessLevel.OWNER).create(
+        dev_owner.profile, payload=None
+    )
 
     with pytest.raises(ResourceAccessDenied, match="Requires edit access"):
         make_manager(AccessLevel.VIEW).edit(dev_other.profile, resource.id, "Denied")
@@ -130,7 +135,9 @@ def test_delete_checks_policy_before_cleanup(
     dev_other: DeveloperActor,
     db_session: Session,
 ) -> None:
-    resource, _ = make_manager(AccessLevel.OWNER).create(dev_owner.profile)
+    resource, _ = make_manager(AccessLevel.OWNER).create(
+        dev_owner.profile, payload=None
+    )
     resource_id = resource.id
     editor = make_manager(AccessLevel.EDIT)
 

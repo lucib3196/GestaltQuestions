@@ -1,36 +1,59 @@
 import json
 
 import pytest
+from sqlmodel import Session
 
 from app_test.factories.question_factory import MakeQuestionPayload
+from app_test.support.developer import DeveloperActor
 from backend.question.export.service import QuestionDownload
 from backend.question.manager import QuestionManager
-from backend.question.reader.question_reader import QuestionReader
+from backend.question.repository import QuestionRepository
+from backend.question_runtime.model import QuestionRunTime, RuntimeLanguage
+from backend.question_runtime.service.runtime_db import QuestionRuntimeDB
 
 
 @pytest.fixture
-def reader(db_session) -> QuestionReader:
-    return QuestionReader(db_session)
-
-
-@pytest.fixture
-def downloader(question_manager, reader: QuestionReader) -> QuestionDownload:
-    return QuestionDownload(question_manager, reader)
+def downloader(
+    question_manager: QuestionManager,
+    question_repository: QuestionRepository,
+    db_session: Session,
+) -> QuestionDownload:
+    return QuestionDownload(
+        question_manager, question_repository, QuestionRuntimeDB(db_session)
+    )
 
 
 @pytest.mark.asyncio
 async def test_download_prepares_zip_payload(
+    db_session: Session,
     question_manager: QuestionManager,
     make_question_payload: MakeQuestionPayload,
     downloader: QuestionDownload,
-    storage_base_path: str,
+    dev_owner: DeveloperActor,
 ) -> None:
     payload = make_question_payload()
-    question = await question_manager.create_question(
+    _, question = await question_manager.create_with_files(
+        dev_owner.profile,
         payload.question,
-        storage_base_path,
-        payload.files,
+        payload.files or [],
     )
+    db_session.add_all(
+        [
+            QuestionRunTime(
+                question_id=question.id,
+                language=RuntimeLanguage.PYTHON,
+                entry="generate.py",
+                enabled=True,
+            ),
+            QuestionRunTime(
+                question_id=question.id,
+                language=RuntimeLanguage.JAVASCRIPT,
+                entry="generate.js",
+                enabled=False,
+            ),
+        ]
+    )
+    db_session.commit()
 
     download = await downloader.download(question)
 
@@ -46,6 +69,7 @@ async def test_download_prepares_zip_payload(
     info = json.loads(download.files["info2.json"].decode("utf-8"))
     assert info["id"] == str(question.id)
     assert info["title"] == question.title
+    assert set(info["codelang"]) == {RuntimeLanguage.PYTHON, RuntimeLanguage.JAVASCRIPT}
 
 
 @pytest.mark.asyncio
@@ -53,13 +77,13 @@ async def test_download_file_returns_single_file_content(
     question_manager: QuestionManager,
     make_question_payload: MakeQuestionPayload,
     downloader: QuestionDownload,
-    storage_base_path: str,
+    dev_owner: DeveloperActor,
 ) -> None:
     payload = make_question_payload()
-    question = await question_manager.create_question(
+    _, question = await question_manager.create_with_files(
+        dev_owner.profile,
         payload.question,
-        storage_base_path,
-        payload.files,
+        payload.files or [],
     )
 
     content = await downloader.download_file(question, "solution.html")
@@ -72,13 +96,13 @@ async def test_download_file_returns_empty_bytes_when_file_is_missing(
     question_manager: QuestionManager,
     make_question_payload: MakeQuestionPayload,
     downloader: QuestionDownload,
-    storage_base_path: str,
+    dev_owner: DeveloperActor,
 ) -> None:
     payload = make_question_payload()
-    question = await question_manager.create_question(
+    _, question = await question_manager.create_with_files(
+        dev_owner.profile,
         payload.question,
-        storage_base_path,
-        payload.files,
+        payload.files or [],
     )
 
     content = await downloader.download_file(question, "missing.html")

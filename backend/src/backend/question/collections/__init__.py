@@ -1,16 +1,18 @@
-from .exceptions import (
+from backend.collections.models import (
+    QuestionCollection,
+    QuestionCollectionCreate,
+    QuestionCollectionLink,
+    QuestionCollectionRead,
+    QuestionCollectionUpdate,
+)
+
+from ...collections.exceptions import (
     QuestionAlreadyInCollectionError,
     QuestionCollectionDeleteError,
     QuestionCollectionError,
     QuestionCollectionNotFoundError,
     QuestionCollectionOperationError,
     QuestionCollectionValidationError,
-)
-from .models import QuestionCollection, QuestionCollectionAccess, QuestionCollectionLink
-from .schema import (
-    QuestionCollectionCreate,
-    QuestionCollectionRead,
-    QuestionCollectionUpdate,
 )
 from .services import (
     QuestionCollectionAdapter,

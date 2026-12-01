@@ -5,9 +5,9 @@ from uuid import UUID
 
 from backend.question import QuestionExportError, QuestionReadError
 from backend.question.manager import QuestionManager
-from backend.question.models import Question
-from backend.question.reader import QuestionReader
-from backend.question.schema import QuestionInfo
+from backend.question.models import Question, QuestionInfo
+from backend.question.repository import QuestionRepository
+from backend.question_runtime.service.runtime_db import QuestionRuntimeDB
 from backend.shared import ID
 from backend.storage import FileData
 from backend.utils import convert_uuid
@@ -24,16 +24,25 @@ class QuestionDownloadPayload:
 
 class QuestionDownload:
     def __init__(
-        self, question_manager: QuestionManager, reader: QuestionReader
+        self,
+        question_manager: QuestionManager,
+        repository: QuestionRepository,
+        runtime_db: QuestionRuntimeDB,
     ) -> None:
         self._manager = question_manager
-        self._reader = reader
+        self._repository = repository
+        self._runtime_db = runtime_db
 
     async def download(self, question: Question | ID) -> QuestionDownloadPayload:
         try:
             question_id = self._resolve_question_id(question)
-            files = await self._manager.get_question_filedata(question_id)
-            qinfo = self._reader.get_question_info(question_id)
+            files = await self._manager.storage.read_all_files(question_id)
+            runtimes = await self._runtime_db.list_question_runtimes(
+                question_id, include_disabled=True
+            )
+            qinfo = self._repository.to_info(
+                question_id, codelang=[runtime.language for runtime in runtimes]
+            )
 
             payload: ArchivePayload = {}
             for file in files:
@@ -58,7 +67,7 @@ class QuestionDownload:
     ) -> bytes | bytearray:
         try:
             question_id = self._resolve_question_id(question)
-            files = await self._manager.get_question_filedata(question_id)
+            files = await self._manager.storage.read_all_files(question_id)
             matched_file = next(
                 (file for file in files if file.filename == filename), None
             )

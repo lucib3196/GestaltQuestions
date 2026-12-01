@@ -18,6 +18,7 @@ from backend.question_runtime.model import RuntimeLanguage
 from backend.question_runtime.schema import QuestionFiles, RuntimeExecutionConfig
 from backend.sandbox_client import SandboxClient
 from backend.shared import ID
+from backend.utils import convert_uuid
 
 from .runtime_db import QuestionRuntimeDB
 from .runtime_sync import QuestionRunTimeSyncService
@@ -47,10 +48,9 @@ class QuestionRunTimeService:
     async def run(
         self, qid: ID, language: RuntimeLanguage | None
     ) -> RenderedQuestionBundle:
-        question = await self._qm.get_question(qid, method="full")
-        if not question:
-            raise ValueError("Question not found")
-        question_files = await self._qm.get_question_filedata(qid)
+        qid = convert_uuid(qid)
+        question = self._qm.read_details(qid)
+        question_files = await self._qm.storage.read_all_files(qid)
         await self._sync.sync_from_files(qid, question_files)
         # Handle conversion from filedata->dict and packaged model
         question_files = QuestionFiles.from_file_data(question_files)

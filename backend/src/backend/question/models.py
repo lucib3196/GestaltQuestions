@@ -1,28 +1,77 @@
+from collections.abc import Sequence
 from datetime import datetime
-from typing import TYPE_CHECKING, Any, Optional
+from enum import StrEnum
+from typing import Any
 from uuid import UUID, uuid4
 
+from pydantic import AliasChoices, BaseModel, ConfigDict, Field
 from sqlalchemy import JSON, Column, Enum, ForeignKey, UniqueConstraint
 from sqlalchemy.dialects.postgresql import JSONB
-from sqlmodel import Field, Field as SQLField, Relationship, SQLModel
+from sqlmodel import Field as SQLField, Relationship, SQLModel
 
-from .schema import QType, Status
-
-if TYPE_CHECKING:
-    from backend.accounts.model import DeveloperProfile
+# =============================================================================
+# Enums and shared fields
+# =============================================================================
 
 JSONType = JSON().with_variant(JSONB, "postgresql")
 
 
-# Association tables for many-to-many relationships.
-class QuestionTopicLink(SQLModel, table=True):
-    __tablename__ = "question_topic_link"  # type: ignore
+class Status(StrEnum):
+    ARCHIVED = "archived"
+    DRAFT = "draft"
+    PUBLISHED = "published"
+
+
+class QType(StrEnum):
+    MC = "mc"
+    MCQ = "mcq"
+    MA = "ma"
+    TF = "tf"
+    FB = "fb"
+    NUM = "num"
+    PARSONS = "parsons"
+    MULTI = "multi"
+
+    @property
+    def display_name(self) -> str:
+        return {
+            QType.MC: "Multiple Choice",
+            QType.MCQ: "Multiple Choice Question",
+            QType.MA: "Multiple Answer",
+            QType.TF: "True / False",
+            QType.FB: "Fill in the Blank",
+            QType.NUM: "Numerical",
+            QType.PARSONS: "Parson",
+            QType.MULTI: "Multiple Types",
+        }[self]
+
+
+class QuestionBase(SQLModel):
+    """Fields shared by question records and API schemas."""
+
+    title: str | None = SQLField(default=None, index=True)
+    isAdaptive: bool = False
+    ai_generated: bool = False
+
+
+class QuestionLinkBase(SQLModel):
+    """Question key shared by the taxonomy link tables."""
 
     question_id: UUID | None = SQLField(
         default=None,
         foreign_key="question.id",
         primary_key=True,
     )
+
+
+# =============================================================================
+# Database tables
+# =============================================================================
+
+
+class QuestionTopicLink(QuestionLinkBase, table=True):
+    __tablename__ = "question_topic_link"  # type: ignore
+
     topic_id: UUID | None = SQLField(
         default=None,
         foreign_key="topic.id",
@@ -30,14 +79,9 @@ class QuestionTopicLink(SQLModel, table=True):
     )
 
 
-class QuestionQTypeLink(SQLModel, table=True):
+class QuestionQTypeLink(QuestionLinkBase, table=True):
     __tablename__ = "question_qtype_link"  # type: ignore
 
-    question_id: UUID | None = SQLField(
-        default=None,
-        foreign_key="question.id",
-        primary_key=True,
-    )
     qtype_id: UUID | None = SQLField(
         default=None,
         foreign_key="question_type.id",
@@ -72,13 +116,10 @@ class QuestionType(SQLModel, table=True):
 
 
 # Main question record and configuration.
-class Question(SQLModel, table=True):
-    id: UUID | None = SQLField(default_factory=uuid4, primary_key=True, index=True)
-    title: str | None = SQLField(default=None, index=True)
+class Question(QuestionBase, table=True):
+    __tablename__ = "question"  # type: ignore
 
-    # Generation and delivery behavior.
-    isAdaptive: bool = SQLField(default=False)
-    ai_generated: bool = SQLField(default=False)
+    id: UUID = SQLField(primary_key=True, foreign_key="resource.id")
 
     # Classification relationships.
     topics: list["Topic"] = Relationship(
@@ -89,26 +130,9 @@ class Question(SQLModel, table=True):
         back_populates="questions",
         link_model=QuestionQTypeLink,
     )
-
-    # Lifecycle and runtime support.
-    status: Status = SQLField(
-        default=Status.DRAFT.name,
-        sa_column_kwargs={"server_default": Status.DRAFT.name.upper()},
-    )
     # External storage location.
     storage_type: str = SQLField(default="cloud")
     storage_path: str | None = None
-
-    # Ownership and timestamps.
-    created_by: Optional["DeveloperProfile"] = Relationship(
-        back_populates="created_questions",
-    )
-    created_by_id: UUID | None = SQLField(
-        default=None,
-        foreign_key="developer_profile.id",
-    )
-    created_at: datetime | None = SQLField(default_factory=datetime.now)
-    updated_at: datetime | None = SQLField(default_factory=datetime.now)
 
 
 class QuestionBookmark(SQLModel, table=True):
@@ -141,7 +165,7 @@ class QuestionSourceReference(SQLModel, table=True):
             name="uq_question_source_reference_source_question",
         ),
     )
-    question_id: UUID = Field(
+    question_id: UUID = SQLField(
         sa_column=Column(
             ForeignKey("question.id", ondelete="CASCADE"),
             nullable=False,
@@ -168,3 +192,85 @@ class Topic(SQLModel, table=True):
         back_populates="topics",
         link_model=QuestionTopicLink,
     )
+
+
+# =============================================================================
+# API schemas
+# =============================================================================
+
+
+class QuestionRelationships(BaseModel):
+    topics: Sequence[str] = Field(default_factory=list)
+    qType: Sequence[str] = Field(default_factory=list)
+
+
+class QuestionCreate(QuestionBase, QuestionRelationships):
+    model_config = ConfigDict(extra="ignore", from_attributes=False)
+
+    title: str = Field(...)
+    status: Status | None = None
+
+
+class QuestionInternalCreate(QuestionCreate):
+    storage_path: str | None = None
+    storage_type: str = "cloud"
+    created_by_id: UUID | None = None
+
+
+class QuestionUpdate(BaseModel):
+    title: str | None = None
+    ai_generated: bool | None = None
+    isAdaptive: bool | None = None
+    topics: Sequence[str] | None = None
+    qType: Sequence[str] | None = None
+    status: Status | None = None
+
+    model_config = ConfigDict(extra="forbid")
+
+
+class UpdateFile(BaseModel):
+    question_id: str | UUID
+    filename: str
+    new_content: str | dict
+
+
+class QuestionRead(QuestionBase, QuestionRelationships):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: UUID | str = Field(validation_alias=AliasChoices("id", "uuid"))
+    storage_path: str | None = None
+    storage_type: str
+    status: Status
+    created_by_id: UUID | None = None
+    isAdaptive: bool = Field(...)
+    ai_generated: bool = Field(...)
+
+
+class QuestionTableRow(BaseModel):
+    title: str
+    question_id: UUID | str
+    isAdaptive: bool
+    ai_generated: bool
+    status: Status
+    user_id: str | UUID
+    created_by: str | None = None
+    institution: str
+
+
+class QuestionFilter(BaseModel):
+    title: str
+    status: Status | None = None
+
+
+class QuestionInfo(BaseModel):
+    id: UUID | str = Field(validation_alias=AliasChoices("id", "uuid"))
+    title: str
+    topic: str | list[str] = Field(default_factory=list)
+    isAdaptive: bool
+    ai_generated: bool = False
+    createdBy: str | None = None
+    institution: str | None = None
+    qType: QType | list[QType]
+    codelang: str | list[str] = Field(default_factory=list)
+
+    model_config = ConfigDict(extra="ignore")

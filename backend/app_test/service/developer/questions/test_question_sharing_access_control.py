@@ -1,10 +1,10 @@
 from typing import Literal
 
 import pytest
+from backend.developer.questions import DeveloperQuestionService
 
 from backend.authorization import AccessLevel
-from backend.developer.questions import DeveloperQuestionService
-from backend.question.schema import QuestionUpdate
+from backend.question.models import QuestionUpdate
 from backend.storage import FileData
 
 
@@ -12,7 +12,6 @@ async def run_question_action(
     developer_question_service: DeveloperQuestionService,
     action: Literal[
         "get_question",
-        "copy_question",
         "update_question",
         "delete_question",
         "get_question_files",
@@ -27,9 +26,6 @@ async def run_question_action(
 ):
     if action == "get_question":
         return await developer_question_service.get_question(user_id, question_id)
-
-    if action == "copy_question":
-        return await developer_question_service.copy_question(question_id, user_id)
 
     if action == "update_question":
         return await developer_question_service.update_question(
@@ -90,7 +86,6 @@ async def run_question_action(
     ("level", "action", "allowed"),
     [
         (AccessLevel.VIEW, "get_question", True),
-        (AccessLevel.VIEW, "copy_question", True),
         (AccessLevel.VIEW, "update_question", False),
         (AccessLevel.VIEW, "delete_question", False),
         (AccessLevel.VIEW, "get_question_files", True),
@@ -100,7 +95,6 @@ async def run_question_action(
         (AccessLevel.VIEW, "delete_file", False),
         (AccessLevel.VIEW, "upload_files", False),
         (AccessLevel.EDIT, "get_question", True),
-        (AccessLevel.EDIT, "copy_question", True),
         (AccessLevel.EDIT, "update_question", True),
         (AccessLevel.EDIT, "delete_question", False),
         (AccessLevel.EDIT, "get_question_files", True),
@@ -110,7 +104,6 @@ async def run_question_action(
         (AccessLevel.EDIT, "delete_file", True),
         (AccessLevel.EDIT, "upload_files", True),
         (AccessLevel.FULL, "get_question", True),
-        (AccessLevel.FULL, "copy_question", True),
         (AccessLevel.FULL, "update_question", True),
         (AccessLevel.FULL, "delete_question", True),
         (AccessLevel.FULL, "get_question_files", True),

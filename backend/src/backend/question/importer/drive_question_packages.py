@@ -5,7 +5,7 @@ from pathlib import Path
 from gdrive_importer.gdrive_indexer import GoogleDriveIndexer
 from gdrive_importer.models import GDriveFile
 
-from backend.question.schema import QuestionInfo
+from backend.question.models import QuestionInfo
 
 from .discover import QuestionPackageDiscoverer
 

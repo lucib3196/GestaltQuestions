@@ -1,14 +1,18 @@
 import json
 from pathlib import PurePosixPath
+from uuid import uuid4
 
 import pytest
+from backend.developer.questions import DeveloperQuestionService
+from backend.question.access.models import QuestionAccess
+from fastapi import HTTPException
 from sqlmodel import select
 
+from app_test.support.developer import DeveloperActor
+from backend.api.developer.question_manager import copy_question
 from backend.authorization import AccessLevel
 from backend.authorization.profiles import ProfileAccessDenied
-from backend.developer.questions import DeveloperQuestionService
 from backend.question import Question, QuestionFilter, QuestionUpdate
-from backend.question.access.models import QuestionAccess
 from backend.storage import FileData
 
 
@@ -322,21 +326,11 @@ async def test_upload_files(
 
 
 @pytest.mark.asyncio
-async def test_copy_question(
-    developer_question_service,
-    dev_owner,
-    make_owned_question,
-) -> None:
-    question, _ = await make_owned_question()
+async def test_copy_question_returns_not_implemented(dev_owner: DeveloperActor) -> None:
+    with pytest.raises(HTTPException) as error:
+        await copy_question(uuid4(), dev_owner.user.id)
 
-    copied = await developer_question_service.copy_question(
-        question.id,
-        dev_owner.user.id,
-    )
-
-    assert copied.id != question.id
-    assert copied.title == f"{question.title}_copy"
-    assert copied.created_by_id == dev_owner.profile.id
+    assert error.value.status_code == 501
 
 
 @pytest.mark.asyncio

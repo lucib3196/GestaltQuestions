@@ -111,11 +111,9 @@ class CollectionCustomization(BaseModel):
 
 class QuestionCollectionCreate(QuestionCollectionBase):
     model_config = ConfigDict(from_attributes=False)
-
     customization: CollectionCustomization = Field(
         default_factory=CollectionCustomization
     )
-    parent_id: str | UUID | None = None
 
 
 class QuestionCollectionUpdate(BaseModel):

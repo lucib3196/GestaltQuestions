@@ -3,27 +3,28 @@ from typing import Generic
 from uuid import UUID
 
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
-from sqlmodel import Session
+from sqlmodel import Session, col, update
 
 from backend.authorization import AccessLevel, ProfileT
-from backend.core import logger
-from backend.question import Question, QuestionNotFound
-from backend.question.collections.exceptions import (
+from backend.collections.exceptions import (
     QuestionAlreadyInCollectionError,
     QuestionCollectionDeleteError,
     QuestionCollectionNotFoundError,
     QuestionCollectionOperationError,
     QuestionCollectionValidationError,
 )
-from backend.question.collections.models import (
+from backend.collections.models import (
+    CollectionCustomization,
     QuestionCollection,
     QuestionCollectionAccess,
     QuestionCollectionLink,
     Status,
 )
-from backend.question.collections.schema import CollectionCustomization
+from backend.core import logger
+from backend.question import Question, QuestionNotFound
 from backend.question.collections.services import QuestionCollectionReader
-from backend.question.schema import Status as QuestionStatus
+from backend.question.models import Status as QuestionStatus
+from backend.resources.models import Resource, ResourceStatus, ResourceType
 from backend.shared import ID
 
 
@@ -139,9 +140,19 @@ class QuestionCollectionService(
                 collection.status = status
                 if status is not None:
                     question_status = QuestionStatus(status.value)
-                    for question in self.get_questions_in_collection(collection):
+                    questions = self.get_questions_in_collection(collection)
+                    for question in questions:
                         question.status = question_status
                         question.updated_at = updated_at
+                    if questions:
+                        self._session.exec(
+                            update(Resource)
+                            .where(
+                                col(Resource.type) == ResourceType.QUESTION,
+                                col(Resource.id).in_([q.id for q in questions]),
+                            )
+                            .values(status=ResourceStatus(status.value))
+                        )
 
             if not isinstance(customization, _UnsetType):
                 collection.customization = (

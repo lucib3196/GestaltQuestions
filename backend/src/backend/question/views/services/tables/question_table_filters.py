@@ -1,6 +1,7 @@
 from collections.abc import Sequence
 from enum import StrEnum
-from typing import Generic, TypeVar
+from typing import TypeVar
+
 from sqlalchemy import select
 from sqlalchemy.sql.elements import ColumnElement
 from sqlalchemy.sql.selectable import Subquery
@@ -14,8 +15,8 @@ from backend.tables import FilterBuilder
 QuestionParams = TypeVar("QuestionParams", bound=QuestionSearchParamsBase)
 
 
-class QuestionTableFilterBuilder(
-    FilterBuilder[QuestionParams], Generic[QuestionParams]
+class QuestionTableFilterBuilder[QuestionParams: QuestionSearchParamsBase](
+    FilterBuilder[QuestionParams]
 ):
     def __init__(self, params: QuestionParams) -> None:
         super().__init__(params)

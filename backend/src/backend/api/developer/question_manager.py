@@ -2,6 +2,8 @@ import asyncio
 from collections.abc import Sequence
 from uuid import UUID
 
+from backend.authorization.resources import ResourceAccessValidationError
+from backend.question.access import QuestionAccessDenied
 from fastapi import APIRouter, HTTPException, UploadFile
 from pydantic import BaseModel
 from starlette import status
@@ -10,7 +12,7 @@ from backend.api.dependencies import SessionDep
 from backend.api.dependencies.users import CurrentUser
 from backend.authorization.exceptions import AccessPolicyDenied
 from backend.authorization.profiles.exceptions import ProfileNotSet
-from backend.authorization.resources import ResourceAccessValidationError
+from backend.collections.models import QuestionCollectionMembership
 from backend.question import (
     Question,
     QuestionCreate,
@@ -20,8 +22,6 @@ from backend.question import (
     QuestionReadError,
     QuestionUpdate,
 )
-from backend.question.access import QuestionAccessDenied
-from backend.question.collections.schema import QuestionCollectionMembership
 from backend.question.services import QuestionBookmarkService
 from backend.shared import ID
 from backend.storage import FileData, UploadFileDataConverter
@@ -200,18 +200,15 @@ async def delete_question(
         ) from e
 
 
-@router.post("/{question_id}/copy")
+@router.post("/{question_id}/copy", status_code=status.HTTP_501_NOT_IMPLEMENTED)
 async def copy_question(
-    question_id: ID,
-    current_user: CurrentUser,
-    dev_q_manager: DevQManager,
-):
-    try:
-        return await dev_q_manager.copy_question(question_id, current_user)
-    except Exception as e:
-        raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail=f"{e}"
-        ) from e
+    question_id: ID,  # noqa: ARG001
+    current_user: CurrentUser,  # noqa: ARG001
+) -> None:
+    raise HTTPException(
+        status_code=status.HTTP_501_NOT_IMPLEMENTED,
+        detail="Question copying is temporarily unavailable",
+    )
 
 
 @router.get("/{question_id}/files")

@@ -1,9 +1,9 @@
 import pytest
 
+from backend.collections.models import Status
 from backend.developer.collections import DeveloperCollectionService
 from backend.developer.exceptions import DeveloperAccessDenied
 from backend.question.collections import QuestionCollectionService
-from backend.question.collections.models import Status
 
 
 @pytest.mark.asyncio
