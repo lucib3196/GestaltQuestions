@@ -32,7 +32,9 @@ class ResourceTestRecord(SQLModel, table=True):
 
 
 class SampleManager(
-    ResourceManager[DeveloperProfile, ResourceTestRecord, str | None, str, QuestionAction]
+    ResourceManager[
+        DeveloperProfile, ResourceTestRecord, str | None, str, QuestionAction
+    ]
 ):
     cleaned_id: UUID | None = None
 

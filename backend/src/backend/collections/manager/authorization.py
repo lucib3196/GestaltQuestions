@@ -2,11 +2,11 @@ from enum import StrEnum
 
 from backend.developer.model import DeveloperProfile
 from backend.resources.access.access import AccessManager
-from backend.resources.authorizer.resolver import DirectResourceAccessResolver
 from backend.resources.authorizer.authorizer import (
     ResourceAccessPolicy,
     ResourceAuthorizer,
 )
+from backend.resources.authorizer.resolver import DirectResourceAccessResolver
 from backend.resources.models import AccessLevel, ResourceType
 from backend.resources.repository.repositories import ResourceRepository
 

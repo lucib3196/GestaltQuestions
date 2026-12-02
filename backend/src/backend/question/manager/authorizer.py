@@ -1,19 +1,21 @@
 from enum import StrEnum
-from sqlmodel import Session, col, select, and_
+from uuid import UUID
+
+from sqlalchemy import case
+from sqlmodel import Session, col, select
+
+from backend.collections.models import QuestionCollectionLink
 from backend.developer.model import DeveloperProfile
 from backend.resources.access.access import AccessManager
-from backend.resources.authorizer.resolver import DirectResourceAccessResolver
 from backend.resources.authorizer.authorizer import (
+    ACCESS_RANK,
     ResourceAccessPolicy,
     ResourceAuthorizer,
 )
-from backend.resources.models import AccessLevel, ResourceType, Resource, ResourceAccess
+from backend.resources.authorizer.resolver import DirectResourceAccessResolver
+from backend.resources.models import AccessLevel, Resource, ResourceAccess, ResourceType
 from backend.resources.repository.repositories import ResourceRepository
-from backend.resources.authorizer.authorizer import AccessLevelResolver, ACCESS_RANK
 from backend.resources.types import Actor
-from uuid import UUID
-from backend.collections.models import QuestionCollectionLink
-from sqlalchemy import case
 
 
 class QuestionAction(StrEnum):
@@ -60,7 +62,7 @@ class InheritedCollectionAccess[ActorT: Actor]:
         session: Session,
         resources: ResourceRepository,
         grants: AccessManager[ActorT],
-    ):
+    ) -> None:
         self._session = session
         self._resources = resources
         self._direct = DirectResourceAccessResolver(
