@@ -27,8 +27,8 @@ async def test_any_signed_in_user_can_bookmark_a_published_question(
         regular_user.id
     )
 
-    add_response = api_client.put(f"/developer/questions/{question.id}/bookmark")
-    list_response = api_client.get("/developer/questions/bookmarks")
+    add_response = api_client.put(f"/questions/{question.id}/bookmark")
+    list_response = api_client.get("/questions/bookmarks")
 
     assert add_response.status_code == 200
     assert add_response.json() is True
@@ -43,11 +43,11 @@ async def test_any_signed_in_user_can_bookmark_a_published_question(
         str(question.id)
     ]
 
-    remove_response = api_client.delete(f"/developer/questions/{question.id}/bookmark")
+    remove_response = api_client.delete(f"/questions/{question.id}/bookmark")
 
     assert remove_response.status_code == 200
     assert remove_response.json() is True
-    assert api_client.get("/developer/questions/bookmarks").json() == []
+    assert api_client.get("/questions/bookmarks").json() == []
 
 
 @pytest.mark.asyncio
@@ -63,8 +63,8 @@ async def test_unpublished_question_can_be_bookmarked(
         regular_user.id
     )
 
-    response = api_client.put(f"/developer/questions/{question.id}/bookmark")
+    response = api_client.put(f"/questions/{question.id}/bookmark")
 
     assert response.status_code == 200
     assert response.json() is True
-    assert api_client.get("/developer/questions/bookmarks").json() == [str(question.id)]
+    assert api_client.get("/questions/bookmarks").json() == [str(question.id)]
