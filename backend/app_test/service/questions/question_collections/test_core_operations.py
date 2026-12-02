@@ -1,10 +1,11 @@
 import pytest
 
 from backend.collections.models import (
-    QuestionCollection,
+    Collection,
     QuestionCollectionCreate,
     QuestionCollectionUpdate,
 )
+
 
 @pytest.mark.parametrize("title", ["Physics", "Math", "Engineering"])
 def test_create_collection(collection_manager, title, dev_owner) -> None:
@@ -12,7 +13,7 @@ def test_create_collection(collection_manager, title, dev_owner) -> None:
         dev_owner.profile, QuestionCollectionCreate(title=title)
     )
 
-    assert isinstance(collection, QuestionCollection)
+    assert isinstance(collection, Collection)
     assert collection.id == resource.id
     assert collection.title == title
     assert resource.owner_id == dev_owner.profile.id
@@ -31,7 +32,7 @@ def test_update_collection(collection_manager, title, dev_owner) -> None:
         profile, collection.id, QuestionCollectionUpdate(title=title)
     )
 
-    assert isinstance(updated, QuestionCollection)
+    assert isinstance(updated, Collection)
     assert updated.id == collection.id == updated_resource.id
     assert updated.title == title
     assert updated_resource.created_at == created_at

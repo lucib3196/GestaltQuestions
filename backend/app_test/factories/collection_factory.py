@@ -6,19 +6,19 @@ import pytest
 from sqlmodel import Session
 
 if TYPE_CHECKING:
-    from backend.question.collections import QuestionCollection
+    from backend.collections.models import Collection
 
 
 class MakeCollection(Protocol):
-    def __call__(self, **overrides: Any) -> QuestionCollection: ...
+    def __call__(self, **overrides: Any) -> Collection: ...
 
 
 @pytest.fixture
 def make_collection(db_session: Session) -> MakeCollection:
-    from backend.question.collections import QuestionCollection
+    from backend.collections.models import Collection
 
-    def make(**overrides: Any) -> QuestionCollection:
-        collection = QuestionCollection(
+    def make(**overrides: Any) -> Collection:
+        collection = Collection(
             title=overrides.pop("title", "Collection"),
             **overrides,
         )

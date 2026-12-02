@@ -15,14 +15,15 @@ if TYPE_CHECKING:
         CollectionSharing,
         DeveloperCollectionService,
     )
-    from backend.question.collections import QuestionCollection
+
+    from backend.collections.models import Collection
 
 
 @dataclass(frozen=True)
 class SharedCollectionQuestion:
     owner: DeveloperActor
     target: DeveloperActor
-    collection: QuestionCollection
+    collection: Collection
     question: Question
 
 

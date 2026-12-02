@@ -5,7 +5,7 @@ from uuid import UUID
 import pytest
 from sqlmodel import Session
 
-from backend.collections.models import QuestionCollection, QuestionCollectionLink
+from backend.collections.models import Collection, QuestionCollectionLink
 from backend.question.models import Question
 from backend.resources.models import Resource, ResourceStatus, ResourceType
 
@@ -35,7 +35,7 @@ class MakeTableCollection(Protocol):
         owner_id: UUID,
         *questions: Question,
         status: ResourceStatus = ResourceStatus.DRAFT,
-    ) -> QuestionCollection: ...
+    ) -> Collection: ...
 
 
 @pytest.fixture
@@ -81,13 +81,13 @@ def make_table_collection(db_session: Session) -> MakeTableCollection:
         owner_id: UUID,
         *questions: Question,
         status: ResourceStatus = ResourceStatus.DRAFT,
-    ) -> QuestionCollection:
+    ) -> Collection:
         resource = Resource(
             type=ResourceType.COLLECTION, owner_id=owner_id, status=status
         )
         db_session.add(resource)
         db_session.flush()
-        collection = QuestionCollection(id=resource.id, title="Question collection")
+        collection = Collection(id=resource.id, title="Question collection")
         db_session.add(collection)
         db_session.flush()
         db_session.add_all(

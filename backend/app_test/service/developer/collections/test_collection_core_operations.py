@@ -1,7 +1,6 @@
 import pytest
 from backend.developer.collections import DeveloperCollectionService
 from backend.question.collections import (
-    QuestionCollection,
     QuestionCollectionNotFoundError,
     QuestionCollectionService,
 )
@@ -9,7 +8,7 @@ from sqlmodel import Session
 
 from app_test.support.developer import DeveloperActor
 from backend.authorization import AccessLevel
-from backend.collections.models import Status as CollectionStatus
+from backend.collections.models import Collection, Status as CollectionStatus
 from backend.developer import DeveloperProfile
 from backend.question import QuestionCreate, Status as QuestionStatus
 from backend.question.manager import QuestionManager
@@ -25,7 +24,7 @@ async def test_create_collection(
     profile = dev_owner.profile
     collection = await developer_collection_service.create_collection(user, title)
 
-    assert isinstance(collection, QuestionCollection)
+    assert isinstance(collection, Collection)
     assert collection.title == title
     assert collection.owner_id == profile.id
     assert collection.parent_id is None
@@ -46,7 +45,7 @@ async def test_update_collection(
         user, collection.id, title=title
     )
 
-    assert isinstance(updated, QuestionCollection)
+    assert isinstance(updated, Collection)
     assert updated.id == collection.id
     assert updated.title == title
     assert collection.updated_at <= updated.updated_at
