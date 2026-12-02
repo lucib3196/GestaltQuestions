@@ -4,7 +4,7 @@ from uuid import UUID
 from sqlmodel import Session, col, select
 
 from backend.collections.models import (
-    QuestionCollection,
+    Collection,
     QuestionCollectionLink,
     QuestionCollectionUpdate,
 )
@@ -12,14 +12,12 @@ from backend.question import Question
 from backend.repository import SQLModelRepository
 
 
-class CollectionRepository(
-    SQLModelRepository[QuestionCollection, QuestionCollectionUpdate]
-):
+class CollectionRepository(SQLModelRepository[Collection, QuestionCollectionUpdate]):
     """Persist collections and their question memberships."""
 
     def __init__(self, session: Session) -> None:
         """Bind the repository to the caller's session."""
-        super().__init__(session, QuestionCollection)
+        super().__init__(session, Collection)
 
     def add_question(
         self, collection_id: UUID, question_id: UUID
@@ -67,9 +65,9 @@ class CollectionRepository(
         )
         return self._session.exec(stmt).all()
 
-    def reconstruct_path(self, collection: QuestionCollection) -> str:
+    def reconstruct_path(self, collection: Collection) -> str:
         parts: list[str] = []
-        current: QuestionCollection | None = collection
+        current: Collection | None = collection
 
         while current is not None:
             parts.append(current.title)

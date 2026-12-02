@@ -11,7 +11,7 @@ from backend.collections.manager.authorization import (
     CollectionAuthorizer,
 )
 from backend.collections.models import (
-    QuestionCollection,
+    Collection,
     QuestionCollectionCreate,
     QuestionCollectionLink,
     QuestionCollectionUpdate,
@@ -28,7 +28,7 @@ from backend.resources.repository.repositories import ResourceRepository
 class CollectionManager(
     ResourceManager[
         DeveloperProfile,
-        QuestionCollection,
+        Collection,
         QuestionCollectionCreate,
         QuestionCollectionUpdate,
         CollectionAction,
@@ -49,20 +49,6 @@ class CollectionManager(
             resource_type=ResourceType.COLLECTION,
         )
         self._collections = repository
-
-    def get(
-        self, actor: DeveloperProfile | None, resource_id: UUID
-    ) -> tuple[Resource, QuestionCollection]:
-        """Read a published collection or authorize a private collection read."""
-        with self._rollback_on_error():
-            resource = self._require_resource(resource_id)
-            if resource.status == ResourceStatus.PUBLISHED:
-                return resource, self._require_record(resource_id)
-            if actor is None:
-                raise ResourceAccessDenied(
-                    "Collection view access required", resource_id=str(resource_id)
-                )
-            return self._load(actor, resource_id, "view")
 
     def get_questions_in_collection(
         self, actor: DeveloperProfile, collection_id: UUID
@@ -110,7 +96,7 @@ class CollectionManager(
     def stage_edit(
         self,
         resource: Resource | None,
-        record: QuestionCollection,
+        record: Collection,
         update: QuestionCollectionUpdate | None,
         *,
         status: ResourceStatus | None,
@@ -127,7 +113,7 @@ class CollectionManager(
     def stage_delete(
         self,
         resource: Resource | None,
-        record: QuestionCollection,
+        record: Collection,
         recovery: ExitStack,
     ) -> None:
         """Stage deletion of the collection subtree and its shared resources."""
@@ -158,9 +144,9 @@ class CollectionManager(
 
     def _build_record(
         self, resource_id: UUID, payload: QuestionCollectionCreate
-    ) -> QuestionCollection:
+    ) -> Collection:
         """Build a collection that uses the shared resource ID."""
-        return QuestionCollection(
+        return Collection(
             id=resource_id,
             title=payload.title,
             description=payload.description,
@@ -168,7 +154,7 @@ class CollectionManager(
         )
 
     def _apply_update(
-        self, record: QuestionCollection, update: QuestionCollectionUpdate
+        self, record: Collection, update: QuestionCollectionUpdate
     ) -> None:
         """Apply collection metadata changes to the loaded record."""
         if update.title is not None:
@@ -184,7 +170,5 @@ class CollectionManager(
                 else {}
             )
 
-    def _cleanup_record(
-        self, _record: QuestionCollection, _recovery: ExitStack
-    ) -> None:
+    def _cleanup_record(self, _record: Collection, _recovery: ExitStack) -> None:
         """Leave row deletion to the base manager."""

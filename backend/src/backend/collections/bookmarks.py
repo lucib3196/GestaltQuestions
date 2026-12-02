@@ -10,7 +10,7 @@ from backend.collections.exceptions import (
     QuestionCollectionOperationError,
 )
 from backend.collections.models import (
-    QuestionCollection,
+    Collection,
     QuestionCollectionBookmark,
     QuestionCollectionRead,
 )
@@ -42,14 +42,11 @@ class CollectionBookmarkService:
         """Load published collection details ordered by bookmark recency."""
         try:
             stmt = (
-                select(Resource, QuestionCollection)
-                .join(
-                    QuestionCollection, col(QuestionCollection.id) == col(Resource.id)
-                )
+                select(Resource, Collection)
+                .join(Collection, col(Collection.id) == col(Resource.id))
                 .join(
                     QuestionCollectionBookmark,
-                    col(QuestionCollectionBookmark.collection_id)
-                    == col(QuestionCollection.id),
+                    col(QuestionCollectionBookmark.collection_id) == col(Collection.id),
                 )
                 .where(
                     col(QuestionCollectionBookmark.user_id) == user_id,
@@ -74,10 +71,10 @@ class CollectionBookmarkService:
     def _add_bookmark(self, user_id: UUID, collection_id: UUID) -> bool:
         """Check publication and insert the bookmark if necessary."""
         stmt = (
-            select(col(QuestionCollection.id))
-            .join(Resource, col(Resource.id) == col(QuestionCollection.id))
+            select(col(Collection.id))
+            .join(Resource, col(Resource.id) == col(Collection.id))
             .where(
-                col(QuestionCollection.id) == collection_id,
+                col(Collection.id) == collection_id,
                 col(Resource.type) == ResourceType.COLLECTION,
                 col(Resource.status) == ResourceStatus.PUBLISHED,
             )

@@ -1,7 +1,6 @@
 from abc import ABC, abstractmethod
 from collections.abc import Generator, Sequence
 from contextlib import ExitStack, contextmanager
-from typing import Literal
 from uuid import UUID
 
 from pydantic import BaseModel
@@ -30,7 +29,7 @@ class ResourceManager[
         session: Session,
         resources: Repository[Resource, BaseModel],
         records: Repository[RecordT, UpdateT],
-        authorizer: ResourceAuthorizer[ActorT, ActionT] | None,
+        authorizer: ResourceAuthorizer[ActorT, ActionT],
         *,
         resource_type: ResourceType,
     ) -> None:
@@ -41,10 +40,12 @@ class ResourceManager[
         self._authorizer = authorizer
         self._resource_type = resource_type
 
-    def get(self, actor: ActorT, resource_id: UUID) -> tuple[Resource, RecordT]:
-        """Load the resource and subtype after checking the view action."""
+    def get(self, actor: ActorT | None, resource_id: UUID) -> tuple[Resource, RecordT]:
+        """Load the resource and subtype after authorizing the read."""
         with self._rollback_on_error():
-            return self._load(actor, resource_id, "view")
+            resource = self._require_resource(resource_id)
+            self._authorizer.require_view(actor, resource)
+            return resource, self._require_record(resource_id)
 
     def create(self, actor: ActorT, payload: CreateT) -> tuple[Resource, RecordT]:
         """Create the shared resource and its subtype in one transaction."""
@@ -63,7 +64,9 @@ class ResourceManager[
     ) -> tuple[Resource, RecordT]:
         """Apply shared status changes and subtype updates after authorization."""
         with self._rollback_on_error():
-            resource, record = self._load(actor, resource_id, "edit")
+            resource = self._require_resource(resource_id)
+            self._authorizer.require_edit(actor, resource)
+            record = self._require_record(resource_id)
             self.stage_edit(resource, record, update, status=status)
             self._session.commit()
             return resource, record
@@ -71,7 +74,9 @@ class ResourceManager[
     def delete(self, actor: ActorT, resource_id: UUID) -> None:
         """Run subtype cleanup and delete both rows after authorization."""
         with ExitStack() as recovery, self._rollback_on_error():
-            resource, record = self._load(actor, resource_id, "delete")
+            resource = self._require_resource(resource_id)
+            self._authorizer.require_delete(actor, resource)
+            record = self._require_record(resource_id)
             self.stage_delete(resource, record, recovery)
             self._session.commit()
             recovery.pop_all()
@@ -165,23 +170,11 @@ class ResourceManager[
     # Private helpers
 
     def _load(
-        self,
-        actor: ActorT,
-        resource_id: UUID,
-        operation: Literal["view", "edit", "delete"] | None = None,
-        *,
-        action: ActionT | None = None,
+        self, actor: ActorT, resource_id: UUID, *, action: ActionT
     ) -> tuple[Resource, RecordT]:
-        """Authorize the operation or action before loading the subtype."""
+        """Authorize the requested action before loading the subtype."""
         resource = self._require_resource(resource_id)
-
-        if operation is not None and action is None:
-            self._authorizer.require_operation(actor, resource_id, operation)
-        elif action is not None and operation is None:
-            self._authorizer.require_action(actor, resource_id, action)
-        else:
-            raise ValueError("Pass exactly one resource operation or action")
-
+        self._authorizer.require_action(actor, resource_id, action)
         return resource, self._require_record(resource_id)
 
     def _require_record(self, resource_id: UUID) -> RecordT:

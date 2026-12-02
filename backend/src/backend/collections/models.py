@@ -35,7 +35,9 @@ class QuestionCollectionBase(SQLModel):
 # =============================================================================
 
 
-class QuestionCollection(QuestionCollectionBase, table=True):
+class Collection(QuestionCollectionBase, table=True):
+    """Store collection details and their parent-child relationships."""
+
     __tablename__ = "collection"  # type: ignore
 
     id: UUID = SQLField(primary_key=True, foreign_key="resource.id")
@@ -49,11 +51,11 @@ class QuestionCollection(QuestionCollectionBase, table=True):
         foreign_key="collection.id",
         index=True,
     )
-    parent: Optional["QuestionCollection"] = Relationship(
+    parent: Optional["Collection"] = Relationship(
         back_populates="children",
-        sa_relationship_kwargs={"remote_side": "QuestionCollection.id"},
+        sa_relationship_kwargs={"remote_side": "Collection.id"},
     )
-    children: list["QuestionCollection"] = Relationship(
+    children: list["Collection"] = Relationship(
         back_populates="parent",
         sa_relationship_kwargs={"cascade": "all, delete"},
     )
@@ -150,7 +152,7 @@ class QuestionCollectionRead(QuestionCollectionBase):
     def from_collection(
         cls,
         resource: Resource,
-        collection: QuestionCollection,
+        collection: Collection,
         question_ids: list[UUID] | None = None,
     ) -> "QuestionCollectionRead":
         """Build a collection response from the shared resource and subtype rows."""

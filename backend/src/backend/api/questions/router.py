@@ -9,7 +9,11 @@ from fastapi import APIRouter, Depends, HTTPException, Response, UploadFile
 from fastapi.concurrency import run_in_threadpool
 from starlette import status
 
-from backend.api.dependencies.users import CurrentUser, DeveloperActorDep
+from backend.api.dependencies.users import (
+    CurrentUser,
+    DeveloperActorDep,
+    DeveloperReaderDep,
+)
 from backend.api.questions.schema import WriteFilePayload
 from backend.question import (
     QuestionCreate,
@@ -18,6 +22,7 @@ from backend.question import (
     QuestionReadError,
     QuestionUpdate,
 )
+from backend.question.manager.authorizer import QuestionAction
 from backend.question.models import Question
 from backend.resources.models import ResourceStatus
 from backend.shared import ID
@@ -25,6 +30,7 @@ from backend.storage import FileData, UploadFileDataConverter, download_zip
 from backend.utils import convert_uuid
 
 from .dependencies import (
+    QuestionAuthorizerDep,
     QuestionBookmarkDep,
     QuestionDownloadDep,
     QuestionImporterDependency,
@@ -111,14 +117,20 @@ async def create_question(
 @router.get("/{question_id}")
 async def get_question(
     question_id: ID,
-    actor: DeveloperActorDep,
+    actor: DeveloperReaderDep,
     manager: QuestionManagerDependency,
+    authorizer: QuestionAuthorizerDep,
 ) -> QuestionRead:
     try:
         resource, question = await run_in_threadpool(
             manager.get, actor, convert_uuid(question_id)
         )
-        return QuestionRead.from_question(resource, question)
+        result = QuestionRead.from_question(resource, question)
+        if actor is None or not await run_in_threadpool(
+            authorizer.allows_action, actor, resource.id, QuestionAction.READ_FILE
+        ):
+            result.storage_path = None
+        return result
     except Exception as e:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,

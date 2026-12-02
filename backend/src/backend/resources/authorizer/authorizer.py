@@ -1,10 +1,11 @@
 from collections.abc import Mapping
-from dataclasses import dataclass
-from typing import Literal, Protocol
+from typing import Protocol
 from uuid import UUID
 
+from pydantic import BaseModel
+
 from backend.resources.exceptions import ResourceAccessDenied
-from backend.resources.models import AccessLevel
+from backend.resources.models import AccessLevel, Resource, ResourceStatus
 from backend.resources.types import Actor
 
 ACCESS_RANK: dict[AccessLevel, int] = {
@@ -16,11 +17,13 @@ ACCESS_RANK: dict[AccessLevel, int] = {
 
 
 # Policy defines actions and maps to appropriate level
-@dataclass(frozen=True)
-class ResourceAccessPolicy[ActionT]:
+
+
+class ResourceAccessPolicy[ActionT](BaseModel):
     view_action: ActionT
     edit_action: ActionT
     delete_action: ActionT
+    allow_published_view: bool = False
     required_levels: Mapping[ActionT, AccessLevel]
 
 
@@ -39,19 +42,27 @@ class ResourceAuthorizer[ActorT: Actor, ActionT]:
         self._access = access
         self._policy = policy
 
-    def require_operation(
-        self,
-        actor: ActorT,
-        resource_id: UUID,
-        operation: Literal["view", "edit", "delete"],
-    ) -> None:
-        """Require access for a standard resource operation."""
-        actions = {
-            "view": self._policy.view_action,
-            "edit": self._policy.edit_action,
-            "delete": self._policy.delete_action,
-        }
-        self.require_action(actor, resource_id, actions[operation])
+    def require_view(self, actor: ActorT | None, resource: Resource) -> None:
+        """Authorize viewing a resource."""
+        if (
+            self._policy.allow_published_view
+            and resource.status == ResourceStatus.PUBLISHED
+        ):
+            return
+        if actor is None:
+            raise ResourceAccessDenied(
+                reason=f"{resource.type.value.capitalize()} view access required",
+                resource_id=str(resource.id),
+            )
+        self.require_action(actor, resource.id, self._policy.view_action)
+
+    def require_edit(self, actor: ActorT, resource: Resource) -> None:
+        """Authorize editing a resource."""
+        self.require_action(actor, resource.id, self._policy.edit_action)
+
+    def require_delete(self, actor: ActorT, resource: Resource) -> None:
+        """Authorize deleting a resource."""
+        self.require_action(actor, resource.id, self._policy.delete_action)
 
     def allows_action(self, actor: ActorT, resource_id: UUID, action: ActionT) -> bool:
         required = self._policy.required_levels[action]

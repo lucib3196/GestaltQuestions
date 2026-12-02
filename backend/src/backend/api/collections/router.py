@@ -14,7 +14,7 @@ from backend.collections.exceptions import (
     QuestionCollectionNotFoundError,
 )
 from backend.collections.models import (
-    QuestionCollection,
+    Collection,
     QuestionCollectionCreate,
     QuestionCollectionRead,
     QuestionCollectionUpdate,
@@ -44,7 +44,7 @@ def collection_http_errors() -> Generator[None]:
 
 def collection_detail(
     resource: Resource,
-    collection: QuestionCollection,
+    collection: Collection,
     repo: CollectionRepository,
 ) -> QuestionCollectionRead:
     """Build a collection response with its linked question IDs."""
