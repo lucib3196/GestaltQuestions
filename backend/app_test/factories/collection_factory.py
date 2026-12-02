@@ -1,7 +1,12 @@
-from typing import Any, Protocol
+from __future__ import annotations
+
+from typing import TYPE_CHECKING, Any, Protocol
 
 import pytest
-from backend.question.collections import QuestionCollection
+from sqlmodel import Session
+
+if TYPE_CHECKING:
+    from backend.question.collections import QuestionCollection
 
 
 class MakeCollection(Protocol):
@@ -9,7 +14,9 @@ class MakeCollection(Protocol):
 
 
 @pytest.fixture
-def make_collection(db_session) -> MakeCollection:
+def make_collection(db_session: Session) -> MakeCollection:
+    from backend.question.collections import QuestionCollection
+
     def make(**overrides: Any) -> QuestionCollection:
         collection = QuestionCollection(
             title=overrides.pop("title", "Collection"),

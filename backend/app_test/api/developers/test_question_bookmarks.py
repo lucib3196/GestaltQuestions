@@ -35,7 +35,7 @@ async def test_any_signed_in_user_can_bookmark_a_published_question(
     assert list_response.status_code == 200
     assert list_response.json() == [str(question.id)]
     bookmarked_search = api_client.post(
-        "/developer/tables/questions/published/search",
+        "/questions/tables/published/search",
         json={"question_ids": list_response.json()},
     )
     assert bookmarked_search.status_code == 200

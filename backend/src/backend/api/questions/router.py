@@ -31,8 +31,10 @@ from .dependencies import (
     QuestionManagerDependency,
     require_question_download,
 )
+from .tables import router as tables_router
 
 router = APIRouter(prefix="/questions", tags=["Questions"])
+router.include_router(tables_router)
 download_router = APIRouter(tags=["Export"])
 import_router = APIRouter(tags=["Import"])
 

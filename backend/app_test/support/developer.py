@@ -1,12 +1,9 @@
+from __future__ import annotations
+
 from dataclasses import dataclass
+from typing import TYPE_CHECKING
 
 import pytest
-from backend.developer.questions import DeveloperQuestionService
-from backend.developer.questions.authorizer import DeveloperQuestionAuthorizer
-from backend.question.access.services.question_access_service import (
-    QuestionAccessService,
-)
-from backend.question.access.services.question_sharing import QuestionSharing
 from sqlmodel import Session
 
 from app_test.factories.developer_factory import (
@@ -17,25 +14,33 @@ from app_test.factories.question_factory import MakeQuestion
 from app_test.factories.user_factory import MakeUser
 from backend.accounts import Role, User, UserRoles
 from backend.developer import DeveloperProfile
-from backend.developer.collections import (
-    CollectionSharing,
-    DeveloperCollectionAuthorizer,
-    DeveloperCollectionService,
-    QuestionCollectionAccessReader,
-    QuestionCollectionAccessService,
-)
 from backend.developer.profiles import DeveloperProfileService
 from backend.question import Question
-from backend.question.collections import (
-    QuestionCollectionAdapter,
-    QuestionCollectionService,
-)
-from backend.question.manager import QuestionManager
 from backend.resources.access.access import AccessManager
 from backend.resources.repository.repositories import (
     ResourceAccessRepository,
     ResourceRepository,
 )
+
+if TYPE_CHECKING:
+    from backend.developer.collections import (
+        CollectionSharing,
+        DeveloperCollectionService,
+        QuestionCollectionAccessReader,
+        QuestionCollectionAccessService,
+    )
+    from backend.developer.questions import DeveloperQuestionService
+    from backend.question.access.services.question_access_service import (
+        QuestionAccessService,
+    )
+    from backend.question.access.services.question_sharing import QuestionSharing
+    from backend.question.collections import (
+        QuestionCollectionAdapter,
+        QuestionCollectionService,
+    )
+
+    from backend.question.manager import QuestionManager
+
 
 # Actor test data
 
@@ -108,6 +113,8 @@ def collection_access(
     question_collection_adapter: QuestionCollectionAdapter,
     developer_profile_service: DeveloperProfileService,
 ) -> QuestionCollectionAccessService:
+    from backend.developer.collections import QuestionCollectionAccessService
+
     return QuestionCollectionAccessService(
         adapter=question_collection_adapter,
         profile_service=developer_profile_service,
@@ -120,6 +127,11 @@ def developer_collection_service(
     collection_access: QuestionCollectionAccessService,
     question_collection_service: QuestionCollectionService[DeveloperProfile],
 ) -> DeveloperCollectionService:
+    from backend.developer.collections import (
+        DeveloperCollectionAuthorizer,
+        DeveloperCollectionService,
+    )
+
     return DeveloperCollectionService(
         authorizer=DeveloperCollectionAuthorizer(
             collection_access=collection_access, profile=developer_profile_service
@@ -132,6 +144,8 @@ def developer_collection_service(
 def collection_sharing(
     collection_access: QuestionCollectionAccessService,
 ) -> CollectionSharing:
+    from backend.developer.collections import CollectionSharing
+
     return CollectionSharing(access_service=collection_access)
 
 
@@ -140,6 +154,8 @@ def collection_sharing(
 
 @pytest.fixture
 def collection_access_reader(db_session: Session) -> QuestionCollectionAccessReader:
+    from backend.developer.collections import QuestionCollectionAccessReader
+
     return QuestionCollectionAccessReader(db_session)
 
 
@@ -149,6 +165,10 @@ def developer_question_access(
     developer_profile_service: DeveloperProfileService,
     collection_access_reader: QuestionCollectionAccessReader,
 ) -> QuestionAccessService:
+    from backend.question.access.services.question_access_service import (
+        QuestionAccessService,
+    )
+
     return QuestionAccessService(
         session=db_session,
         grants=AccessManager(db_session, ResourceAccessRepository(db_session)),
@@ -165,6 +185,9 @@ def developer_question_service(
     developer_profile_service: DeveloperProfileService,
     developer_question_access: QuestionAccessService,
 ) -> DeveloperQuestionService:
+    from backend.developer.questions import DeveloperQuestionService
+    from backend.developer.questions.authorizer import DeveloperQuestionAuthorizer
+
     return DeveloperQuestionService(
         db_session,
         question_manager,
@@ -180,4 +203,6 @@ def developer_question_service(
 def developer_question_sharing(
     developer_question_access: QuestionAccessService,
 ) -> QuestionSharing:
+    from backend.question.access.services.question_sharing import QuestionSharing
+
     return QuestionSharing(developer_question_access)

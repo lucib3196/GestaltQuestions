@@ -28,10 +28,6 @@ def tags_meta():
             "description": "Manage developer question collections.",
         },
         {"name": "Developer", "description": "Developer workspace routes and tools."},
-        {
-            "name": "Developer Tables",
-            "description": "Search developer-owned question tables.",
-        },
         {"name": "Files", "description": "General file upload and storage helpers."},
         {
             "name": "Health",

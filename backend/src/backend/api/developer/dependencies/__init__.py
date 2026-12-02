@@ -1,13 +1,5 @@
 from .profiles import DeveloperProfileDependency, get_developer_profile_service
 from .roles import DeveloperRoleAccess, get_developer_role_access
-from .tables import (
-    DeveloperPersonalQuestionTablesDependency,
-    DeveloperPublishedQuestionTablesDependency,
-    DeveloperSharedQuestionTablesDependency,
-    get_developer_personal_question_tables,
-    get_developer_published_question_tables,
-    get_developer_shared_question_tables,
-)
 from .users import UserLookupDependency, get_user_lookup
 
 __all__ = [
@@ -16,11 +8,8 @@ __all__ = [
     "DevCollectionManager",
     "DevImporterDep",
     "DevQManager",
-    "DeveloperPersonalQuestionTablesDependency",
     "DeveloperProfileDependency",
-    "DeveloperPublishedQuestionTablesDependency",
     "DeveloperRoleAccess",
-    "DeveloperSharedQuestionTablesDependency",
     "QuestionAccessDependency",
     "QuestionAuthorizer",
     "QuestionCollectionAccessAdapterDependency",
@@ -33,12 +22,9 @@ __all__ = [
     "get_dev_collection_manager",
     "get_dev_question_manager",
     "get_developer_collection_authorizer",
-    "get_developer_personal_question_tables",
     "get_developer_profile_service",
-    "get_developer_published_question_tables",
     "get_developer_question_authorizer",
     "get_developer_role_access",
-    "get_developer_shared_question_tables",
     "get_question_access",
     "get_question_collection_access",
     "get_question_collection_access_adapter",

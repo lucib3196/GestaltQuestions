@@ -1,14 +1,21 @@
+from __future__ import annotations
+
 from dataclasses import dataclass
-from typing import Protocol
+from typing import TYPE_CHECKING, Protocol
 
 import pytest
 
 from app_test.factories.question_factory import MakeQuestion
 from app_test.support.developer import DeveloperActor
 from backend.authorization import AccessLevel
-from backend.developer.collections import CollectionSharing, DeveloperCollectionService
 from backend.question import Question
-from backend.question.collections import QuestionCollection
+
+if TYPE_CHECKING:
+    from backend.developer.collections import (
+        CollectionSharing,
+        DeveloperCollectionService,
+    )
+    from backend.question.collections import QuestionCollection
 
 
 @dataclass(frozen=True)
