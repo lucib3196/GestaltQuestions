@@ -45,6 +45,16 @@ class GrantRead(BaseModel):
     updated_at: datetime
 
 
+class GrantRecipientRead(GrantRead):
+    """Include the recipient's account details for the resource owner."""
+
+    user_id: UUID
+    first_name: str
+    last_name: str
+    email: str
+    username: str | None
+
+
 class ListedGrantRead(GrantRead):
     """Include the resource type when listing shares."""
 

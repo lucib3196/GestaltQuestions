@@ -1,8 +1,9 @@
 import {
   type CollectionAccess,
-  type CollectionAccessDetailRead,
   CollectionAccessApi,
+  type CollectionAccessDetailRead,
   type CollectionId,
+  type CurrentCollectionAccess,
   type ShareableAccessLevel,
   type UserId,
 } from "../../services/Access";
@@ -16,16 +17,8 @@ import {
   useUpdateAccess,
 } from "../resourceAccess";
 
-async function listSharedByMeForCollection(
-  token: string,
-  collectionId: string,
-): Promise<CollectionAccessDetailRead[]> {
-  const access = await CollectionAccessApi.listSharedByMe(token);
-  return access.filter((entry) => entry.collection_id === collectionId);
-}
-
 export function useRetrieveCollectionAccess(collectionId: CollectionId) {
-  return useRetrieveAccess<CollectionAccess>(collectionId, {
+  return useRetrieveAccess<CurrentCollectionAccess>(collectionId, {
     resourceName: "collection",
     retrieveRequest: CollectionAccessApi.retrieveAccess,
   });
@@ -34,7 +27,7 @@ export function useRetrieveCollectionAccess(collectionId: CollectionId) {
 export function useListSharedByMe(collectionId: CollectionId) {
   return useAccessDetails<CollectionAccessDetailRead>(collectionId, {
     resourceName: "collection",
-    listAccessDetailsRequest: listSharedByMeForCollection,
+    listAccessDetailsRequest: CollectionAccessApi.listAccessDetails,
   });
 }
 

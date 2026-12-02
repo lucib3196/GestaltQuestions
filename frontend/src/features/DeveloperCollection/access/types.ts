@@ -1,4 +1,4 @@
-import type { CollectionAccess } from "../../../services/Access";
+import type { CurrentCollectionAccess } from "../../../services/Access";
 import type { ResourceAccessSchema } from "../../../stores/resourceAccess";
 
 export type DeveloperCollectionAccessAction =
@@ -16,6 +16,6 @@ export type DeveloperCollectionCapabilities = Record<
 >;
 
 export type DeveloperCollectionAccessSchema = ResourceAccessSchema<
-  CollectionAccess,
+  CurrentCollectionAccess,
   DeveloperCollectionAccessAction
 >;

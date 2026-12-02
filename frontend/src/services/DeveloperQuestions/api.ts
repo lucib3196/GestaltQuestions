@@ -11,7 +11,7 @@ import type {
   QuestionFileList,
 } from "./types";
 export default class DeveloperQuestionsApi {
-  private static readonly base = "/developer/questions";
+  private static readonly base = "/questions";
 
   private static authHeaders(token: string) {
     return { Authorization: `Bearer ${token}` };

@@ -2,10 +2,13 @@ from collections.abc import Sequence
 from contextlib import ExitStack
 from uuid import UUID
 
-from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlmodel import Session
 
-from backend.collections.exceptions import QuestionCollectionOperationError
+from backend.collections.exceptions import (
+    QuestionAlreadyInCollectionError,
+    QuestionCollectionOperationError,
+)
 from backend.collections.manager.authorization import (
     CollectionAction,
     CollectionAuthorizer,
@@ -69,6 +72,17 @@ class CollectionManager(
                 self._session.commit()
                 return link
         except SQLAlchemyError as exc:
+            if (
+                isinstance(exc, IntegrityError)
+                and self._collections.get_question_link(collection_id, question_id)
+                is not None
+            ):
+                collection = self._collections.get(collection_id)
+                question = self._session.get(Question, question_id)
+                raise QuestionAlreadyInCollectionError(
+                    collection.title if collection is not None else str(collection_id),
+                    question.title if question and question.title else str(question_id),
+                ) from exc
             raise QuestionCollectionOperationError(
                 "add question to",
                 f"question {question_id}, collection {collection_id}",
