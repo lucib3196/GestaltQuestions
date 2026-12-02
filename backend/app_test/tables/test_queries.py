@@ -1,0 +1,234 @@
+from datetime import UTC, datetime
+from uuid import uuid4
+
+from sqlmodel import Session
+
+from app_test.factories.developer_factory import MakeDeveloperProfile
+from app_test.factories.user_factory import MakeUser
+from app_test.support.developer import DeveloperActor
+from backend.accounts import ValidInstitutions
+from backend.question.models import QType, QuestionType, Status, Topic
+from backend.question.tables import QuestionTables
+from backend.question.tables.schemas import (
+    PublishedQuestionSearch,
+    QuestionSearchParams,
+)
+from backend.question_runtime.model import QuestionRunTime, RuntimeLanguage
+from backend.resources.models import (
+    AccessLevel,
+    ResourceAccess,
+    ResourceStatus,
+    ResourceType,
+)
+
+from .conftest import MakeTableCollection, MakeTableQuestion
+
+
+def test_projection_returns_question_and_resource_metadata(
+    db_session: Session,
+    dev_owner: DeveloperActor,
+    make_table_question: MakeTableQuestion,
+) -> None:
+    owner_id = dev_owner.profile.id
+    created = datetime(2026, 1, 1, tzinfo=UTC)
+    updated = datetime(2026, 1, 2, tzinfo=UTC)
+    question = make_table_question(
+        owner_id,
+        title="Projectile motion",
+        status=ResourceStatus.PUBLISHED,
+        created_at=created,
+        updated_at=updated,
+        is_adaptive=True,
+        ai_generated=True,
+    )
+    question.topics = [Topic(name="Physics"), Topic(name="Mechanics")]
+    question.qType = [QuestionType(name=QType.NUM), QuestionType(name=QType.MC)]
+    db_session.add_all(
+        [
+            QuestionRunTime(
+                question_id=question.id,
+                language=RuntimeLanguage.PYTHON,
+                entry="main.py",
+            ),
+            QuestionRunTime(
+                question_id=question.id,
+                language=RuntimeLanguage.JAVASCRIPT,
+                entry="main.js",
+                enabled=False,
+            ),
+        ]
+    )
+    db_session.commit()
+    no_metadata = make_table_question(owner_id)
+    make_table_question(owner_id, resource_type=ResourceType.COLLECTION)
+
+    tables = QuestionTables(db_session)
+    rows = tables.owned(owner_id)
+    assert {row.question_id for row in rows} == {question.id, no_metadata.id}
+    (row,) = tables.owned(owner_id, QuestionSearchParams(question_id=question.id))
+    assert row.title == "Projectile motion"
+    assert row.status == Status.PUBLISHED
+    assert row.created_at is not None and row.created_at.replace(tzinfo=UTC) == created
+    assert row.updated_at is not None and row.updated_at.replace(tzinfo=UTC) == updated
+    assert row.isAdaptive
+    assert row.ai_generated
+    assert set(row.topics or ()) == {"Physics", "Mechanics"}
+    assert set(row.question_type or ()) == {QType.NUM, QType.MC}
+    assert row.available_runtimes == [RuntimeLanguage.PYTHON]
+    (empty_row,) = tables.owned(
+        owner_id, QuestionSearchParams(question_id=no_metadata.id)
+    )
+    assert (
+        not empty_row.topics
+        and not empty_row.question_type
+        and not empty_row.available_runtimes
+    )
+    assert tables.owned(owner_id, QuestionSearchParams(question_id=uuid4())) == []
+
+    params = QuestionSearchParams(
+        search="PROJECTILE",
+        status=Status.PUBLISHED,
+        topic=" physics ",
+        qtype=[QType.NUM],
+        language=RuntimeLanguage.PYTHON,
+        isAdaptive=True,
+        ai_generated=True,
+    )
+    assert tables.owned(owner_id, params) == [row]
+    params.language = RuntimeLanguage.JAVASCRIPT
+    assert tables.owned(owner_id, params) == []
+
+
+def test_owned_search_can_intersect_membership_and_paginate(
+    db_session: Session,
+    dev_owner: DeveloperActor,
+    dev_other: DeveloperActor,
+    make_table_question: MakeTableQuestion,
+    make_table_collection: MakeTableCollection,
+) -> None:
+    owner_id = dev_owner.profile.id
+    older = make_table_question(owner_id, updated_at=datetime(2026, 1, 1, tzinfo=UTC))
+    newer = make_table_question(owner_id, updated_at=datetime(2026, 1, 2, tzinfo=UTC))
+    foreign = make_table_question(dev_other.profile.id)
+    collection = make_table_collection(owner_id, older, foreign)
+    tables = QuestionTables(db_session)
+
+    page = tables.owned(owner_id, QuestionSearchParams(limit=1))
+    assert [row.question_id for row in page] == [newer.id]
+    next_page = tables.owned(owner_id, QuestionSearchParams(limit=1, offset=1))
+    assert [row.question_id for row in next_page] == [older.id]
+    members = tables.owned(owner_id, QuestionSearchParams(collection_id=collection.id))
+    assert [row.question_id for row in members] == [older.id]
+
+
+def test_published_search_returns_available_creator_details_and_filters_them(
+    db_session: Session,
+    make_user: MakeUser,
+    make_developer_profile: MakeDeveloperProfile,
+    make_table_question: MakeTableQuestion,
+) -> None:
+    creator = make_user(email="creator@example.com", institution=ValidInstitutions.UCR)
+    creator_profile = make_developer_profile(creator)
+    unlisted_creator = make_user(email="no-institution@example.com")
+    unlisted_profile = make_developer_profile(unlisted_creator)
+    published = make_table_question(creator_profile.id, status=ResourceStatus.PUBLISHED)
+    ownerless = make_table_question(status=ResourceStatus.PUBLISHED)
+    no_institution = make_table_question(
+        unlisted_profile.id, status=ResourceStatus.PUBLISHED
+    )
+    make_table_question(creator_profile.id, status=ResourceStatus.DRAFT)
+
+    tables = QuestionTables(db_session)
+    rows = {row.question_id: row for row in tables.published()}
+    assert set(rows) == {published.id, ownerless.id, no_institution.id}
+    row = rows[published.id]
+    assert row.user_id == creator.id
+    assert row.created_by_email == creator.email
+    assert row.institution == ValidInstitutions.UCR
+    assert rows[ownerless.id].user_id is None
+    assert rows[ownerless.id].created_by_email is None
+    assert rows[no_institution.id].institution is None
+    assert tables.published(
+        PublishedQuestionSearch(institution=ValidInstitutions.UCR)
+    ) == [row]
+    assert tables.published(PublishedQuestionSearch(created_by_email=" CREATOR@ ")) == [
+        row
+    ]
+    remaining = tables.published(PublishedQuestionSearch(question_ids=[ownerless.id]))
+    assert remaining == [rows[ownerless.id]]
+    assert tables.published(PublishedQuestionSearch(question_ids=[])) == []
+
+
+def test_shared_search_scopes_grants_by_direction_and_groups_mixed_levels(
+    db_session: Session,
+    dev_owner: DeveloperActor,
+    dev_other: DeveloperActor,
+    make_user: MakeUser,
+    make_developer_profile: MakeDeveloperProfile,
+    make_table_question: MakeTableQuestion,
+) -> None:
+    owner_id = dev_owner.profile.id
+    other_id = dev_other.profile.id
+    third_user = make_user(email="third@example.com")
+    third_id = make_developer_profile(third_user).id
+    unrelated_id = make_developer_profile(make_user()).id
+    outgoing = make_table_question(other_id)
+    incoming = make_table_question(owner_id)
+    missing_grantor = make_table_question(other_id)
+    first_shared_at = datetime(2026, 2, 1, tzinfo=UTC)
+    second_shared_at = datetime(2026, 2, 2, tzinfo=UTC)
+    db_session.add_all(
+        [
+            ResourceAccess(
+                resource_id=outgoing.id,
+                granted_by_id=owner_id,
+                granted_to_id=other_id,
+                access_level=AccessLevel.VIEW,
+                created_at=first_shared_at,
+            ),
+            ResourceAccess(
+                resource_id=outgoing.id,
+                granted_by_id=owner_id,
+                granted_to_id=third_id,
+                access_level=AccessLevel.EDIT,
+                created_at=second_shared_at,
+            ),
+            ResourceAccess(
+                resource_id=outgoing.id,
+                granted_by_id=other_id,
+                granted_to_id=unrelated_id,
+                access_level=AccessLevel.FULL,
+            ),
+            ResourceAccess(
+                resource_id=incoming.id,
+                granted_by_id=other_id,
+                granted_to_id=owner_id,
+                access_level=AccessLevel.EDIT,
+            ),
+            ResourceAccess(
+                resource_id=missing_grantor.id,
+                granted_to_id=owner_id,
+                access_level=AccessLevel.VIEW,
+            ),
+        ]
+    )
+    db_session.commit()
+
+    tables = QuestionTables(db_session)
+    (sent,) = tables.shared_by_me(owner_id)
+    assert sent.question_id == outgoing.id
+    assert sent.granted_by_email == dev_owner.user.email
+    assert set(sent.granted_to_emails) == {dev_other.user.email, third_user.email}
+    assert set(sent.member_ids) == {dev_other.user.id, third_user.id}
+    assert set(sent.access_levels) == {AccessLevel.VIEW, AccessLevel.EDIT}
+    assert (
+        sent.shared_at is not None
+        and sent.shared_at.replace(tzinfo=UTC) == first_shared_at
+    )
+
+    received = {row.question_id: row for row in tables.shared_with_me(owner_id)}
+    assert set(received) == {incoming.id, missing_grantor.id}
+    assert received[incoming.id].granted_by_email == dev_other.user.email
+    assert received[incoming.id].granted_to_emails == [dev_owner.user.email]
+    assert received[incoming.id].access_levels == [AccessLevel.EDIT]
+    assert received[missing_grantor.id].granted_by_email is None

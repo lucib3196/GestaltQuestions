@@ -259,17 +259,6 @@ class QuestionRead(QuestionBase, QuestionRelationships):
         )
 
 
-class QuestionTableRow(BaseModel):
-    title: str
-    question_id: UUID | str
-    isAdaptive: bool
-    ai_generated: bool
-    status: Status
-    user_id: str | UUID
-    created_by: str | None = None
-    institution: str
-
-
 class QuestionFilter(BaseModel):
     title: str
     status: Status | None = None

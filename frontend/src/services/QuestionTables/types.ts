@@ -39,8 +39,9 @@ export type QuestionTableRowBase = {
 };
 
 export type SharedQuestionTableRow = QuestionTableRowBase & {
-  access_levels: string;
+  access_levels: string[];
   granted_by_email: string | null;
+  granted_to_emails: string[];
   granted_to_email?: string | null;
   shared_at: string;
 };
@@ -54,11 +55,11 @@ export type SharedByMeQuestionTableRow = QuestionTableRowBase & {
 };
 
 export type QuestionTableRow = QuestionTableRowBase & {
-  user_id: string;
+  user_id: string | null;
   developer_profile_id: string;
   title: string;
   institution_id: string;
-  institution: string | ValidInstitutions;
+  institution: string | ValidInstitutions | null;
   created_by_email: string | null;
   question_type: (QuestionType | string | null)[];
   available_runtimes: (QuestionRuntimeLanguage | string)[];

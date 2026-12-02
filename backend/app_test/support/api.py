@@ -7,13 +7,9 @@ from fastapi.testclient import TestClient
 from sqlmodel import Session
 
 from backend.accounts.users import UserManager
-from backend.api.deps import (
-    get_session,
-    get_storage_manager,
-    get_storage_type,
-    get_user_mng,
-)
-from backend.api.developer.dependencies import get_developer_profile_service
+from backend.api.dependencies.core import get_session
+from backend.api.dependencies.storage import get_storage_manager, get_storage_type
+from backend.api.dependencies.users import get_developer_profile_service, get_user_mng
 from backend.developer.profiles import DeveloperProfileService
 from backend.storage import Storage
 from src.main import get_application
