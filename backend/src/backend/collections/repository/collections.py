@@ -1,6 +1,7 @@
 from collections.abc import Sequence
 from uuid import UUID
 
+from sqlalchemy import or_
 from sqlmodel import Session, col, select
 
 from backend.collections.models import (
@@ -10,6 +11,7 @@ from backend.collections.models import (
 )
 from backend.question import Question
 from backend.repository import SQLModelRepository
+from backend.resources.models import Resource, ResourceStatus, ResourceType
 
 
 class CollectionRepository(SQLModelRepository[Collection, QuestionCollectionUpdate]):
@@ -18,6 +20,72 @@ class CollectionRepository(SQLModelRepository[Collection, QuestionCollectionUpda
     def __init__(self, session: Session) -> None:
         """Bind the repository to the caller's session."""
         super().__init__(session, Collection)
+
+    def search(
+        self,
+        *,
+        owner_id: UUID | None,
+        collection_id: UUID | None,
+        title: str | None,
+        offset: int,
+        limit: int,
+    ) -> Sequence[tuple[Resource, Collection]]:
+        """Search an owner's collections or the published collection catalog."""
+        visibility = (
+            col(Resource.owner_id) == owner_id
+            if owner_id is not None
+            else col(Resource.status) == ResourceStatus.PUBLISHED
+        )
+        stmt = (
+            select(Resource, Collection)
+            .join(Collection, col(Resource.id) == col(Collection.id))
+            .where(col(Resource.type) == ResourceType.COLLECTION, visibility)
+        )
+        if collection_id is not None:
+            stmt = stmt.where(col(Collection.id) == collection_id)
+        if title:
+            pattern = f"%{title}%"
+            stmt = stmt.where(
+                or_(
+                    col(Collection.title).ilike(pattern),
+                    col(Collection.description).ilike(pattern),
+                )
+            )
+        stmt = (
+            stmt.order_by(col(Resource.created_at).desc(), col(Collection.id))
+            .offset(offset)
+            .limit(limit)
+        )
+        return self._session.exec(stmt).all()
+
+    def list_owned_question_collections(
+        self, owner_id: UUID, question_id: UUID
+    ) -> Sequence[Collection]:
+        """List the owner's collections containing a question."""
+        stmt = (
+            select(Collection)
+            .join(Resource, col(Resource.id) == col(Collection.id))
+            .join(
+                QuestionCollectionLink,
+                col(QuestionCollectionLink.collection_id) == col(Collection.id),
+            )
+            .where(
+                col(Resource.type) == ResourceType.COLLECTION,
+                col(Resource.owner_id) == owner_id,
+                col(QuestionCollectionLink.question_id) == question_id,
+            )
+            .order_by(col(Collection.title), col(Collection.id))
+        )
+        return self._session.exec(stmt).all()
+
+    def get_question_link(
+        self, collection_id: UUID, question_id: UUID
+    ) -> QuestionCollectionLink | None:
+        """Find the membership for a collection and question pair."""
+        return self._session.get(
+            QuestionCollectionLink,
+            {"collection_id": collection_id, "question_id": question_id},
+        )
 
     def add_question(
         self, collection_id: UUID, question_id: UUID
@@ -32,10 +100,7 @@ class CollectionRepository(SQLModelRepository[Collection, QuestionCollectionUpda
 
     def remove_question(self, collection_id: UUID, question_id: UUID) -> bool:
         """Stage deletion of a membership and report whether it existed."""
-        link = self._session.get(
-            QuestionCollectionLink,
-            {"collection_id": collection_id, "question_id": question_id},
-        )
+        link = self.get_question_link(collection_id, question_id)
         if link is None:
             return False
 

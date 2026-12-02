@@ -4,7 +4,10 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Response
 from fastapi.concurrency import run_in_threadpool
+from sqlmodel import col, select
 
+from backend.accounts import User
+from backend.api.dependencies.core import SessionDep
 from backend.api.dependencies.users import CurrentUser
 from backend.api.developer.dependencies.profiles import DeveloperProfileDependency
 from backend.authorization.profiles.exceptions import ProfileAccessDenied, ProfileNotSet
@@ -23,6 +26,7 @@ from .schema import (
     BatchUpdate,
     CurrentAccessRead,
     GrantRead,
+    GrantRecipientRead,
     ListedGrantRead,
     ShareLevelPayload,
 )
@@ -133,6 +137,43 @@ def get_current_access(
         access_level=level,
         source="owner" if level == AccessLevel.OWNER else "direct",
     )
+
+
+@router.get("/{resource_id}/shares")
+def list_resource_shares(
+    resource_id: UUID,
+    actor: ActorDep,
+    resources: ResourceRepoDep,
+    session: SessionDep,
+) -> list[GrantRecipientRead]:
+    """List direct grants and account details for a resource owned by the caller."""
+    resource = resources.get(resource_id)
+    if resource is None:
+        raise HTTPException(status_code=404, detail="Resource does not exist")
+    if resource.owner_id != actor.id:
+        raise HTTPException(status_code=403, detail="Only the owner can list shares")
+
+    statement = (
+        select(ResourceAccess, User)
+        .join(
+            DeveloperProfile,
+            col(DeveloperProfile.id) == col(ResourceAccess.granted_to_id),
+        )
+        .join(User, col(User.id) == col(DeveloperProfile.user_id))
+        .where(col(ResourceAccess.resource_id) == resource_id)
+        .order_by(col(ResourceAccess.created_at).desc(), col(ResourceAccess.id))
+    )
+    return [
+        GrantRecipientRead(
+            **grant.model_dump(),
+            user_id=user.id,
+            first_name=user.first_name,
+            last_name=user.last_name,
+            email=user.email,
+            username=user.username,
+        )
+        for grant, user in session.exec(statement)
+    ]
 
 
 @router.post("/shares/batch", response_model=list[GrantRead])

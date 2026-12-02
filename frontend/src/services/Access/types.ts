@@ -21,7 +21,21 @@ export type ResourceAccess<TKey extends string> = {
 export type QuestionAccess = ResourceAccess<"question_id">;
 export type CollectionAccess = ResourceAccess<"collection_id">;
 
-export type CollectionAccessDetailRead = CollectionAccess & {
+export type CurrentQuestionAccess = Pick<
+  QuestionAccess,
+  "question_id" | "access_level"
+> & {
+  source: "owner" | "direct";
+};
+
+export type CurrentCollectionAccess = Pick<
+  CollectionAccess,
+  "collection_id" | "access_level"
+> & {
+  source: "owner" | "direct";
+};
+
+export type AccessRecipient = {
   user_id: string;
   email: string;
   first_name: string;
@@ -29,13 +43,8 @@ export type CollectionAccessDetailRead = CollectionAccess & {
   username: string | null;
 };
 
-export type QuestionAccessDetailRead = QuestionAccess & {
-  user_id: string;
-  email: string;
-  first_name: string;
-  last_name: string;
-  username: string | null;
-};
+export type CollectionAccessDetailRead = CollectionAccess & AccessRecipient;
+export type QuestionAccessDetailRead = QuestionAccess & AccessRecipient;
 
 export type ShareAccessPayload = {
   target_user_id: UserId;
@@ -47,12 +56,5 @@ export type UpdateShareAccessPayload = {
 };
 
 export type ResourceAccessRevokeResult = {
-  revoked: boolean;
-  access_id: string | null;
-  access_level: AccessLevel;
-  owner_profile_id: string;
-  target_profile_id: string;
-  resource_id: string | null;
-  resource_name: string;
-  reason: string;
+  revoked: true;
 };

@@ -69,3 +69,7 @@ export type AddQuestionToCollectionPayload = {
 };
 
 export type CollectionQuestion = QuestionRead;
+export type CollectionQuestionSummary = Pick<
+  CollectionQuestion,
+  "id" | "title"
+>;

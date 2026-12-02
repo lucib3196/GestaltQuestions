@@ -1,61 +1,56 @@
-import api from "../../client";
+import ResourceAccessApi, { type GrantRead } from "../resourceAccessApi";
 import type {
-  ShareQuestionBatchResult,
-  ShareQuestionsWithUsersPayload,
-} from "./types";
-import type {
+  CurrentQuestionAccess,
   QuestionAccess,
   QuestionAccessDetailRead,
   QuestionId,
   ResourceAccessRevokeResult,
   ShareableAccessLevel,
   ShareAccessPayload,
+  ShareQuestionBatchResult,
+  ShareQuestionsWithUsersPayload,
   UserId,
 } from "./types";
 
+function toQuestionAccess<T extends GrantRead>(grant: T) {
+  const { resource_id, granted_to_id, ...access } = grant;
+  return { ...access, question_id: resource_id, developer_id: granted_to_id };
+}
+
 export default class QuestionAccessApi {
-  private static readonly base = "/developer/question-access";
-
-  private static authHeaders(token: string) {
-    return { Authorization: `Bearer ${token}` };
-  }
-
   static async listAccessDetails(
     token: string,
     qid: QuestionId,
   ): Promise<QuestionAccessDetailRead[]> {
-    const response = await api.get<QuestionAccessDetailRead[]>(
-      `${QuestionAccessApi.base}/${encodeURIComponent(qid)}/access-details`,
-      { headers: QuestionAccessApi.authHeaders(token) },
-    );
-    return response.data;
+    const grants = await ResourceAccessApi.listAccessDetails(token, qid);
+    return grants.map(toQuestionAccess);
   }
 
   static async retrieveAccess(
     token: string,
     qid: string,
-  ): Promise<QuestionAccess> {
-    const response = await api.get<QuestionAccess>(
-      `${QuestionAccessApi.base}/${encodeURI(qid)}`,
-      { headers: QuestionAccessApi.authHeaders(token) },
-    );
-    return response.data;
+  ): Promise<CurrentQuestionAccess> {
+    const { resource_id, access_level, source } =
+      await ResourceAccessApi.retrieve(token, qid, "question");
+    return { question_id: resource_id, access_level, source };
   }
 
   static async listSharedWithMe(token: string): Promise<QuestionAccess[]> {
-    const response = await api.get<QuestionAccess[]>(
-      `${QuestionAccessApi.base}/shared-with-me`,
-      { headers: QuestionAccessApi.authHeaders(token) },
+    const grants = await ResourceAccessApi.listGrants(
+      token,
+      "shared-with-me",
+      "question",
     );
-    return response.data;
+    return grants.map(toQuestionAccess);
   }
 
   static async listSharedByMe(token: string): Promise<QuestionAccess[]> {
-    const response = await api.get<QuestionAccess[]>(
-      `${QuestionAccessApi.base}/shared-by-me`,
-      { headers: QuestionAccessApi.authHeaders(token) },
+    const grants = await ResourceAccessApi.listGrants(
+      token,
+      "shared-by-me",
+      "question",
     );
-    return response.data;
+    return grants.map(toQuestionAccess);
   }
 
   static async shareQuestion(
@@ -63,24 +58,20 @@ export default class QuestionAccessApi {
     questionId: QuestionId,
     payload: ShareAccessPayload,
   ): Promise<QuestionAccess> {
-    const response = await api.post<QuestionAccess>(
-      `${QuestionAccessApi.base}/${encodeURIComponent(questionId)}/shares`,
-      payload,
-      { headers: QuestionAccessApi.authHeaders(token) },
-    );
-    return response.data;
+    const grant = await ResourceAccessApi.share(token, questionId, payload);
+    return toQuestionAccess(grant);
   }
 
   static async shareQuestionsWithUsers(
     token: string,
-    payload: ShareQuestionsWithUsersPayload,
+    { question_ids, target_user_ids, level }: ShareQuestionsWithUsersPayload,
   ): Promise<ShareQuestionBatchResult> {
-    const response = await api.post<ShareQuestionBatchResult>(
-      `${QuestionAccessApi.base}/shares/batch`,
-      payload,
-      { headers: QuestionAccessApi.authHeaders(token) },
-    );
-    return response.data;
+    const grants = await ResourceAccessApi.shareBatch(token, {
+      resource_ids: question_ids,
+      target_user_ids,
+      level,
+    });
+    return { shared: grants.map(toQuestionAccess), failed: [] };
   }
 
   static async updateQuestionShare(
@@ -89,14 +80,13 @@ export default class QuestionAccessApi {
     targetUserId: UserId,
     level: ShareableAccessLevel,
   ): Promise<QuestionAccess> {
-    const response = await api.patch<QuestionAccess>(
-      `${QuestionAccessApi.base}/${encodeURIComponent(questionId)}/shares/${encodeURIComponent(
-        targetUserId,
-      )}`,
-      { level },
-      { headers: QuestionAccessApi.authHeaders(token) },
+    const grant = await ResourceAccessApi.update(
+      token,
+      questionId,
+      targetUserId,
+      level,
     );
-    return response.data;
+    return toQuestionAccess(grant);
   }
 
   static async unshareQuestion(
@@ -104,12 +94,6 @@ export default class QuestionAccessApi {
     questionId: QuestionId,
     targetUserId: UserId,
   ): Promise<ResourceAccessRevokeResult> {
-    const response = await api.delete<ResourceAccessRevokeResult>(
-      `${QuestionAccessApi.base}/${encodeURIComponent(questionId)}/shares/${encodeURIComponent(
-        targetUserId,
-      )}`,
-      { headers: QuestionAccessApi.authHeaders(token) },
-    );
-    return response.data;
+    return ResourceAccessApi.revoke(token, questionId, targetUserId);
   }
 }

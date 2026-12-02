@@ -1,42 +1,41 @@
-import api from "../client";
 import type {
   ShareCollectionBatchResult,
   ShareCollectionsWithUsersPayload,
 } from "../Sharing";
+import ResourceAccessApi, { type GrantRead } from "./resourceAccessApi";
 import type {
   CollectionAccess,
   CollectionAccessDetailRead,
   CollectionId,
+  CurrentCollectionAccess,
   ResourceAccessRevokeResult,
   ShareableAccessLevel,
   ShareAccessPayload,
   UserId,
 } from "./types";
 
+function toCollectionAccess<T extends GrantRead>(grant: T) {
+  const { resource_id, granted_to_id, ...access } = grant;
+  return { ...access, collection_id: resource_id, developer_id: granted_to_id };
+}
+
 export default class CollectionAccessApi {
-  private static readonly base = "/developer/collection-access";
-
-  private static authHeaders(token: string) {
-    return { Authorization: `Bearer ${token}` };
-  }
-
   static async retrieveAccess(
     token: string,
     collectionId: CollectionId,
-  ): Promise<CollectionAccess> {
-    const response = await api.get<CollectionAccess>(
-      `${CollectionAccessApi.base}/${collectionId}`,
-      { headers: CollectionAccessApi.authHeaders(token) },
-    );
-    return response.data;
+  ): Promise<CurrentCollectionAccess> {
+    const { resource_id, access_level, source } =
+      await ResourceAccessApi.retrieve(token, collectionId, "collection");
+    return { collection_id: resource_id, access_level, source };
   }
 
   static async listSharedWithMe(token: string): Promise<CollectionAccess[]> {
-    const response = await api.get<CollectionAccess[]>(
-      `${CollectionAccessApi.base}/shared-with-me`,
-      { headers: CollectionAccessApi.authHeaders(token) },
+    const grants = await ResourceAccessApi.listGrants(
+      token,
+      "shared-with-me",
+      "collection",
     );
-    return response.data;
+    return grants.map(toCollectionAccess);
   }
 
   static async listSharedCollections(
@@ -45,14 +44,15 @@ export default class CollectionAccessApi {
     return CollectionAccessApi.listSharedWithMe(token);
   }
 
-  static async listSharedByMe(
+  static async listAccessDetails(
     token: string,
+    collectionId: CollectionId,
   ): Promise<CollectionAccessDetailRead[]> {
-    const response = await api.get<CollectionAccessDetailRead[]>(
-      `${CollectionAccessApi.base}/shared-by-me`,
-      { headers: CollectionAccessApi.authHeaders(token) },
+    const grants = await ResourceAccessApi.listAccessDetails(
+      token,
+      collectionId,
     );
-    return response.data;
+    return grants.map(toCollectionAccess);
   }
 
   static async shareCollection(
@@ -60,24 +60,24 @@ export default class CollectionAccessApi {
     collectionId: CollectionId,
     payload: ShareAccessPayload,
   ): Promise<CollectionAccess> {
-    const response = await api.post<CollectionAccess>(
-      `${CollectionAccessApi.base}/${encodeURIComponent(collectionId)}/shares`,
-      payload,
-      { headers: CollectionAccessApi.authHeaders(token) },
-    );
-    return response.data;
+    const grant = await ResourceAccessApi.share(token, collectionId, payload);
+    return toCollectionAccess(grant);
   }
 
   static async shareCollectionsWithUsers(
     token: string,
-    payload: ShareCollectionsWithUsersPayload,
+    {
+      collection_ids,
+      target_user_ids,
+      level,
+    }: ShareCollectionsWithUsersPayload,
   ): Promise<ShareCollectionBatchResult> {
-    const response = await api.post<ShareCollectionBatchResult>(
-      `${CollectionAccessApi.base}/shares/batch`,
-      payload,
-      { headers: CollectionAccessApi.authHeaders(token) },
-    );
-    return response.data;
+    const grants = await ResourceAccessApi.shareBatch(token, {
+      resource_ids: collection_ids,
+      target_user_ids,
+      level,
+    });
+    return { shared: grants.map(toCollectionAccess), failed: [] };
   }
 
   static async updateCollectionShare(
@@ -86,14 +86,13 @@ export default class CollectionAccessApi {
     targetUserId: UserId,
     level: ShareableAccessLevel,
   ): Promise<CollectionAccess> {
-    const response = await api.put<CollectionAccess>(
-      `${CollectionAccessApi.base}/${encodeURIComponent(collectionId)}/shares/${encodeURIComponent(
-        targetUserId,
-      )}`,
-      { level },
-      { headers: CollectionAccessApi.authHeaders(token) },
+    const grant = await ResourceAccessApi.update(
+      token,
+      collectionId,
+      targetUserId,
+      level,
     );
-    return response.data;
+    return toCollectionAccess(grant);
   }
 
   static async unshareCollection(
@@ -101,12 +100,6 @@ export default class CollectionAccessApi {
     collectionId: CollectionId,
     targetUserId: UserId,
   ): Promise<ResourceAccessRevokeResult> {
-    const response = await api.delete<ResourceAccessRevokeResult>(
-      `${CollectionAccessApi.base}/${encodeURIComponent(collectionId)}/shares/${encodeURIComponent(
-        targetUserId,
-      )}`,
-      { headers: CollectionAccessApi.authHeaders(token) },
-    );
-    return response.data;
+    return ResourceAccessApi.revoke(token, collectionId, targetUserId);
   }
 }

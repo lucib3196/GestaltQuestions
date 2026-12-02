@@ -5,6 +5,8 @@ export type {
   CollectionAccess,
   CollectionAccessDetailRead,
   CollectionId,
+  CurrentCollectionAccess,
+  CurrentQuestionAccess,
   QuestionAccess,
   QuestionAccessDetailRead,
   QuestionId,

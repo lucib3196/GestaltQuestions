@@ -16,7 +16,7 @@ export const QUESTION_TABLE_ENDPOINTS = {
     "/questions/tables/shared-with-me/search",
   developerSharedByMeQuestionsSearch:
     "/questions/tables/shared-by-me/search",
-  questionBookmarks: "/developer/questions/bookmarks",
+  questionBookmarks: "/questions/bookmarks",
 } as const;
 
 export default class QuestionTablesApi {
@@ -57,7 +57,7 @@ export default class QuestionTablesApi {
     questionId: string,
   ): Promise<boolean> {
     const response = await api.put<boolean>(
-      `/developer/questions/${encodeURIComponent(questionId)}/bookmark`,
+      `/questions/${encodeURIComponent(questionId)}/bookmark`,
       {},
       { headers: this.authHeaders(token) },
     );
@@ -69,7 +69,7 @@ export default class QuestionTablesApi {
     questionId: string,
   ): Promise<boolean> {
     const response = await api.delete<boolean>(
-      `/developer/questions/${encodeURIComponent(questionId)}/bookmark`,
+      `/questions/${encodeURIComponent(questionId)}/bookmark`,
       { headers: this.authHeaders(token) },
     );
     return response.data;

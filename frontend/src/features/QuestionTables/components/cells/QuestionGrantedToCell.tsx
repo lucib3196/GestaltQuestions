@@ -5,5 +5,5 @@ export function QuestionGrantedToCell({
 }: {
   row: SharedQuestionTableRow;
 }) {
-  return <span>{row.granted_to_email || "-"}</span>;
+  return <span>{row.granted_to_emails[0] || "-"}</span>;
 }

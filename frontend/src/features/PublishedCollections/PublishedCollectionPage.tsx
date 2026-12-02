@@ -5,16 +5,17 @@ import { Link, useParams } from "react-router-dom";
 import { useFetchCollection } from "../../hooks/collections";
 import { useAuth } from "../../services/Auth";
 import CollectionsApi from "../../services/Collections/api";
-import type { CollectionQuestion } from "../../services/Collections/types";
+import type { CollectionQuestionSummary } from "../../services/Collections/types";
 import { CollectionHeroIcon } from "../DeveloperCollection/components/customization/CollectionHeroIcon";
 
 export default function PublishedCollectionPage() {
   const { collectionId } = useParams<{ collectionId: string }>();
   const { user } = useAuth();
   const { collection, loading, error } = useFetchCollection(collectionId);
-  const [questions, setQuestions] = useState<CollectionQuestion[]>([]);
+  const [questions, setQuestions] = useState<CollectionQuestionSummary[]>([]);
   const [questionsLoading, setQuestionsLoading] = useState(false);
   const [questionsError, setQuestionsError] = useState<string | null>(null);
+  const questionCount = collection?.question_ids.length ?? 0;
 
   useEffect(() => {
     let active = true;
@@ -35,6 +36,7 @@ export default function PublishedCollectionPage() {
         const results = await CollectionsApi.getCollectionQuestions(
           token,
           collectionId,
+          questionCount,
         );
         if (active) {
           setQuestions(results);
@@ -59,7 +61,7 @@ export default function PublishedCollectionPage() {
     return () => {
       active = false;
     };
-  }, [collection?.status, collectionId, user]);
+  }, [collection?.status, collectionId, questionCount, user]);
 
   if (loading) {
     return (
@@ -110,7 +112,7 @@ export default function PublishedCollectionPage() {
         <div className="mt-8 border-t border-border pt-6">
           <h2 className="flex items-center gap-2 text-xl font-semibold">
             <ListChecks className="size-5" aria-hidden="true" />
-            Questions ({collection.question_ids.length})
+            Questions ({questionCount})
           </h2>
 
           {questionsLoading ? (

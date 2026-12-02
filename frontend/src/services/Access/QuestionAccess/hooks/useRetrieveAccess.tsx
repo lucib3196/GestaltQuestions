@@ -2,12 +2,12 @@ import { useEffect, useState } from "react";
 
 import { useAuth } from "../../../Auth";
 import QuestionAccessApi from "../api";
-import type { QuestionAccess } from "../types";
+import type { CurrentQuestionAccess } from "../types";
 
 export function useRetrieveAccess(qid: string) {
   const { user, loading: authLoading } = useAuth();
 
-  const [access, setAccess] = useState<QuestionAccess | null>(null);
+  const [access, setAccess] = useState<CurrentQuestionAccess | null>(null);
   const [loading, setLoading] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
 

@@ -9,12 +9,14 @@ from fastapi import APIRouter, Depends, HTTPException, Response, UploadFile
 from fastapi.concurrency import run_in_threadpool
 from starlette import status
 
+from backend.api.collections.dependencies import CollectionRepoDep
 from backend.api.dependencies.users import (
     CurrentUser,
     DeveloperActorDep,
     DeveloperReaderDep,
 )
 from backend.api.questions.schema import WriteFilePayload
+from backend.collections.models import QuestionCollectionMembership
 from backend.question import (
     QuestionCreate,
     QuestionNotFound,
@@ -24,6 +26,7 @@ from backend.question import (
 )
 from backend.question.manager.authorizer import QuestionAction
 from backend.question.models import Question
+from backend.resources.exceptions import ResourceAccessDenied, ResourceNotFound
 from backend.resources.models import ResourceStatus
 from backend.shared import ID
 from backend.storage import FileData, UploadFileDataConverter, download_zip
@@ -171,6 +174,27 @@ async def delete_question(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=f"Failed to delete question: {e}",
         ) from e
+
+
+@router.get("/{question_id}/collections")
+def list_owned_question_collections(
+    question_id: UUID,
+    actor: DeveloperActorDep,
+    manager: QuestionManagerDependency,
+    collections: CollectionRepoDep,
+) -> list[QuestionCollectionMembership]:
+    """List the developer's collections containing a readable question."""
+    try:
+        manager.get(actor, question_id)
+    except (ResourceAccessDenied, ResourceNotFound) as exc:
+        raise HTTPException(status_code=404, detail="Question not found") from exc
+
+    return [
+        QuestionCollectionMembership.model_validate(collection)
+        for collection in collections.list_owned_question_collections(
+            actor.id, question_id
+        )
+    ]
 
 
 @router.get("/{question_id}/files")

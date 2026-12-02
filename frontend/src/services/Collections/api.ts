@@ -1,9 +1,10 @@
 import api from "../client";
+import { QUESTION_TABLE_ENDPOINTS } from "../QuestionTables/api";
+import type { QuestionTableRowBase } from "../QuestionTables/types";
 import type {
   AddQuestionToCollectionPayload,
-  CollectionQuestion,
+  CollectionQuestionSummary,
   CreateCollectionPayload,
-  ListCollectionsParams,
   QuestionCollection,
   QuestionCollectionLink,
   QuestionCollectionRead,
@@ -13,7 +14,7 @@ import type {
 } from "./types";
 
 export default class CollectionsApi {
-  private static readonly base = "/developer/collections";
+  private static readonly base = "/collections";
 
   private static authHeaders(token: string) {
     return { Authorization: `Bearer ${token}` };
@@ -33,7 +34,7 @@ export default class CollectionsApi {
 
   static async getCollections(
     token: string,
-    params: ListCollectionsParams = {},
+    params: SearchCollectionsParams = {},
   ): Promise<QuestionCollectionRead[]> {
     const response = await api.get<QuestionCollectionRead[]>(`${this.base}/`, {
       params,
@@ -56,26 +57,26 @@ export default class CollectionsApi {
   static async getCollectionQuestions(
     token: string,
     collectionId: string,
-  ): Promise<CollectionQuestion[]> {
-    const response = await api.get<CollectionQuestion[]>(
-      `${this.base}/${encodeURIComponent(collectionId)}/questions`,
+    questionCount: number,
+  ): Promise<CollectionQuestionSummary[]> {
+    const response = await api.post<
+      Pick<QuestionTableRowBase, "question_id" | "title">[]
+    >(
+      QUESTION_TABLE_ENDPOINTS.developerCollectionQuestionsSearch,
+      { collection_id: collectionId, limit: questionCount },
       { headers: this.authHeaders(token) },
     );
-    return response.data;
+    return response.data.map(({ question_id, title }) => ({
+      id: question_id,
+      title,
+    }));
   }
 
   static async searchCollections(
     token: string,
     params: SearchCollectionsParams = {},
   ): Promise<QuestionCollectionRead[]> {
-    const response = await api.get<QuestionCollectionRead[]>(
-      `${this.base}/search`,
-      {
-        params,
-        headers: this.authHeaders(token),
-      },
-    );
-    return response.data;
+    return this.getCollections(token, params);
   }
 
   static async searchPublishedCollections(
