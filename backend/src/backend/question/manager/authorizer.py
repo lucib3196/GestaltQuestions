@@ -1,5 +1,5 @@
 from enum import StrEnum
-
+from sqlmodel import Session, col, select, and_
 from backend.developer.model import DeveloperProfile
 from backend.resources.access.access import AccessManager
 from backend.resources.authorizer.resolver import DirectResourceAccessResolver
@@ -7,8 +7,13 @@ from backend.resources.authorizer.authorizer import (
     ResourceAccessPolicy,
     ResourceAuthorizer,
 )
-from backend.resources.models import AccessLevel, ResourceType
+from backend.resources.models import AccessLevel, ResourceType, Resource, ResourceAccess
 from backend.resources.repository.repositories import ResourceRepository
+from backend.resources.authorizer.authorizer import AccessLevelResolver, ACCESS_RANK
+from backend.resources.types import Actor
+from uuid import UUID
+from backend.collections.models import QuestionCollectionLink
+from sqlalchemy import case
 
 
 class QuestionAction(StrEnum):
@@ -45,8 +50,64 @@ QuestionPolicy = ResourceAccessPolicy[QuestionAction](
         # GENERAL
         QuestionAction.DOWNLOAD: AccessLevel.VIEW,
     },
-    allow_published_view=True
+    allow_published_view=True,
 )
+
+
+class InheritedCollectionAccess[ActorT: Actor]:
+    def __init__(
+        self,
+        session: Session,
+        resources: ResourceRepository,
+        grants: AccessManager[ActorT],
+    ):
+        self._session = session
+        self._resources = resources
+        self._direct = DirectResourceAccessResolver(
+            resources, grants, resource_type=ResourceType.QUESTION
+        )
+
+    def resolve_access_level(
+        self, actor: ActorT, resource_id: UUID
+    ) -> AccessLevel | None:
+        question = self._resources.get(resource_id)
+        if question is None or question.type != ResourceType.QUESTION:
+            return None
+        direct = self._direct.resolve_access_level(actor, resource_id)
+        collection_grant = self._collection_access(actor, resource_id)
+        # Returns the highest either direct or based on collection
+        return max(
+            (level for level in (direct, collection_grant) if level is not None),
+            key=ACCESS_RANK.__getitem__,
+            default=None,
+        )
+
+    def _collection_access(
+        self, actor: ActorT, question_id: UUID
+    ) -> AccessLevel | None:
+        """Return the actor's strongest matching collection grant."""
+        level = col(ResourceAccess.access_level)
+        statement = (
+            select(ResourceAccess)
+            .join(Resource, col(ResourceAccess.resource_id) == col(Resource.id))
+            .join(
+                QuestionCollectionLink,
+                col(QuestionCollectionLink.collection_id) == col(Resource.id),
+            )
+            .where(
+                col(Resource.type) == ResourceType.COLLECTION,
+                col(QuestionCollectionLink.question_id) == question_id,
+                col(ResourceAccess.granted_to_id) == actor.id,
+                level.in_((AccessLevel.EDIT, AccessLevel.FULL)),
+            )
+            .order_by(
+                case((level == AccessLevel.FULL, 0), else_=1),
+                col(ResourceAccess.resource_id),
+            )
+            .limit(1)
+        )
+        resource_access = self._session.exec(statement).first()
+        return resource_access.level if resource_access else None
 
 
 class QuestionAuthorizer(ResourceAuthorizer[DeveloperProfile, QuestionAction]):
