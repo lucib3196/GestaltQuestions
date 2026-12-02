@@ -12,9 +12,9 @@ from backend.question import (
     Question,
     QuestionCreate,
     QuestionType,
-    Status,
     Topic,
 )
+from backend.resources.models import Resource, ResourceStatus, ResourceType
 from backend.storage import FileData
 
 
@@ -57,19 +57,25 @@ def make_question(db_session) -> MakeQuestion:
     def make(owner: DeveloperProfile | None = None, **overrides: Any) -> Question:
         topic_names = overrides.pop("topics", ["math"])
         qtype_names = overrides.pop("qType", [QType.MC])
+        resource = Resource(
+            type=ResourceType.QUESTION,
+            owner_id=owner.id if owner is not None else None,
+            status=ResourceStatus(overrides.pop("status", ResourceStatus.DRAFT)),
+        )
+        resource.id = overrides.pop("id", resource.id)
+        db_session.add(resource)
+        db_session.flush()
 
         question_attrs = {
             "title": "Owned question",
             "isAdaptive": False,
             "ai_generated": False,
-            "status": Status.DRAFT,
             "storage_type": "cloud",
             "storage_path": None,
-            "created_by": owner,
             **overrides,
         }
 
-        question = Question(**question_attrs)
+        question = Question(id=resource.id, **question_attrs)
         db_session.add(question)
         question.topics = [
             topic if isinstance(topic, Topic) else get_or_create_topic(topic)

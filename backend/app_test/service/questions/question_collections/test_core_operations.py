@@ -1,33 +1,38 @@
 import pytest
-from backend.question.collections import QuestionCollection
 
+from backend.collections.models import (
+    QuestionCollection,
+    QuestionCollectionCreate,
+    QuestionCollectionUpdate,
+)
 
-@pytest.mark.asyncio
 @pytest.mark.parametrize("title", ["Physics", "Math", "Engineering"])
-async def test_create_collection(question_collection_service, title, dev_owner) -> None:
-    profile = dev_owner.profile
-    collection = await question_collection_service.create_collection(profile, title)
+def test_create_collection(collection_manager, title, dev_owner) -> None:
+    resource, collection = collection_manager.create(
+        dev_owner.profile, QuestionCollectionCreate(title=title)
+    )
 
     assert isinstance(collection, QuestionCollection)
+    assert collection.id == resource.id
     assert collection.title == title
-    assert collection.owner_id == profile.id
+    assert resource.owner_id == dev_owner.profile.id
     assert collection.parent_id is None
 
 
-@pytest.mark.asyncio
 @pytest.mark.parametrize("title", ["Physics", "Math", "Engineering"])
-async def test_update_collection(question_collection_service, title, dev_owner) -> None:
+def test_update_collection(collection_manager, title, dev_owner) -> None:
     profile = dev_owner.profile
-    collection = await question_collection_service.create_collection(
-        profile, title="OriginalTitle"
+    resource, collection = collection_manager.create(
+        profile, QuestionCollectionCreate(title="OriginalTitle")
     )
+    created_at, updated_at = resource.created_at, resource.updated_at
 
-    updated = await question_collection_service.update_collection(
-        profile, collection, title=title
+    updated_resource, updated = collection_manager.edit(
+        profile, collection.id, QuestionCollectionUpdate(title=title)
     )
 
     assert isinstance(updated, QuestionCollection)
-    assert updated.id == collection.id
+    assert updated.id == collection.id == updated_resource.id
     assert updated.title == title
-    assert collection.updated_at <= updated.updated_at
-    assert collection.created_at == updated.created_at
+    assert updated_resource.created_at == created_at
+    assert updated_resource.updated_at >= updated_at

@@ -10,13 +10,10 @@ from sqlalchemy.exc import IntegrityError
 from sqlmodel import Field, Session, SQLModel, select
 
 from app_test.support.developer import DeveloperActor
+from app_test.unit.resources.conftest import MakeResourceAuthorizer
 from backend.developer.model import DeveloperProfile
-from backend.developer.questions.actions import (
-    DeveloperQuestionAction,
-    DeveloperQuestionPolicy,
-)
+from backend.question.manager.authorizer import QuestionAction, QuestionPolicy
 from backend.repository import SQLModelRepository
-from backend.resources.authorizer.authorizer import ResourceAuthorizer
 from backend.resources.exceptions import ResourceAccessDenied
 from backend.resources.manager.manager import ResourceManager
 from backend.resources.models import AccessLevel, Resource, ResourceStatus, ResourceType
@@ -35,9 +32,7 @@ class ResourceTestRecord(SQLModel, table=True):
 
 
 class SampleManager(
-    ResourceManager[
-        DeveloperProfile, ResourceTestRecord, str | None, str, DeveloperQuestionAction
-    ]
+    ResourceManager[DeveloperProfile, ResourceTestRecord, str | None, str, QuestionAction]
 ):
     cleaned_id: UUID | None = None
 
@@ -61,9 +56,7 @@ type MakeManager = Callable[[AccessLevel | None], SampleManager]
 def make_manager(
     db_session: Session,
     test_engine: Engine,
-    make_resource_authorizer: Callable[
-        [AccessLevel | None], ResourceAuthorizer[DeveloperProfile]
-    ],
+    make_resource_authorizer: MakeResourceAuthorizer,
 ) -> MakeManager:
     ResourceTestRecord.__table__.create(test_engine)
 
@@ -72,9 +65,8 @@ def make_manager(
             session=db_session,
             resources=ResourceRepository(db_session),
             records=SQLModelRepository(db_session, ResourceTestRecord),
-            authorizer=make_resource_authorizer(level),
+            authorizer=make_resource_authorizer(level, QuestionPolicy),
             resource_type=ResourceType.QUESTION,
-            policy=DeveloperQuestionPolicy(),
         )
 
     return make

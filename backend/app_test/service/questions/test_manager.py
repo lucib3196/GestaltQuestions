@@ -11,25 +11,11 @@ from backend.developer.model import DeveloperProfile
 from backend.question import Question, QuestionRepository, QuestionUpdate, Status
 from backend.question.manager import QuestionManager
 from backend.question.manager.exceptions import QuestionCreationError, QuestionNotFound
-from backend.question.storage import FileOperationError, QuestionStorage
-from backend.resources.authorizer.authorizer import ResourceAuthorizer
+from backend.question.storage import FileOperationError
 from backend.resources.exceptions import ResourceAccessDenied, ResourceNotFound
-from backend.resources.models import AccessLevel, Resource, ResourceStatus
+from backend.resources.models import Resource, ResourceStatus
 from backend.storage import FileData
 from backend.utils import safe_dir_name
-
-
-class OwnerAccess:
-    def __init__(self, session: Session) -> None:
-        self._session = session
-
-    def effective_level(
-        self, actor: DeveloperProfile, resource_id: UUID
-    ) -> AccessLevel | None:
-        resource = self._session.get(Resource, resource_id)
-        if resource is not None and resource.owner_id == actor.id:
-            return AccessLevel.OWNER
-        return None
 
 
 @pytest.fixture
@@ -38,20 +24,6 @@ def question_actor(
 ) -> DeveloperProfile:
     dev_owner.profile.storage_path = storage_base_path
     return dev_owner.profile
-
-
-@pytest.fixture
-def question_manager(
-    db_session: Session,
-    question_file_service: QuestionStorage,
-    question_repository: QuestionRepository,
-) -> QuestionManager:
-    return QuestionManager(
-        session=db_session,
-        storage=question_file_service,
-        repository=question_repository,
-        authorizer=ResourceAuthorizer(OwnerAccess(db_session)),
-    )
 
 
 def expected_question_path(base_path: str, title: str, qid: UUID) -> str:
