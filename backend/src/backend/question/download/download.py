@@ -7,7 +7,7 @@ from backend.question import QuestionExportError, QuestionReadError
 from backend.question.models import QuestionInfo
 from backend.question.repository import QuestionRepository
 from backend.question.storage import QuestionStorage
-from backend.question_runtime.service.runtime_db import QuestionRuntimeDB
+from backend.question_runtime.repository import QuestionRuntimeRepository
 from backend.storage import FileData
 
 ArchivePayload = dict[str, bytes | bytearray]
@@ -29,7 +29,7 @@ class QuestionDownload:
         self,
         storage: QuestionStorage,
         repository: QuestionRepository,
-        runtime_db: QuestionRuntimeDB,
+        runtime_db: QuestionRuntimeRepository,
     ) -> None:
         """Bind storage and metadata sources for downloads."""
         self._storage = storage

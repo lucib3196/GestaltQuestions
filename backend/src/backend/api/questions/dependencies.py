@@ -15,7 +15,7 @@ from backend.question.manager.authorizer import QuestionAction, QuestionAuthoriz
 from backend.question.repository import QuestionRepository
 from backend.question.services import QuestionBookmarkService
 from backend.question.storage import QuestionStorage
-from backend.question_runtime.service.runtime_db import QuestionRuntimeDB
+from backend.question_runtime.repository import QuestionRuntimeRepository
 from backend.resources.exceptions import ResourceAccessDenied
 
 
@@ -59,7 +59,7 @@ def get_question_download(
     return QuestionDownload(
         storage=storage,
         repository=repository,
-        runtime_db=QuestionRuntimeDB(session),
+        runtime_db=QuestionRuntimeRepository(session),
     )
 
 

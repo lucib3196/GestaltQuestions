@@ -78,7 +78,7 @@ def upgrade() -> None:
         batch_op.alter_column(
             "customization",
             existing_type=postgresql.JSONB(astext_type=sa.Text()),
-            nullable=False,
+            nullable=True,
         )
 
     with op.batch_alter_table("question_collection_bookmark", schema=None) as batch_op:

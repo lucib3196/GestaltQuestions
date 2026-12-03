@@ -3,8 +3,8 @@ from typing import Annotated
 from fastapi import Depends
 
 from backend.api.questions.dependencies import QuestionManagerDependency
+from backend.question_runtime.repository import QuestionRuntimeRepository
 from backend.question_runtime.service.question_runtime import QuestionRunTimeService
-from backend.question_runtime.service.runtime_db import QuestionRuntimeDB
 from backend.question_runtime.service.runtime_sync import QuestionRunTimeSyncService
 from backend.sandbox_client import SandboxClient
 
@@ -18,16 +18,19 @@ def get_sandbox(app_settings: SettingDependency) -> SandboxClient:
 SandboxDependency = Annotated[SandboxClient, Depends(get_sandbox)]
 
 
-def get_qruntime(session: SessionDep) -> QuestionRuntimeDB:
-    return QuestionRuntimeDB(session)
+def get_question_runtime_repository(session: SessionDep) -> QuestionRuntimeRepository:
+    """Build the runtime repository for this request."""
+    return QuestionRuntimeRepository(session)
 
 
-QuestionRuntimeDBDependency = Annotated[QuestionRuntimeDB, Depends(get_qruntime)]
+QuestionRuntimeRepositoryDependency = Annotated[
+    QuestionRuntimeRepository, Depends(get_question_runtime_repository)
+]
 
 
 def get_question_runtime_service(
     qm: QuestionManagerDependency,
-    runtime_db: QuestionRuntimeDBDependency,
+    runtime_db: QuestionRuntimeRepositoryDependency,
     sandbox: SandboxDependency,
 ) -> QuestionRunTimeService:
     return QuestionRunTimeService(qm, runtime_db, sandbox)
@@ -39,7 +42,7 @@ QuestionRuntimeServiceDependency = Annotated[
 
 
 def get_runtime_sync(
-    runtime_db: QuestionRuntimeDBDependency,
+    runtime_db: QuestionRuntimeRepositoryDependency,
 ) -> QuestionRunTimeSyncService:
     return QuestionRunTimeSyncService(runtime_db)
 
@@ -50,11 +53,11 @@ QuestionRuntimeSyncDependency = Annotated[
 ]
 
 __all__ = [
-    "QuestionRuntimeDBDependency",
+    "QuestionRuntimeRepositoryDependency",
     "QuestionRuntimeServiceDependency",
     "QuestionRuntimeSyncDependency",
     "SandboxDependency",
-    "get_qruntime",
+    "get_question_runtime_repository",
     "get_question_runtime_service",
     "get_runtime_sync",
     "get_sandbox",

@@ -3,7 +3,10 @@ from uuid import UUID
 from fastapi import APIRouter, HTTPException
 from starlette import status
 
-from backend.api.deps import QuestionRuntimeDBDependency, QuestionRuntimeSyncDependency
+from backend.api.deps import (
+    QuestionRuntimeRepositoryDependency,
+    QuestionRuntimeSyncDependency,
+)
 from backend.api.questions.dependencies import (
     QuestionManagerDependency,
     QuestionRepositoryDependency,
@@ -18,7 +21,9 @@ router = APIRouter(
 
 
 @router.get("/", response_model=list[QuestionRuntimeRead])
-async def list_runtimes(qid: UUID | str, runtime_db: QuestionRuntimeDBDependency):
+async def list_runtimes(
+    qid: UUID | str, runtime_db: QuestionRuntimeRepositoryDependency
+):
     return await runtime_db.list_question_runtimes(qid)
 
 
@@ -26,7 +31,7 @@ async def list_runtimes(qid: UUID | str, runtime_db: QuestionRuntimeDBDependency
 async def create_runtime(
     qid: UUID | str,
     payload: QuestionRuntimeCreate,
-    runtime_db: QuestionRuntimeDBDependency,
+    runtime_db: QuestionRuntimeRepositoryDependency,
 ):
     return await runtime_db.create(qid, payload)
 

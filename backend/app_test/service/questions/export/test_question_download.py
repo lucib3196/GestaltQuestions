@@ -9,7 +9,7 @@ from backend.question.download.download import QuestionDownload
 from backend.question.manager import QuestionManager
 from backend.question.repository import QuestionRepository
 from backend.question_runtime.model import QuestionRunTime, RuntimeLanguage
-from backend.question_runtime.service.runtime_db import QuestionRuntimeDB
+from backend.question_runtime.repository import QuestionRuntimeRepository
 
 
 @pytest.fixture
@@ -19,7 +19,9 @@ def downloader(
     db_session: Session,
 ) -> QuestionDownload:
     return QuestionDownload(
-        question_manager.storage, question_repository, QuestionRuntimeDB(db_session)
+        question_manager.storage,
+        question_repository,
+        QuestionRuntimeRepository(db_session),
     )
 
 
