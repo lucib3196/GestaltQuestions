@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
 from uuid import UUID, uuid4
 
 from fastapi import HTTPException
@@ -25,8 +24,6 @@ from backend.utils import convert_uuid
 from backend.src.backend.question.repository.question import QuestionRepository
 from .runtime_sync import QuestionRunTimeSyncService
 
-if TYPE_CHECKING:
-    from backend.question.manager import QuestionManager
 
 
 class RenderedQuestionBundle(BaseModel):
