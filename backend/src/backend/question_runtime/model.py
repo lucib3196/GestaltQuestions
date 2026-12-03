@@ -1,8 +1,27 @@
+from datetime import UTC, datetime
 from enum import StrEnum
+from typing import Any
 from uuid import UUID, uuid4
 
-from sqlalchemy import Column, ForeignKey, Index, UniqueConstraint, text
-from sqlmodel import Field, SQLModel, text
+from sqlalchemy import (
+    JSON,
+    Column,
+    DateTime,
+    ForeignKey,
+    Index,
+    Text,
+    UniqueConstraint,
+    text,
+)
+from sqlalchemy.dialects.postgresql import JSONB
+from sqlmodel import Field, SQLModel
+
+JSONType = JSON().with_variant(JSONB, "postgresql")
+
+
+def utc_now() -> datetime:
+    """Return the current UTC timestamp."""
+    return datetime.now(UTC)
 
 
 class RuntimeLanguage(StrEnum):
@@ -49,3 +68,58 @@ class QuestionRunTime(SQLModel, table=True):
 
     is_default: bool = False
     enabled: bool = True
+
+
+class QuestionInstance(SQLModel, table=True):
+    """Store the content and generated data for one question instance."""
+
+    __tablename__ = "question_instance" # type: ignore
+
+    id: UUID = Field(default_factory=uuid4, primary_key=True)
+
+    question_id: UUID = Field(
+        foreign_key="question.id",
+        ondelete="RESTRICT",
+        index=True,
+    )
+
+    created_by_id: UUID | None = Field(
+        default=None,
+        foreign_key="user.id",
+        ondelete="SET NULL",
+        index=True,
+    )
+
+    created_at: datetime = Field(
+        default_factory=utc_now,
+        sa_type=DateTime(timezone=True),
+    )
+
+    # Display metadata as it existed when this instance was generated.
+    question_snapshot: dict[str, Any] = Field(
+        sa_column=Column(JSONType, nullable=False),
+    )
+
+    # Selected runtime configuration; None for static questions.
+    runtime_snapshot: dict[str, Any] | None = Field(
+        default=None,
+        sa_column=Column(JSONType, nullable=True),
+    )
+
+    question_html: str = Field(sa_type=Text)
+
+    solution_html: str | None = Field(
+        default=None,
+        sa_type=Text,
+    )
+
+    # Complete generator output: params, correct_answers, rounding, etc.
+    quiz_data: dict[str, Any] = Field(
+        default_factory=dict,
+        sa_column=Column(JSONType, nullable=False),
+    )
+
+    logs: list[str] = Field(
+        default_factory=list,
+        sa_column=Column(JSONType, nullable=False),
+    )
