@@ -11,7 +11,7 @@ from backend.api.questions.dependencies import (
     QuestionManagerDependency,
     QuestionRepositoryDependency,
 )
-from backend.question_runtime.schema import QuestionRuntimeCreate, QuestionRuntimeRead
+from backend.runtime.model import QuestionRuntimeCreate, QuestionRuntimeRead
 from backend.utils import convert_uuid
 
 router = APIRouter(

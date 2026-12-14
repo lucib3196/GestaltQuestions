@@ -9,8 +9,8 @@ from backend.question.models import (
     QuestionType,
     Topic,
 )
-from backend.question_runtime.model import QuestionRunTime
 from backend.resources.models import Resource, ResourceType
+from backend.runtime.model import QuestionRunTime
 
 
 def aggregate_values(value: ColumnElement, dialect: str) -> ColumnElement:

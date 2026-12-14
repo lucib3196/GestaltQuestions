@@ -6,8 +6,8 @@ from sqlalchemy.sql.selectable import Subquery
 from sqlmodel import col
 
 from backend.question import QuestionQTypeLink, QuestionTopicLink, QuestionType, Topic
-from backend.question_runtime.model import QuestionRunTime
 from backend.resources.models import ResourceStatus
+from backend.runtime.model import QuestionRunTime
 from backend.tables import FilterBuilder
 
 from .schemas import PublishedQuestionSearch, QuestionSearchParamsBase
