@@ -1,6 +1,8 @@
 from uuid import uuid4
 
 import pytest
+from backend.developer.collections.service import DeveloperCollectionService
+from backend.question.access import QuestionAccess
 from fastapi.testclient import TestClient
 from sqlmodel import Session
 
@@ -8,8 +10,6 @@ from app_test.factories.question_factory import MakeQuestion
 from app_test.support.developer import DeveloperActor
 from backend.api.dependencies.users import get_current_user_id
 from backend.authorization import AccessLevel
-from backend.developer.collections.service import DeveloperCollectionService
-from backend.question.access import QuestionAccess
 
 
 @pytest.mark.asyncio

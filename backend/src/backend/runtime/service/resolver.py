@@ -1,5 +1,4 @@
 from collections.abc import Sequence
-from typing import List
 
 from pydantic import ValidationError
 
@@ -21,7 +20,7 @@ from backend.storage import FilePayload
 class RuntimeResolver:
     """Discover and select runtimes from a saved question's files."""
 
-    def discover(self, files: Sequence[FilePayload]) -> List[QuestionRuntimeCreate]:
+    def discover(self, files: Sequence[FilePayload]) -> list[QuestionRuntimeCreate]:
         files_by_name = {file.filename: file for file in files}
         if len(files_by_name) != len(files):
             raise InvalidFilePayloadError("Question files contain duplicate filenames.")
@@ -67,7 +66,7 @@ class RuntimeResolver:
             "Choose a default in config.json or request a language."
         )
 
-    def _from_config(self, file: FilePayload) -> List[QuestionRuntimeCreate]:
+    def _from_config(self, file: FilePayload) -> list[QuestionRuntimeCreate]:
         """Parse explicit configuration, preserving its runtime settings."""
         try:
             if isinstance(file.content, (str, bytes, bytearray)):
@@ -90,7 +89,7 @@ class RuntimeResolver:
     def _from_conventions(
         self,
         filenames: Sequence[str] | dict[str, FilePayload],
-    ) -> List[QuestionRuntimeCreate]:
+    ) -> list[QuestionRuntimeCreate]:
         conventions = (
             (RuntimeLanguage.PYTHON, "server.py"),
             (RuntimeLanguage.JAVASCRIPT, "server.js"),

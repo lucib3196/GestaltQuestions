@@ -1,11 +1,11 @@
 import pytest
+from backend.developer.collections.service import DeveloperCollectionService
 from fastapi.testclient import TestClient
 
 from app_test.factories.user_factory import MakeUser
 from app_test.support.developer import DeveloperActor
 from backend.api.dependencies.users import get_current_user_id
 from backend.collections.models import Status
-from backend.developer.collections.service import DeveloperCollectionService
 
 
 def test_public_collection_search_returns_empty_list_when_none_are_published(

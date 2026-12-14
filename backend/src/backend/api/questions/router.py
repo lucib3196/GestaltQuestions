@@ -108,8 +108,8 @@ async def create_question(
     manager: QuestionManagerDependency,
 ) -> QuestionRead:
     try:
-        resource, question = await run_in_threadpool(manager.create, actor, payload)
-        return QuestionRead.from_question(resource, question)
+        _, question = await run_in_threadpool(manager.create, actor, payload)
+        return QuestionRead.from_question(question)
     except Exception as e:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
@@ -128,7 +128,7 @@ async def get_question(
         resource, question = await run_in_threadpool(
             manager.get, actor, convert_uuid(question_id)
         )
-        result = QuestionRead.from_question(resource, question)
+        result = QuestionRead.from_question(question)
         if actor is None or not await run_in_threadpool(
             authorizer.allows_action, actor, resource.id, QuestionAction.READ_FILE
         ):
@@ -149,10 +149,10 @@ async def update_question(
     manager: QuestionManagerDependency,
 ) -> QuestionRead:
     try:
-        resource, question = await run_in_threadpool(
+        _, question = await run_in_threadpool(
             manager.edit, actor, convert_uuid(question_id), update
         )
-        return QuestionRead.from_question(resource, question)
+        return QuestionRead.from_question(question)
     except Exception as e:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,

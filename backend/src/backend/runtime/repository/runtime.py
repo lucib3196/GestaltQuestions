@@ -69,8 +69,8 @@ class QuestionRuntimeRepository(
         try:
             statement = select(QuestionRunTime).where(
                 QuestionRunTime.question_id == question_id,
-                QuestionRunTime.is_default == True,
-                QuestionRunTime.enabled == True,
+                QuestionRunTime.is_default,
+                QuestionRunTime.enabled,
             )
             return self._session.exec(statement).first()
         except SQLAlchemyError as e:

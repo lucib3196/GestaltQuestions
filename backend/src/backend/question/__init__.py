@@ -28,7 +28,6 @@ from backend.question.models import (
     QuestionTopicLink,
     QuestionType,
     QuestionUpdate,
-    Status,
     Topic,
     UpdateFile,
 )
@@ -58,7 +57,6 @@ __all__ = [
     "QuestionUpdate",
     "QuestionUpdateError",
     "QuestionValidationError",
-    "Status",
     "Topic",
     "UpdateFile",
 ]

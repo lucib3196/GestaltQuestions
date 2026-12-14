@@ -1,16 +1,11 @@
 from __future__ import annotations
 
-from uuid import UUID, uuid4
-
-from backend.src.backend.question.repository.question import QuestionRepository
+from backend.question.repository.question import QuestionRepository
 from fastapi import HTTPException
-from pydantic import BaseModel, Field
 
 from backend.core import logger
-from backend.question import QuestionRead
 from backend.question.repository import QuestionRepository
 from backend.question.storage.storage import QuestionStorage
-from backend.question_attempt.schema import QuizData
 from backend.question_rendering.parser import TemplateParser
 from backend.runtime.exceptions import MissingRuntimeOutputError, RuntimeExecutionError
 from backend.runtime.model import (
@@ -23,8 +18,6 @@ from backend.runtime.repository import QuestionRuntimeRepository
 from backend.sandbox_client import SandboxClient
 from backend.shared import ID
 from backend.utils import convert_uuid
-
-from .runtime_sync import QuestionRunTimeSyncService
 
 
 class QuestionRunTimeService:

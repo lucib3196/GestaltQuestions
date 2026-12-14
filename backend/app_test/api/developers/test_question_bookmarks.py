@@ -6,7 +6,7 @@ from app_test.factories.user_factory import MakeUser
 from app_test.support.developer import DeveloperActor
 from backend.accounts import User
 from backend.api.dependencies.users import get_current_user_id
-from backend.question import Status
+from backend.resources.models import ResourceStatus
 
 
 @pytest.mark.asyncio
@@ -17,11 +17,11 @@ async def test_any_signed_in_user_can_bookmark_a_published_question(
     make_question: MakeQuestion,
 ) -> None:
     regular_user = make_user()
-    question = make_question(dev_owner.profile, status=Status.PUBLISHED)
+    question = make_question(dev_owner.profile, status=ResourceStatus.PUBLISHED)
     make_question(
         dev_owner.profile,
         title="Other published question",
-        status=Status.PUBLISHED,
+        status=ResourceStatus.PUBLISHED,
     )
     api_client.app.dependency_overrides[get_current_user_id] = lambda: str(
         regular_user.id
@@ -58,7 +58,7 @@ async def test_unpublished_question_can_be_bookmarked(
     make_question: MakeQuestion,
 ) -> None:
     regular_user: User = make_user()
-    question = make_question(dev_owner.profile, status=Status.DRAFT)
+    question = make_question(dev_owner.profile, status=ResourceStatus.DRAFT)
     api_client.app.dependency_overrides[get_current_user_id] = lambda: str(
         regular_user.id
     )

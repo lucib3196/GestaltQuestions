@@ -7,8 +7,8 @@ from uuid import UUID
 from pydantic import BaseModel, Field, ValidationInfo, field_validator
 
 from backend.accounts import ValidInstitutions
-from backend.question import QType, Status
-from backend.resources.models import AccessLevel
+from backend.question import QType
+from backend.resources.models import AccessLevel, ResourceStatus
 from backend.runtime.model import RuntimeLanguage
 
 EnumMap = dict[str, type[StrEnum]]
@@ -24,7 +24,7 @@ class QuestionSearchParamsBase(BaseModel):
         default=None, description="Filter questions based on question ids"
     )
     search: str | None = Field(default=None, description="Search query for title")
-    status: Status | None = Field(
+    status: ResourceStatus | None = Field(
         default=None, description="Filter questions based on status"
     )
     topic: str | None = Field(
@@ -79,7 +79,7 @@ class QuestionTableRowBase(BaseModel):
     title: str | None
     isAdaptive: bool
     ai_generated: bool | None = None
-    status: Status | str
+    status: ResourceStatus | str
     topics: list[str | None] | None
     question_type: list[QType | None] | None
     available_runtimes: list[RuntimeLanguage | None] | None

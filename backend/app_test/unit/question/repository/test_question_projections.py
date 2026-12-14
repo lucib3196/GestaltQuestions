@@ -8,6 +8,7 @@ from app_test.factories.user_factory import MakeUser
 from app_test.support.developer import DeveloperActor
 from backend.accounts import Role, UserRoles, ValidInstitutions
 from backend.question import QuestionNotFound, QuestionRepository
+from backend.resources.models import ResourceStatus
 from backend.utils import convert_uuid
 
 
@@ -70,7 +71,7 @@ def test_to_read_includes_relationship_names(
     assert data.qType == ["mc"]
 
 
-@pytest.mark.parametrize("method", ["to_info", "to_read"])
+@pytest.mark.parametrize("method", ["to_info", "to_read", "get_relationships"])
 def test_projection_raises_not_found_for_missing_id(
     question_repository: QuestionRepository, method: str
 ) -> None:
@@ -78,3 +79,40 @@ def test_projection_raises_not_found_for_missing_id(
 
     with pytest.raises(QuestionNotFound, match=str(missing_id)):
         getattr(question_repository, method)(missing_id)
+
+
+
+@pytest.mark.parametrize("status", list(ResourceStatus))
+def test_to_read_includes_resource_metadata(
+    question_repository: QuestionRepository,
+    make_question: MakeQuestion,
+    owner: DeveloperActor,
+    status: ResourceStatus,
+) -> None:
+    """Read projections obtain status and ownership from the associated resource."""
+    question = make_question(
+        owner.profile,
+        status=status,
+        storage_path="questions/example/",
+        isAdaptive=True,
+        ai_generated=True,
+    )
+    data = question_repository.to_read(question.id)
+    assert data.status is status
+    assert data.created_by_id == owner.profile.id
+    assert data.storage_path == "questions/example/"
+    assert data.storage_type == question.storage_type
+    assert data.isAdaptive is True
+    assert data.ai_generated is True
+
+
+def test_to_info_preserves_requested_languages_and_multiple_relationships(
+    question_repository: QuestionRepository,
+    make_question: MakeQuestion,
+) -> None:
+    """Export metadata includes the requested languages and taxonomy names."""
+    question = make_question(topics=["math", "physics"], qType=["mc", "num"])
+    data = question_repository.to_info(question.id, codelang=("python", "javascript"))
+    assert data.codelang == ["python", "javascript"]
+    assert set(data.topic) == {"math", "physics"}
+    assert set(data.qType) == {"mc", "num"}

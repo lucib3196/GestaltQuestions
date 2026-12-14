@@ -7,7 +7,7 @@ from app_test.factories.developer_factory import MakeDeveloperProfile
 from app_test.factories.user_factory import MakeUser
 from app_test.support.developer import DeveloperActor
 from backend.accounts import ValidInstitutions
-from backend.question.models import QType, QuestionType, Status, Topic
+from backend.question.models import QType, QuestionType, Topic
 from backend.question.tables import QuestionTables
 from backend.question.tables.schemas import (
     PublishedQuestionSearch,
@@ -67,7 +67,7 @@ def test_projection_returns_question_and_resource_metadata(
     assert {row.question_id for row in rows} == {question.id, no_metadata.id}
     (row,) = tables.owned(owner_id, QuestionSearchParams(question_id=question.id))
     assert row.title == "Projectile motion"
-    assert row.status == Status.PUBLISHED
+    assert row.status == ResourceStatus.PUBLISHED
     assert row.created_at is not None and row.created_at.replace(tzinfo=UTC) == created
     assert row.updated_at is not None and row.updated_at.replace(tzinfo=UTC) == updated
     assert row.isAdaptive
@@ -87,7 +87,7 @@ def test_projection_returns_question_and_resource_metadata(
 
     params = QuestionSearchParams(
         search="PROJECTILE",
-        status=Status.PUBLISHED,
+        status=ResourceStatus.PUBLISHED,
         topic=" physics ",
         qtype=[QType.NUM],
         language=RuntimeLanguage.PYTHON,
