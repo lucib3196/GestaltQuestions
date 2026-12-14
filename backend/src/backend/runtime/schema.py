@@ -4,7 +4,7 @@ from uuid import UUID
 
 from pydantic import BaseModel, Field
 
-from backend.storage import FileData
+from backend.storage import FilePayload
 from backend.utils import normalize_content
 
 from .exceptions import MissingQuestionFileError
@@ -48,7 +48,7 @@ class QuestionFiles(BaseModel):
     files: dict[str, str]
 
     @classmethod
-    def from_file_data(cls, question_files: list[FileData]):
+    def from_file_data(cls, question_files: list[FilePayload]):
         files = {fd.filename: normalize_content(fd.content) for fd in question_files}
 
         if "question.html" not in files:

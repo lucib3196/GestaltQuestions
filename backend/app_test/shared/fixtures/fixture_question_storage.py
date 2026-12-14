@@ -4,7 +4,7 @@ import pytest
 import pytest_asyncio
 from src.core.config import get_settings
 from src.model.question import Question
-from src.types import FileData
+from src.types import FilePayload
 from src.web.service import refactor_question_storage_service as qs
 
 settings = get_settings()
@@ -53,7 +53,7 @@ async def sample_question_with_file(db_session, set_testing_directory) -> Questi
     db_session.commit()
 
     file_content = "Hello World"
-    f = FileData(filename="Test.txt", content=file_content)
+    f = FilePayload(filename="Test.txt", content=file_content)
     await qs.write_files_to_directory(q.id, files_data=[f], session=db_session)
     return q
 
@@ -73,7 +73,7 @@ async def sample_question_with_file_dict(db_session, set_testing_directory) -> Q
     db_session.refresh(q)
 
     file_content = {"a": "Data", "b": "Another data"}
-    f = FileData(filename="Dummy.json", content=file_content)
+    f = FilePayload(filename="Dummy.json", content=file_content)
     await qs.write_file_to_directory(q.id, file_data=f, session=db_session)
 
     return q

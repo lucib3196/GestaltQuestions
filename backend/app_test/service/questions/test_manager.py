@@ -14,7 +14,7 @@ from backend.question.manager.exceptions import QuestionCreationError, QuestionN
 from backend.question.storage import FileOperationError
 from backend.resources.exceptions import ResourceAccessDenied, ResourceNotFound
 from backend.resources.models import Resource, ResourceStatus
-from backend.storage import FileData
+from backend.storage import FilePayload
 from backend.utils import safe_dir_name
 
 
@@ -170,8 +170,8 @@ async def test_upload_files_adds_files_to_existing_question(
 
     _, question = question_manager.create(question_actor, payload.question)
     uploaded = [
-        FileData(filename="server.js", content="console.log('ok')"),
-        FileData(filename="client.js", content="console.log('client')"),
+        FilePayload(filename="server.js", content="console.log('ok')"),
+        FilePayload(filename="client.js", content="console.log('client')"),
     ]
 
     saved_paths = await question_manager.upload_files(

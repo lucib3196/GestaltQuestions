@@ -29,7 +29,7 @@ from backend.question.models import Question
 from backend.resources.exceptions import ResourceAccessDenied, ResourceNotFound
 from backend.resources.models import ResourceStatus
 from backend.shared import ID
-from backend.storage import FileData, UploadFileDataConverter, download_zip
+from backend.storage import FilePayload, UploadFileDataConverter, download_zip
 from backend.utils import convert_uuid
 
 from .dependencies import (
@@ -217,7 +217,7 @@ async def get_question_filedata(
     question_id: ID,
     actor: DeveloperActorDep,
     manager: QuestionManagerDependency,
-) -> Sequence[FileData]:
+) -> Sequence[FilePayload]:
     try:
         return await manager.read_all_files(actor, convert_uuid(question_id))
     except Exception as e:

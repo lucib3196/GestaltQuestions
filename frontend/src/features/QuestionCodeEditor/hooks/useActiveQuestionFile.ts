@@ -1,9 +1,9 @@
 import { useEffect, useState } from "react";
 
-import type { FileData } from "../../../types/fileTypes";
+import type { FilePayload } from "../../../types/fileTypes";
 
-export function useActiveQuestionFile(files: FileData[]) {
-  const [activeFile, setActiveFile] = useState<FileData | null>(null);
+export function useActiveQuestionFile(files: FilePayload[]) {
+  const [activeFile, setActiveFile] = useState<FilePayload | null>(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {

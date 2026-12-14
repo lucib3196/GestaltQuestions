@@ -5,7 +5,7 @@ from backend.developer.questions import DeveloperQuestionService
 
 from backend.authorization import AccessLevel
 from backend.question.models import QuestionUpdate
-from backend.storage import FileData
+from backend.storage import FilePayload
 
 
 async def run_question_action(
@@ -75,7 +75,7 @@ async def run_question_action(
         return await developer_question_service.upload_files(
             user_id,
             question_id,
-            [FileData(filename="extra.txt", content="extra")],
+            [FilePayload(filename="extra.txt", content="extra")],
         )
 
     raise ValueError(f"Unknown action: {action}")

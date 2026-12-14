@@ -51,6 +51,6 @@ async def sync_from_files(
         )
 
     # Get the question files and prepare
-    question_files = await qm.storage.read_all_files(question)
+    question_files = await qm.storage.load_files(question)
     # logger.info("Question Files", question_files)
     return await sync.sync_from_files(qid, question_files)

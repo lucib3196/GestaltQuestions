@@ -1,7 +1,7 @@
 # import pytest
 # from src.model.question import Question
 # from src.data import question
-# from src.model.files import FileData
+# from src.model.files import FilePayload
 
 
 # @pytest.mark.asyncio
@@ -23,7 +23,7 @@
 #     await question_manager_test.save_file_to_question(
 #         q_created.id,
 #         session=db_session,
-#         file=FileData(filename=filename, content=javascript_path.read_text()),
+#         file=FilePayload(filename=filename, content=javascript_path.read_text()),
 #     )
 #     return q_created
 
@@ -45,7 +45,7 @@
 #         db_session,
 #     )
 #     python_path = test_config.asset_path / "code_scripts" / "test.py"
-#     filedata = qs.FileData(filename=filename, content=python_path.read_text())
+#     filedata = qs.FilePayload(filename=filename, content=python_path.read_text())
 #     await qs.write_files_to_directory(
 #         q_created.id, files_data=[filedata], session=db_session
 #     )
@@ -86,7 +86,7 @@
 #     q_created = question.create_question(q, db_session)
 #     print("Created question succsefully")
 
-#     filedata = qs.FileData(filename=filename, content="\n")  # minimal non-empty content
+#     filedata = qs.FilePayload(filename=filename, content="\n")  # minimal non-empty content
 #     await qs.write_files_to_directory(
 #         q_created.id, files_data=[filedata], session=db_session
 #     )
@@ -113,7 +113,7 @@
 #     q_created = question.create_question(q, db_session)
 #     print("Created question succsefully")
 
-#     filedata = qs.FileData(filename=filename, content="\n")  # minimal non-empty content
+#     filedata = qs.FilePayload(filename=filename, content="\n")  # minimal non-empty content
 #     await qs.write_files_to_directory(
 #         q_created.id, files_data=[filedata], session=db_session
 #     )

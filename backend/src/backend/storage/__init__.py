@@ -1,5 +1,5 @@
 from .filedata import guess_mime_type, is_text_like_mime_type, normalize_filedata
-from .schema import FileData
+from .schema import FilePayload
 from .services import Storage
 from .services.base import STORAGE_TYPE
 from .services.converter import UploadFileDataConverter
@@ -10,7 +10,7 @@ from .services.zip_files import download_zip, upload_zip_and_extract
 __all__ = [
     "STORAGE_TYPE",
     "FbStorage",
-    "FileData",
+    "FilePayload",
     "LocalStorage",
     "Storage",
     "UploadFileDataConverter",

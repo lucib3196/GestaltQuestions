@@ -5,9 +5,9 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlmodel import Session, select
 
 from backend.core import logger
-from backend.question_runtime.exceptions import QuestionRuntimeReadError
-from backend.question_runtime.model import QuestionRunTime, RuntimeLanguage
-from backend.question_runtime.schema import QuestionRuntimeUpdate
+from backend.runtime.exceptions import QuestionRuntimeReadError
+from backend.runtime.model import QuestionRunTime, RuntimeLanguage
+from backend.runtime.schema import QuestionRuntimeUpdate
 from backend.repository import SQLModelRepository
 
 
@@ -66,8 +66,8 @@ class QuestionRuntimeRepository(
         try:
             statement = select(QuestionRunTime).where(
                 QuestionRunTime.question_id == question_id,
-                QuestionRunTime.is_default == True,  # noqa: E712
-                QuestionRunTime.enabled == True,  # noqa: E712
+                QuestionRunTime.is_default == True,
+                QuestionRunTime.enabled == True,
             )
             return self._session.exec(statement).first()
         except SQLAlchemyError as e:

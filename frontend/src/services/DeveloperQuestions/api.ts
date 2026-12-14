@@ -1,4 +1,4 @@
-import type { FileData } from "../../types/fileTypes";
+import type { FilePayload } from "../../types/fileTypes";
 import { downloadZip } from "../../utils/downloadUtils";
 import api from "../client";
 import type { QuestionCollectionMembership } from "../Collections/types";
@@ -106,8 +106,8 @@ export default class DeveloperQuestionsApi {
   static async getQuestionFileData(
     token: string,
     questionId: string,
-  ): Promise<FileData[]> {
-    const response = await api.get<FileData[]>(
+  ): Promise<FilePayload[]> {
+    const response = await api.get<FilePayload[]>(
       `${this.base}/${encodeURI(questionId)}/filedata`,
       { headers: this.authHeaders(token) },
     );

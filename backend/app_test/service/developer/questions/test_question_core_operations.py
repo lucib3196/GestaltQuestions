@@ -13,7 +13,7 @@ from app_test.support.developer import DeveloperActor
 from backend.authorization import AccessLevel
 from backend.authorization.profiles import ProfileAccessDenied
 from backend.question import Question, QuestionFilter, QuestionUpdate
-from backend.storage import FileData
+from backend.storage import FilePayload
 
 
 @pytest.mark.asyncio
@@ -26,8 +26,8 @@ async def test_create_question_with_files(
         title="Question with files",
         topics=["math", "algebra"],
         files=[
-            FileData(filename="question.html", content="<p>Question</p>"),
-            FileData(filename="solution.html", content="<p>Solution</p>"),
+            FilePayload(filename="question.html", content="<p>Question</p>"),
+            FilePayload(filename="solution.html", content="<p>Solution</p>"),
         ],
     )
 
@@ -314,7 +314,7 @@ async def test_upload_files(
     await developer_question_service.upload_files(
         dev_owner.user.id,
         question.id,
-        [FileData(filename="notes.txt", content="remember this")],
+        [FilePayload(filename="notes.txt", content="remember this")],
     )
 
     content = await developer_question_service.read_file(

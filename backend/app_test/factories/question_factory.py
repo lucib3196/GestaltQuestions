@@ -9,7 +9,7 @@ from sqlmodel import select
 from backend.developer import DeveloperProfile
 from backend.question import QType, Question, QuestionCreate, QuestionType, Topic
 from backend.resources.models import Resource, ResourceStatus, ResourceType
-from backend.storage import FileData
+from backend.storage import FilePayload
 
 
 class MakeQuestion(Protocol):
@@ -90,7 +90,7 @@ def make_question(db_session) -> MakeQuestion:
 @dataclass(frozen=True)
 class QuestionPayload:
     question: QuestionCreate
-    files: list[FileData] | None
+    files: list[FilePayload] | None
 
 
 class MakeQuestionPayload(Protocol):
@@ -114,10 +114,10 @@ def make_question_payload() -> MakeQuestionPayload:
         files = overrides.pop(
             "files",
             [
-                FileData(filename="question.html", content="<p>Question</p>"),
-                FileData(filename="solution.html", content="<p>Solution</p>"),
-                FileData(filename="meta.json", content={"difficulty": "easy"}),
-                FileData(filename="image.png", content=encoded),
+                FilePayload(filename="question.html", content="<p>Question</p>"),
+                FilePayload(filename="solution.html", content="<p>Solution</p>"),
+                FilePayload(filename="meta.json", content={"difficulty": "easy"}),
+                FilePayload(filename="image.png", content=encoded),
             ],
         )
 
