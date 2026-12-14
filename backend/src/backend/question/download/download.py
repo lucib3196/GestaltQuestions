@@ -7,7 +7,7 @@ from backend.question import QuestionExportError, QuestionReadError
 from backend.question.models import QuestionInfo
 from backend.question.repository import QuestionRepository
 from backend.question.storage import QuestionStorage
-from backend.question_runtime.repository import QuestionRuntimeRepository
+from backend.runtime.repository import QuestionRuntimeRepository
 from backend.storage import FilePayload
 
 ArchivePayload = dict[str, bytes | bytearray]

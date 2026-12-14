@@ -1,6 +1,7 @@
 from typing import Annotated
 from uuid import UUID
 
+from backend.runtime.repository import QuestionRuntimeRepository
 from fastapi import Depends, HTTPException
 from starlette import status
 
@@ -15,7 +16,6 @@ from backend.question.manager.authorizer import QuestionAction, QuestionAuthoriz
 from backend.question.repository import QuestionRepository
 from backend.question.services import QuestionBookmarkService
 from backend.question.storage import QuestionStorage
-from backend.question_runtime.repository import QuestionRuntimeRepository
 from backend.resources.exceptions import ResourceAccessDenied
 
 

@@ -10,7 +10,7 @@ from app_test.support.developer import DeveloperActor
 from backend.authorization import AccessLevel
 from backend.collections.models import Collection, Status as CollectionStatus
 from backend.developer import DeveloperProfile
-from backend.question import QuestionCreate, Status as QuestionStatus
+from backend.question import QuestionCreate
 from backend.question.manager import QuestionManager
 from backend.resources.models import ResourceStatus
 
@@ -56,8 +56,8 @@ async def test_update_collection(
 @pytest.mark.parametrize(
     ("collection_status", "initial_question_status", "expected_question_status"),
     [
-        (CollectionStatus.PUBLISHED, QuestionStatus.DRAFT, QuestionStatus.PUBLISHED),
-        (CollectionStatus.DRAFT, QuestionStatus.PUBLISHED, QuestionStatus.DRAFT),
+        (CollectionStatus.PUBLISHED, ResourceStatus.DRAFT, ResourceStatus.PUBLISHED),
+        (CollectionStatus.DRAFT, ResourceStatus.PUBLISHED, ResourceStatus.DRAFT),
     ],
 )
 async def test_update_collection_status_updates_linked_questions_only(
@@ -67,8 +67,8 @@ async def test_update_collection_status_updates_linked_questions_only(
     question_manager: QuestionManager,
     db_session: Session,
     collection_status: CollectionStatus,
-    initial_question_status: QuestionStatus,
-    expected_question_status: QuestionStatus,
+    initial_question_status: ResourceStatus,
+    expected_question_status: ResourceStatus,
 ) -> None:
     user = dev_owner.user
     collection = await developer_collection_service.create_collection(
@@ -80,7 +80,7 @@ async def test_update_collection_status_updates_linked_questions_only(
     )
     unrelated_resource, unrelated_question = question_manager.create(
         dev_owner.profile,
-        QuestionCreate(title="Unrelated question", status=QuestionStatus.ARCHIVED),
+        QuestionCreate(title="Unrelated question", status=ResourceStatus.ARCHIVED),
     )
     await developer_collection_service.add_question(
         user, collection.id, linked_question.id
@@ -98,7 +98,7 @@ async def test_update_collection_status_updates_linked_questions_only(
         unrelated_question.id
     )
     assert updated_linked.status == expected_question_status
-    assert unchanged_unrelated.status == QuestionStatus.ARCHIVED
+    assert unchanged_unrelated.status == ResourceStatus.ARCHIVED
     db_session.refresh(linked_resource)
     db_session.refresh(unrelated_resource)
     assert linked_resource.status is ResourceStatus(expected_question_status.value)

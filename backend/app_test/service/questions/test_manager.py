@@ -8,9 +8,9 @@ from sqlmodel import Session, select
 from app_test.factories.question_factory import MakeQuestionPayload
 from app_test.support.developer import DeveloperActor
 from backend.developer.model import DeveloperProfile
-from backend.question import Question, QuestionRepository, QuestionUpdate, Status
+from backend.question import Question, QuestionRead, QuestionRepository, QuestionUpdate
 from backend.question.manager import QuestionManager
-from backend.question.manager.exceptions import QuestionCreationError, QuestionNotFound
+from backend.question.manager.exceptions import QuestionCreationError
 from backend.question.storage import FileOperationError
 from backend.resources.exceptions import ResourceAccessDenied, ResourceNotFound
 from backend.resources.models import Resource, ResourceStatus
@@ -63,7 +63,8 @@ def test_create_question_sets_storage_path(
     )
     assert question_repository.get(question.id) == question
     assert question.id == resource.id
-    assert question.created_by_id == resource.owner_id == question_actor.id
+    assert resource.status is ResourceStatus.DRAFT
+    assert question.resource.owner_id == resource.owner_id == question_actor.id
 
 
 @pytest.mark.asyncio
@@ -196,15 +197,19 @@ def test_edit_question_updates_metadata_and_status(
 
     _, question = question_manager.create(question_actor, payload.question)
 
-    resource, _ = question_manager.edit(
+    resource, updated_question = question_manager.edit(
         question_actor,
         question.id,
-        QuestionUpdate(title="Updated title", topics=["math"], status=Status.PUBLISHED),
+        QuestionUpdate(
+            title="Updated title",
+            topics=["math"],
+            status=ResourceStatus.PUBLISHED,
+        ),
     )
-    updated = question_manager.read_details(question.id)
+    updated = QuestionRead.from_question(updated_question)
 
     assert resource.status is ResourceStatus.PUBLISHED
-    assert updated.status is Status.PUBLISHED
+    assert updated.status is ResourceStatus.PUBLISHED
 
     assert updated.title == "Updated title"
     assert updated.topics == ["math"]
@@ -235,11 +240,12 @@ async def test_delete_question_removes_database_record_and_storage(
 
 def test_get_question_raises_for_missing_question(
     question_manager: QuestionManager,
+    question_actor: DeveloperProfile,
 ) -> None:
     missing_id = UUID(int=0)
 
-    with pytest.raises(QuestionNotFound):
-        question_manager.get_record(missing_id)
+    with pytest.raises(ResourceNotFound):
+        question_manager.get(question_actor, missing_id)
 
 
 def test_stage_create_leaves_commit_to_caller(
@@ -249,7 +255,7 @@ def test_stage_create_leaves_commit_to_caller(
     make_question_payload: MakeQuestionPayload,
 ) -> None:
     question_id = uuid4()
-    payload = make_question_payload(status=Status.PUBLISHED)
+    payload = make_question_payload(status=ResourceStatus.PUBLISHED)
 
     resource, question = question_manager.stage_create(
         question_actor, payload.question, resource_id=question_id
@@ -257,12 +263,12 @@ def test_stage_create_leaves_commit_to_caller(
 
     assert question.id == resource.id == question_id
     assert resource.status is ResourceStatus.PUBLISHED
-    assert question.created_by_id == question_actor.id
+    assert question.resource.owner_id == question_actor.id
     assert question.storage_path
     db_session.rollback()
     assert db_session.get(Resource, question_id) is None
-    with pytest.raises(QuestionNotFound):
-        question_manager.get_record(question_id)
+    with pytest.raises(ResourceNotFound):
+        question_manager.get(question_actor, question_id)
 
 
 @pytest.mark.asyncio
@@ -290,7 +296,7 @@ async def test_delete_restores_files_when_commit_fails(
             question_manager.delete(question_actor, resource_id)
 
     assert db_session.get(Resource, resource_id) is not None
-    assert question_manager.get_record(resource_id) is not None
+    assert question_manager.get(question_actor, resource_id)[1].id == resource_id
     assert (
         await question_manager.read_file(question_actor, resource_id, "question.html")
         == b"<p>Question</p>"

@@ -1,15 +1,16 @@
 from typing import Annotated
 
+from backend.runtime.repository import QuestionRuntimeRepository
+from backend.runtime.service.question_runtime import QuestionRunTimeService
+
 from fastapi import Depends
 
 from backend.api.questions.dependencies import QuestionManagerDependency
-from backend.question_runtime.repository import QuestionRuntimeRepository
-from backend.question_runtime.service.question_runtime import QuestionRunTimeService
-from backend.question_runtime.service.runtime_sync import QuestionRunTimeSyncService
 from backend.sandbox_client import SandboxClient
 
 from .core import SessionDep, SettingDependency
-
+from backend.runtime.service.runtime import QuestionRuntime as QuestionRunTimeService
+from backend.runtime.service.sync import RuntimeSync
 
 def get_sandbox(app_settings: SettingDependency) -> SandboxClient:
     return SandboxClient(base_url=app_settings.SANDBOX_URL)
@@ -43,12 +44,12 @@ QuestionRuntimeServiceDependency = Annotated[
 
 def get_runtime_sync(
     runtime_db: QuestionRuntimeRepositoryDependency,
-) -> QuestionRunTimeSyncService:
-    return QuestionRunTimeSyncService(runtime_db)
+) -> RuntimeSync:
+    return RuntimeSync(runtime_db)
 
 
 QuestionRuntimeSyncDependency = Annotated[
-    QuestionRunTimeSyncService,
+    RuntimeSync,
     Depends(get_runtime_sync),
 ]
 

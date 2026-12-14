@@ -11,7 +11,7 @@ from backend.question.manager.exceptions import (
     QuestionCreationError,
     QuestionManagerException,
 )
-from backend.question.models import Question, QuestionCreate, QuestionUpdate, Status
+from backend.question.models import Question, QuestionCreate, QuestionUpdate
 from backend.question.repository import QuestionRepository
 from backend.question.storage import (
     QuestionStorage,
@@ -77,7 +77,7 @@ class QuestionManager(
         question.storage_path = self._build_storage_path(
             actor.storage_path, question.title, resource.id
         )
-        resource.status = ResourceStatus((payload.status or Status.DRAFT).value)
+        resource.status = payload.status or ResourceStatus.DRAFT
         self._session.flush()
         return resource, question
 
@@ -121,7 +121,7 @@ class QuestionManager(
     ) -> tuple[Resource, Question]:
         """Authorize an edit and apply any status change to the resource."""
         if status is None and update is not None and update.status is not None:
-            status = ResourceStatus(update.status.value)
+            status = update.status
         return super().edit(actor, resource_id, update, status=status)
 
     async def list_files(self, actor: DeveloperProfile, question_id: UUID) -> list[str]:
@@ -179,9 +179,7 @@ class QuestionManager(
 
     def _build_record(self, resource_id: UUID, payload: QuestionCreate) -> Question:
         """Build a question that uses the shared resource ID."""
-        question = self._questions.create_record(payload)
-        question.id = resource_id
-        return question
+        return self._questions.create_record(payload, resource_id=resource_id)
 
     def _apply_update(self, record: Question, update: QuestionUpdate) -> None:
         """Apply question metadata and relationship changes in place."""
