@@ -1,5 +1,5 @@
-from backend.question_runtime.model import QuestionRunTime, RuntimeConfigSource
-from backend.question_runtime.repository import QuestionRuntimeRepository
+from backend.runtime.model import QuestionRunTime, RuntimeConfigSource
+from backend.runtime.repository import QuestionRuntimeRepository
 from backend.shared import ID
 from backend.storage import FilePayload
 from backend.utils import normalize_content

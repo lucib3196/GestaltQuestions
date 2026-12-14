@@ -123,3 +123,12 @@ class QuestionInstance(SQLModel, table=True):
         default_factory=list,
         sa_column=Column(JSONType, nullable=False),
     )
+
+
+class RenderedQuestionBundle(BaseModel):
+    instance: UUID = Field(default_factory=uuid4)
+    qmeta: QuestionRead
+    question_html: str
+    solution_html: str | None = None
+    logs: list[str] = []
+    quiz_data: QuizData | dict | None = None
