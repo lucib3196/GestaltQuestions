@@ -7,7 +7,7 @@ MODEL_MODULES = (
     "backend.developer.model",
     "backend.question.models",
     "backend.question_attempt.model",
-    "backend.question_runtime.model",
+    "backend.runtime.model",
     "backend.resources.models",
     "backend.storage.model",
 )

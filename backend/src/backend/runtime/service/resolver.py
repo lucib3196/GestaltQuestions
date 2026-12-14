@@ -1,4 +1,5 @@
 from collections.abc import Sequence
+from typing import List
 
 from pydantic import ValidationError
 
@@ -8,10 +9,13 @@ from backend.runtime.exceptions import (
     InvalidFilePayloadError,
     RuntimeResolutionError,
 )
-from backend.runtime.model import RuntimeConfigSource, RuntimeLanguage
-from backend.runtime.schema import QuestionRuntimeCreate, RunTimeConfig
+from backend.runtime.model import (
+    QuestionRuntimeCreate,
+    RunTimeConfig,
+    RuntimeConfigSource,
+    RuntimeLanguage,
+)
 from backend.storage import FilePayload
-from typing import List
 
 
 class RuntimeResolver:

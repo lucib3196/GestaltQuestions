@@ -1,8 +1,7 @@
 from fastapi import APIRouter, Query
 
 from backend.api.deps import QuestionRuntimeServiceDependency
-from backend.question_runtime.model import RuntimeLanguage
-from backend.question_runtime.service.question_runtime import RenderedQuestionBundle
+from backend.runtime.model import RenderedQuestionBundle, RuntimeLanguage
 from backend.shared import ID
 
 router = APIRouter(

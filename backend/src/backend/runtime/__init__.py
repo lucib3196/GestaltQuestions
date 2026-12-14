@@ -6,7 +6,7 @@ from .exceptions import (
     RuntimePrepareError,
     RuntimeResolutionError,
 )
-from .schema import (
+from .model import (
     Language,
     PreparedAdaptiveQuestion,
     PreparedQuestion,

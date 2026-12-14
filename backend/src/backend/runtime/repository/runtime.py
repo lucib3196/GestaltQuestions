@@ -5,10 +5,13 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlmodel import Session, select
 
 from backend.core import logger
-from backend.runtime.exceptions import QuestionRuntimeReadError
-from backend.runtime.model import QuestionRunTime, RuntimeLanguage
-from backend.runtime.schema import QuestionRuntimeUpdate
 from backend.repository import SQLModelRepository
+from backend.runtime.exceptions import QuestionRuntimeReadError
+from backend.runtime.model import (
+    QuestionRunTime,
+    QuestionRuntimeUpdate,
+    RuntimeLanguage,
+)
 
 
 class QuestionRuntimeRepository(

@@ -1,6 +1,7 @@
 import json
 
 import pytest
+from backend.question_runtime.repository import QuestionRuntimeRepository
 from sqlmodel import Session
 
 from app_test.factories.question_factory import MakeQuestionPayload
@@ -8,8 +9,7 @@ from app_test.support.developer import DeveloperActor
 from backend.question.download.download import QuestionDownload
 from backend.question.manager import QuestionManager
 from backend.question.repository import QuestionRepository
-from backend.question_runtime.model import QuestionRunTime, RuntimeLanguage
-from backend.question_runtime.repository import QuestionRuntimeRepository
+from backend.runtime.model import QuestionRunTime, RuntimeLanguage
 
 
 @pytest.fixture

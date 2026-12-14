@@ -4,9 +4,12 @@ from uuid import UUID
 from sqlmodel import Session
 
 from backend.runtime.exceptions import ConfigurationError, InvalidEntryError
-from backend.runtime.model import QuestionRunTime, RuntimeConfigSource
+from backend.runtime.model import (
+    QuestionRunTime,
+    QuestionRuntimeCreate,
+    RuntimeConfigSource,
+)
 from backend.runtime.repository.runtime import QuestionRuntimeRepository
-from backend.runtime.schema import QuestionRuntimeCreate
 from backend.runtime.service.resolver import RuntimeResolver
 from backend.storage import FilePayload
 

@@ -13,13 +13,13 @@ from backend.question.tables.schemas import (
     PublishedQuestionSearch,
     QuestionSearchParams,
 )
-from backend.question_runtime.model import QuestionRunTime, RuntimeLanguage
 from backend.resources.models import (
     AccessLevel,
     ResourceAccess,
     ResourceStatus,
     ResourceType,
 )
+from backend.runtime.model import QuestionRunTime, RuntimeLanguage
 
 from .conftest import MakeTableCollection, MakeTableQuestion
 
