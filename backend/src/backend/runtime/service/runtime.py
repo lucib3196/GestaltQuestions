@@ -20,4 +20,4 @@ class QuestionRuntime:
         question = self._questions.get(qid)
         if question is None:
             raise ValueError("Question is None")
-        files = self._storage.
+        question_files = await self._storage.load_files(question.id)
