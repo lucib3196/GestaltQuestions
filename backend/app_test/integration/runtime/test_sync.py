@@ -1,0 +1,362 @@
+import json
+from uuid import UUID
+
+import pytest
+from sqlalchemy.engine import Engine
+from sqlmodel import Session, select
+
+from app_test.factories.question_factory import MakeQuestion
+from backend.runtime.model import QuestionRunTime, RuntimeConfigSource, RuntimeLanguage
+from backend.runtime.repository.runtime import QuestionRuntimeRepository
+from backend.runtime.service.resolver import RuntimeResolver
+from backend.runtime.service.sync import RuntimeSync
+from backend.storage import FilePayload
+
+pytestmark = pytest.mark.asyncio
+
+
+@pytest.fixture
+def question_id(make_question: MakeQuestion) -> UUID:
+    """Create a persisted adaptive question."""
+    return make_question(isAdaptive=True).id
+
+
+@pytest.fixture
+def runtime_sync(db_session: Session) -> RuntimeSync:
+    """Compose the real resolver, repository, and sync implementation."""
+    return RuntimeSync(
+        session=db_session,
+        runtimes=QuestionRuntimeRepository(db_session),
+        resolver=RuntimeResolver(),
+    )
+
+
+def _question_files(
+    *entries: str,
+    runtimes: list[dict[str, object]] | None = None,
+) -> list[FilePayload]:
+    """Build a complete package with optional runtime configuration."""
+    files = [
+        FilePayload(filename="question.html", content="<p>Question</p>"),
+        *[FilePayload(filename=entry, content="") for entry in entries],
+    ]
+    if runtimes is not None:
+        files.append(
+            FilePayload(
+                filename="config.json",
+                content=json.dumps({"runtimes": runtimes}),
+            )
+        )
+    return files
+
+
+def _stored_runtimes(
+    engine: Engine,
+    question_id: UUID,
+) -> dict[RuntimeLanguage, QuestionRunTime]:
+    """Read committed rows through an independent session."""
+    with Session(engine) as observer:
+        rows = observer.exec(
+            select(QuestionRunTime).where(QuestionRunTime.question_id == question_id)
+        ).all()
+        return {row.language: row for row in rows}
+
+
+@pytest.mark.parametrize(
+    ("entry", "language"),
+    [
+        ("server.py", RuntimeLanguage.PYTHON),
+        ("server.js", RuntimeLanguage.JAVASCRIPT),
+    ],
+)
+async def test_sync_commits_inferred_runtime(
+    runtime_sync: RuntimeSync,
+    test_engine: Engine,
+    question_id: UUID,
+    entry: str,
+    language: RuntimeLanguage,
+) -> None:
+    """Persist an inferred runtime that another session can read."""
+    returned = await runtime_sync.sync_from_files(
+        question_id,
+        _question_files(entry),
+    )
+
+    stored = _stored_runtimes(test_engine, question_id)
+
+    assert set(stored) == {language}
+    assert stored[language].id == returned[0].id
+    assert stored[language].entry == entry
+    assert stored[language].func_name == "generate"
+    assert stored[language].source == RuntimeConfigSource.INFERRED
+    assert stored[language].enabled is True
+    assert stored[language].is_default is True
+
+
+async def test_repeated_sync_preserves_runtime_identity(
+    runtime_sync: RuntimeSync,
+    test_engine: Engine,
+    question_id: UUID,
+) -> None:
+    """Repeated synchronization reuses the existing configuration row."""
+    files = _question_files("server.py")
+
+    await runtime_sync.sync_from_files(question_id, files)
+    original_id = _stored_runtimes(test_engine, question_id)[RuntimeLanguage.PYTHON].id
+
+    await runtime_sync.sync_from_files(question_id, files)
+
+    stored = _stored_runtimes(test_engine, question_id)
+    assert set(stored) == {RuntimeLanguage.PYTHON}
+    assert stored[RuntimeLanguage.PYTHON].id == original_id
+
+
+async def test_sync_updates_configuration_in_place(
+    runtime_sync: RuntimeSync,
+    test_engine: Engine,
+    question_id: UUID,
+) -> None:
+    """Explicit configuration updates the existing language's row."""
+    await runtime_sync.sync_from_files(
+        question_id,
+        _question_files("server.py"),
+    )
+    original_id = _stored_runtimes(test_engine, question_id)[RuntimeLanguage.PYTHON].id
+
+    await runtime_sync.sync_from_files(
+        question_id,
+        _question_files(
+            "generators/problem.py",
+            runtimes=[
+                {
+                    "language": "python",
+                    "entry": "generators/problem.py",
+                    "func_name": "build_question",
+                }
+            ],
+        ),
+    )
+
+    stored = _stored_runtimes(test_engine, question_id)
+    assert set(stored) == {RuntimeLanguage.PYTHON}
+
+    runtime = stored[RuntimeLanguage.PYTHON]
+    assert runtime.id == original_id
+    assert runtime.entry == "generators/problem.py"
+    assert runtime.func_name == "build_question"
+    assert runtime.source == RuntimeConfigSource.CONFIG_FILE
+
+
+@pytest.mark.parametrize(
+    "replacement_entry",
+    [None, "server.js"],
+    ids=["remove-generator", "replace-with-javascript"],
+)
+async def test_sync_removes_obsolete_file_derived_runtime(
+    runtime_sync: RuntimeSync,
+    test_engine: Engine,
+    question_id: UUID,
+    replacement_entry: str | None,
+) -> None:
+    """Remove configurations whose entry is no longer in the package."""
+    await runtime_sync.sync_from_files(
+        question_id,
+        _question_files("server.py"),
+    )
+    entries = () if replacement_entry is None else (replacement_entry,)
+
+    await runtime_sync.sync_from_files(
+        question_id,
+        _question_files(*entries),
+    )
+
+    stored = _stored_runtimes(test_engine, question_id)
+    if replacement_entry is None:
+        assert stored == {}
+    else:
+        assert set(stored) == {RuntimeLanguage.JAVASCRIPT}
+        assert stored[RuntimeLanguage.JAVASCRIPT].is_default is True
+
+
+@pytest.mark.parametrize("enabled", [True, False])
+@pytest.mark.parametrize("overwrite_manual", [False, True])
+async def test_sync_respects_manual_configuration_policy(
+    runtime_sync: RuntimeSync,
+    db_session: Session,
+    test_engine: Engine,
+    question_id: UUID,
+    enabled: bool,
+    overwrite_manual: bool,
+) -> None:
+    """Preserve manual settings unless replacement is explicitly requested."""
+    manual = QuestionRunTime(
+        question_id=question_id,
+        language=RuntimeLanguage.PYTHON,
+        entry="custom.py",
+        func_name="build_question",
+        source=RuntimeConfigSource.MANUAL,
+        enabled=enabled,
+        is_default=enabled,
+    )
+    db_session.add(manual)
+    db_session.commit()
+    original_id = manual.id
+
+    await runtime_sync.sync_from_files(
+        question_id,
+        _question_files("server.py", "custom.py"),
+        overwrite_manual=overwrite_manual,
+    )
+
+    stored = _stored_runtimes(test_engine, question_id)
+    assert set(stored) == {RuntimeLanguage.PYTHON}
+    runtime = stored[RuntimeLanguage.PYTHON]
+    assert runtime.id == original_id
+
+    if overwrite_manual:
+        assert runtime.entry == "server.py"
+        assert runtime.func_name == "generate"
+        assert runtime.source == RuntimeConfigSource.INFERRED
+        assert runtime.enabled is True
+        assert runtime.is_default is True
+    else:
+        assert runtime.entry == "custom.py"
+        assert runtime.func_name == "build_question"
+        assert runtime.source == RuntimeConfigSource.MANUAL
+        assert runtime.enabled is enabled
+        assert runtime.is_default is enabled
+
+
+async def test_sync_preserves_manual_default_over_discovered_default(
+    runtime_sync: RuntimeSync,
+    db_session: Session,
+    test_engine: Engine,
+    question_id: UUID,
+) -> None:
+    """A preserved manual default takes precedence over inference."""
+    db_session.add(
+        QuestionRunTime(
+            question_id=question_id,
+            language=RuntimeLanguage.PYTHON,
+            entry="custom.py",
+            source=RuntimeConfigSource.MANUAL,
+            is_default=True,
+        )
+    )
+    db_session.commit()
+
+    await runtime_sync.sync_from_files(
+        question_id,
+        _question_files("custom.py", "server.js"),
+    )
+
+    stored = _stored_runtimes(test_engine, question_id)
+    assert set(stored) == {
+        RuntimeLanguage.PYTHON,
+        RuntimeLanguage.JAVASCRIPT,
+    }
+    assert stored[RuntimeLanguage.PYTHON].is_default is True
+    assert stored[RuntimeLanguage.JAVASCRIPT].is_default is False
+
+
+@pytest.mark.parametrize(
+    ("old_default", "new_default"),
+    [
+        (RuntimeLanguage.PYTHON, RuntimeLanguage.JAVASCRIPT),
+        (RuntimeLanguage.JAVASCRIPT, RuntimeLanguage.PYTHON),
+    ],
+)
+async def test_sync_switches_default_between_existing_rows(
+    runtime_sync: RuntimeSync,
+    db_session: Session,
+    test_engine: Engine,
+    question_id: UUID,
+    old_default: RuntimeLanguage,
+    new_default: RuntimeLanguage,
+) -> None:
+    """Transfer the default without violating the unique-default index."""
+    entries = {
+        RuntimeLanguage.PYTHON: "server.py",
+        RuntimeLanguage.JAVASCRIPT: "server.js",
+    }
+    for language, entry in entries.items():
+        db_session.add(
+            QuestionRunTime(
+                # Put the new default first in primary-key order so the
+                # test exercises the need to clear the old default first.
+                id=UUID(int=1 if language == new_default else 2),
+                question_id=question_id,
+                language=language,
+                entry=entry,
+                source=RuntimeConfigSource.CONFIG_FILE,
+                is_default=language == old_default,
+            )
+        )
+    db_session.commit()
+    original = _stored_runtimes(test_engine, question_id)
+
+    await runtime_sync.sync_from_files(
+        question_id,
+        _question_files(
+            *entries.values(),
+            runtimes=[
+                {
+                    "language": language.value,
+                    "entry": entry,
+                    "is_default": language == new_default,
+                }
+                for language, entry in entries.items()
+            ],
+        ),
+    )
+
+    stored = _stored_runtimes(test_engine, question_id)
+    assert {language: runtime.id for language, runtime in stored.items()} == {
+        language: runtime.id for language, runtime in original.items()
+    }
+    assert stored[new_default].is_default is True
+    assert stored[old_default].is_default is False
+
+
+async def test_sync_rolls_back_when_commit_fails(
+    runtime_sync: RuntimeSync,
+    db_session: Session,
+    test_engine: Engine,
+    question_id: UUID,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Restore the previous runtime and default after flushed writes fail."""
+    await runtime_sync.sync_from_files(
+        question_id,
+        _question_files("server.py"),
+    )
+    original_id = _stored_runtimes(test_engine, question_id)[RuntimeLanguage.PYTHON].id
+
+    def fail_commit() -> None:
+        """Fail after verifying that replacement writes reached the session."""
+        pending = db_session.exec(
+            select(QuestionRunTime).where(QuestionRunTime.question_id == question_id)
+        ).all()
+        assert len(pending) == 1
+        assert pending[0].language == RuntimeLanguage.JAVASCRIPT
+        assert pending[0].is_default is True
+        raise RuntimeError("commit failed")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(db_session, "commit", fail_commit)
+        with pytest.raises(RuntimeError, match="commit failed"):
+            await runtime_sync.sync_from_files(
+                question_id,
+                _question_files("server.js"),
+            )
+
+    stored = _stored_runtimes(test_engine, question_id)
+    assert set(stored) == {RuntimeLanguage.PYTHON}
+    assert stored[RuntimeLanguage.PYTHON].id == original_id
+    assert stored[RuntimeLanguage.PYTHON].is_default is True
+
+    # Rollback also leaves the original session usable.
+    restored = db_session.exec(
+        select(QuestionRunTime).where(QuestionRunTime.question_id == question_id)
+    ).one()
+    assert restored.id == original_id

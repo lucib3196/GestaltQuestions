@@ -27,6 +27,7 @@ class RuntimeResolver:
             runtimes = self._from_config(config_file)
         else:
             runtimes = self._from_conventions(files_by_name)
+        self._validate_runtimes(runtimes, set(files_by_name))
         enabled = [runtime for runtime in runtimes if runtime.enabled]
         # A single enabled runtime is unambiguous.
         if len(enabled) == 1:

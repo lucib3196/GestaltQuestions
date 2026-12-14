@@ -3,6 +3,7 @@ from uuid import UUID
 from backend.question.repository import QuestionRepository
 from backend.runtime.repository.runtime import QuestionRuntimeRepository
 from backend.question.storage.storage import QuestionStorage
+from backend.runtime.model import RuntimeLanguage
 
 
 class QuestionRuntime:
@@ -16,7 +17,7 @@ class QuestionRuntime:
         self._runtimes = runtimes
         self._storage = storage
 
-    async def prepare(self, qid: UUID):
+    async def prepare(self, qid: UUID, *, language: RuntimeLanguage | None = None):
         question = self._questions.get(qid)
         if question is None:
             raise ValueError("Question is None")

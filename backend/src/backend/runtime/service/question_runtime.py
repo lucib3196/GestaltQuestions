@@ -10,29 +10,20 @@ from backend.core import logger
 from backend.question import QuestionRead
 from backend.question_attempt.schema import QuizData
 from backend.question_rendering.parser import TemplateParser
-from backend.question_runtime.exceptions import (
+from backend.runtime.exceptions import (
     MissingRuntimeOutputError,
     RuntimeExecutionError,
 )
-from backend.question_runtime.model import RuntimeLanguage
-from backend.question_runtime.repository import QuestionRuntimeRepository
-from backend.question_runtime.schema import QuestionFiles, RuntimeExecutionConfig
+from backend.runtime.model import RuntimeLanguage
+from backend.runtime.repository import QuestionRuntimeRepository
+from backend.runtime.schema import QuestionFiles, RuntimeExecutionConfig
 from backend.sandbox_client import SandboxClient
 from backend.shared import ID
 from backend.utils import convert_uuid
 
 from backend.src.backend.question.repository.question import QuestionRepository
 from .runtime_sync import QuestionRunTimeSyncService
-
-
-
-class RenderedQuestionBundle(BaseModel):
-    instance: UUID = Field(default_factory=uuid4)
-    qmeta: QuestionRead
-    question_html: str
-    solution_html: str | None = None
-    logs: list[str] = []
-    quiz_data: QuizData | dict | None = None
+from backend.runtime.model import RenderedQuestionBundle
 
 
 class QuestionRunTimeService:
@@ -44,7 +35,7 @@ class QuestionRunTimeService:
         sandbox: SandboxClient,
     ) -> None:
         self._questions = questions
-        self._storage = storage,
+        self._storage = (storage,)
         self._runtime_db = runtimes
         self._sandbox = sandbox
         self._sync = QuestionRunTimeSyncService(self._runtime_db)
