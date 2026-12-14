@@ -4,7 +4,7 @@ from collections.abc import Callable
 from pathlib import PurePosixPath
 from typing import Any
 
-from backend.storage.schema import FileData
+from backend.storage.schema import FilePayload
 
 _TEXT_LIKE_MIME_TYPES = {
     "application/json",
@@ -32,7 +32,7 @@ def normalize_filedata(
     fallback_mime_type: str = "application/octet-stream",
     text_errors: str = "strict",
     verify_image: Callable[[str, bytes], None] | None = None,
-) -> FileData:
+) -> FilePayload:
     resolved_mime_type = mime_type or guess_mime_type(
         filename,
         fallback=fallback_mime_type,
@@ -49,7 +49,7 @@ def normalize_filedata(
         elif is_text_like_mime_type(resolved_mime_type):
             content = content.decode("utf-8", errors=text_errors)
 
-    return FileData(
+    return FilePayload(
         filename=filename,
         content=content,
         mime_type=resolved_mime_type,

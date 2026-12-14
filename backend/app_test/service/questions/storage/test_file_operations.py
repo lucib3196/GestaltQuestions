@@ -13,42 +13,42 @@ from backend.question.storage import (
     StoragePathNotFoundError,
 )
 from backend.question.storage.storage import QuestionStorage
-from backend.storage import FileData
+from backend.storage import FilePayload
 
 
 @pytest.mark.asyncio
-async def test_get_storage_path_accepts_question_instance(
+async def test_resolve_storage_path_accepts_question_instance(
     question_file_service: QuestionStorage,
     question_with_storage: Question,
 ) -> None:
     assert (
-        await question_file_service.get_storage_path(question_with_storage)
+        await question_file_service.resolve_storage_path(question_with_storage)
         == question_with_storage.storage_path
     )
 
 
 @pytest.mark.asyncio
-async def test_get_storage_path_accepts_question_id(
+async def test_resolve_storage_path_accepts_question_id(
     question_file_service: QuestionStorage,
     question_with_storage: Question,
 ) -> None:
     assert question_with_storage.id is not None
 
     assert (
-        await question_file_service.get_storage_path(question_with_storage.id)
+        await question_file_service.resolve_storage_path(question_with_storage.id)
         == question_with_storage.storage_path
     )
 
 
 @pytest.mark.asyncio
-async def test_get_storage_path_raises_when_question_has_no_storage_path(
+async def test_resolve_storage_path_raises_when_question_has_no_storage_path(
     question_file_service: QuestionStorage,
     make_question: MakeQuestion,
 ) -> None:
     question = make_question(title="No storage path", storage_path=None)
 
     with pytest.raises(StoragePathNotFoundError):
-        await question_file_service.get_storage_path(question)
+        await question_file_service.resolve_storage_path(question)
 
 
 @pytest.mark.asyncio
@@ -64,7 +64,7 @@ async def test_write_file_persists_text_content(
 
     assert PurePosixPath(saved_path).name == "notes.txt"
     assert (
-        await question_file_service.read_file(question_with_storage, "notes.txt")
+        await question_file_service.read_file_bytes(question_with_storage, "notes.txt")
         == b"remember this"
     )
 
@@ -80,19 +80,23 @@ async def test_write_file_persists_dict_content(
         {"difficulty": "hard"},
     )
 
-    content = await question_file_service.read_file(question_with_storage, "meta.json")
+    content = await question_file_service.read_file_bytes(
+        question_with_storage, "meta.json"
+    )
 
     assert content is not None
     assert json.loads(content.decode()) == {"difficulty": "hard"}
 
 
 @pytest.mark.asyncio
-async def test_read_file_returns_none_for_missing_file(
+async def test_read_file_bytes_returns_none_for_missing_file(
     question_file_service: QuestionStorage,
     question_with_storage: Question,
 ) -> None:
     assert (
-        await question_file_service.read_file(question_with_storage, "missing.txt")
+        await question_file_service.read_file_bytes(
+            question_with_storage, "missing.txt"
+        )
         is None
     )
 
@@ -107,26 +111,26 @@ async def test_delete_file_removes_file(
     await question_file_service.delete_file(question_with_storage, "draft.txt")
 
     assert (
-        await question_file_service.read_file(question_with_storage, "draft.txt")
+        await question_file_service.read_file_bytes(question_with_storage, "draft.txt")
         is None
     )
 
 
 @pytest.mark.asyncio
-async def test_list_files_returns_question_files(
+async def test_list_file_paths_returns_question_files(
     question_file_service: QuestionStorage,
     question_with_storage: Question,
 ) -> None:
     await question_file_service.write_file(question_with_storage, "a.txt", "A")
     await question_file_service.write_file(question_with_storage, "b.txt", "B")
 
-    files = await question_file_service.list_files(question_with_storage)
+    files = await question_file_service.list_file_paths(question_with_storage)
 
     assert {PurePosixPath(path).name for path in files} == {"a.txt", "b.txt"}
 
 
 @pytest.mark.asyncio
-async def test_get_filedata_returns_file_metadata_and_content(
+async def test_load_files_returns_file_metadata_and_content(
     question_file_service: QuestionStorage,
     question_with_storage: Question,
 ) -> None:
@@ -136,7 +140,7 @@ async def test_get_filedata_returns_file_metadata_and_content(
         "<p>Q</p>",
     )
 
-    files = await question_file_service.get_filedata(question_with_storage)
+    files = await question_file_service.load_files(question_with_storage)
 
     assert len(files) == 1
     assert files[0].filename == "question.html"
@@ -145,20 +149,20 @@ async def test_get_filedata_returns_file_metadata_and_content(
 
 
 @pytest.mark.asyncio
-async def test_upload_files_saves_multiple_files(
+async def test_save_files_saves_multiple_files(
     question_file_service: QuestionStorage,
     question_with_storage: Question,
 ) -> None:
     uploaded = [
-        FileData(filename="server.js", content="console.log('ok')"),
-        FileData(filename="client.js", content="console.log('client')"),
+        FilePayload(filename="server.js", content="console.log('ok')"),
+        FilePayload(filename="client.js", content="console.log('client')"),
     ]
 
-    saved_paths = await question_file_service.upload_files(
+    saved_paths = await question_file_service.save_files(
         question_with_storage,
         uploaded,
     )
-    listed_paths = await question_file_service.list_files(question_with_storage)
+    listed_paths = await question_file_service.list_file_paths(question_with_storage)
 
     assert {PurePosixPath(path).name for path in saved_paths} == {
         file.filename for file in uploaded
@@ -187,17 +191,17 @@ async def test_rename_file_moves_content_to_new_filename(
 
     assert PurePosixPath(renamed_path).name == "final.txt"
     assert (
-        await question_file_service.read_file(question_with_storage, "draft.txt")
+        await question_file_service.read_file_bytes(question_with_storage, "draft.txt")
         is None
     )
     assert (
-        await question_file_service.read_file(question_with_storage, "final.txt")
+        await question_file_service.read_file_bytes(question_with_storage, "final.txt")
         == b"final content"
     )
 
 
 @pytest.mark.asyncio
-async def test_read_file_wraps_unexpected_errors(
+async def test_read_file_bytes_wraps_unexpected_errors(
     question_file_service: QuestionStorage,
     question_with_storage: Question,
     monkeypatch: pytest.MonkeyPatch,
@@ -207,16 +211,16 @@ async def test_read_file_wraps_unexpected_errors(
 
     monkeypatch.setattr(
         question_file_service,
-        "read_storage_file",
+        "read_storage_bytes",
         fail_read_file,
     )
 
     with pytest.raises(FileOperationError, match="read"):
-        await question_file_service.read_file(question_with_storage, "broken.txt")
+        await question_file_service.read_file_bytes(question_with_storage, "broken.txt")
 
 
 @pytest.mark.asyncio
-async def test_list_files_wraps_unexpected_errors(
+async def test_list_file_paths_wraps_unexpected_errors(
     question_file_service: QuestionStorage,
     question_with_storage: Question,
     monkeypatch: pytest.MonkeyPatch,
@@ -227,16 +231,16 @@ async def test_list_files_wraps_unexpected_errors(
 
     monkeypatch.setattr(
         question_file_service,
-        "list_storage_files",
+        "list_storage_file_paths",
         fail_list_files,
     )
 
     with pytest.raises(FileListError, match="list"):
-        await question_file_service.list_files(question_with_storage)
+        await question_file_service.list_file_paths(question_with_storage)
 
 
 @pytest.mark.asyncio
-async def test_upload_files_rolls_back_saved_files_when_later_save_fails(
+async def test_save_files_rolls_back_saved_files_when_later_save_fails(
     question_file_service: QuestionStorage,
     question_with_storage: Question,
     monkeypatch: pytest.MonkeyPatch,
@@ -274,23 +278,23 @@ async def test_upload_files_rolls_back_saved_files_when_later_save_fails(
     )
 
     with pytest.raises(FileSaveError, match="second write failed"):
-        await question_file_service.upload_files(
+        await question_file_service.save_files(
             question_with_storage,
             [
-                FileData(filename="saved.txt", content="saved"),
-                FileData(filename="failed.txt", content="failed"),
+                FilePayload(filename="saved.txt", content="saved"),
+                FilePayload(filename="failed.txt", content="failed"),
             ],
         )
 
     assert [PurePosixPath(path).name for path in deleted] == ["saved.txt"]
     assert (
-        await question_file_service.read_file(question_with_storage, "saved.txt")
+        await question_file_service.read_file_bytes(question_with_storage, "saved.txt")
         is None
     )
 
 
 @pytest.mark.asyncio
-async def test_upload_files_reports_rollback_failure(
+async def test_save_files_reports_rollback_failure(
     question_file_service: QuestionStorage,
     question_with_storage: Question,
     monkeypatch: pytest.MonkeyPatch,
@@ -321,10 +325,10 @@ async def test_upload_files_reports_rollback_failure(
     monkeypatch.setattr(question_file_service, "delete_storage_file", fail_delete)
 
     with pytest.raises(FileSaveError, match="rollback failed"):
-        await question_file_service.upload_files(
+        await question_file_service.save_files(
             question_with_storage,
             [
-                FileData(filename="saved.txt", content="saved"),
-                FileData(filename="failed.txt", content="failed"),
+                FilePayload(filename="saved.txt", content="saved"),
+                FilePayload(filename="failed.txt", content="failed"),
             ],
         )

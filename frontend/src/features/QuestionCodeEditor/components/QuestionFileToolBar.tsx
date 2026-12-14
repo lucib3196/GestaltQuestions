@@ -9,15 +9,15 @@ import {
   useSaveFile,
   useUploadFile,
 } from "../../../hooks/developerQuestions";
-import type { FileData } from "../../../types/fileTypes";
+import type { FilePayload } from "../../../types/fileTypes";
 import { extensionToMime } from "../utils";
 
 type QuestionFileToolBarProps = {
   qid: string;
-  files: FileData[];
-  activeFile: FileData;
-  setFiles: Dispatch<SetStateAction<FileData[]>>;
-  setActiveFile: Dispatch<SetStateAction<FileData | null>>;
+  files: FilePayload[];
+  activeFile: FilePayload;
+  setFiles: Dispatch<SetStateAction<FilePayload[]>>;
+  setActiveFile: Dispatch<SetStateAction<FilePayload | null>>;
   onRefresh: () => void;
 };
 
@@ -57,7 +57,7 @@ export default function QuestionFileToolBar({
 
     const ext = filename.split(".").pop()?.toLowerCase() ?? "";
     const mimeType = extensionToMime[ext] ?? "text/plain";
-    const newFile: FileData = { filename, content: "", mime_type: mimeType };
+    const newFile: FilePayload = { filename, content: "", mime_type: mimeType };
 
     setFiles((prev) => [...prev, newFile]);
     setActiveFile(newFile);

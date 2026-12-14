@@ -1,7 +1,7 @@
 from backend.question_runtime.model import QuestionRunTime, RuntimeConfigSource
 from backend.question_runtime.repository import QuestionRuntimeRepository
 from backend.shared import ID
-from backend.storage import FileData
+from backend.storage import FilePayload
 from backend.utils import normalize_content
 
 from .runtime_resolver import QuestionRunTimeResolver
@@ -19,13 +19,13 @@ class QuestionRunTimeSyncService:
     async def sync_from_files(
         self,
         question_id: ID,
-        files: dict[str, str] | list[FileData],
+        files: dict[str, str] | list[FilePayload],
         *,
         overwrite_manual: bool = False,
     ) -> list[QuestionRunTime]:
 
         if isinstance(files, list) and all(
-            isinstance(file, FileData) for file in files
+            isinstance(file, FilePayload) for file in files
         ):
             files = self._convert_filedata(files)
         assert isinstance(files, dict)
@@ -45,7 +45,7 @@ class QuestionRunTimeSyncService:
         return synced
 
     @staticmethod
-    def _convert_filedata(files: list[FileData]) -> dict[str, str]:
+    def _convert_filedata(files: list[FilePayload]) -> dict[str, str]:
         data = {}
         for f in files:
             data[f.filename] = normalize_content(f.content)

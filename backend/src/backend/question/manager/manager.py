@@ -21,7 +21,7 @@ from backend.question.storage import (
 from backend.resources.manager.manager import ResourceManager
 from backend.resources.models import Resource, ResourceStatus, ResourceType
 from backend.resources.repository.repositories import ResourceRepository
-from backend.storage import FileData
+from backend.storage import FilePayload
 from backend.utils import safe_dir_name
 
 
@@ -82,18 +82,18 @@ class QuestionManager(
         return resource, question
 
     async def create_with_files(
-        self, actor: DeveloperProfile, payload: QuestionCreate, files: list[FileData]
+        self, actor: DeveloperProfile, payload: QuestionCreate, files: list[FilePayload]
     ) -> tuple[Resource, Question]:
         """Create a question and remove its uploaded files if the commit fails."""
         saved_files: list[str] = []
         try:
             with self._rollback_on_error():
                 resource, question = self.stage_create(actor, payload)
-                saved_files = await self.storage.upload_files(question, files)
+                saved_files = await self.storage.save_files(question, files)
                 self._session.commit()
             return resource, question
         except Exception as error:
-            rollback_error = self.storage.rollback_saved_files(saved_files)
+            rollback_error = self.storage.cleanup_saved_files(saved_files)
             if rollback_error is not None:
                 logger.warning(
                     "Failed to remove uploaded question files: %s", rollback_error
@@ -127,21 +127,21 @@ class QuestionManager(
     async def list_files(self, actor: DeveloperProfile, question_id: UUID) -> list[str]:
         """List the paths of files the developer can read for a question."""
         _, question = self._load(actor, question_id, action=QuestionAction.READ_FILE)
-        return await self.storage.list_files(question)
+        return await self.storage.list_file_paths(question)
 
     async def read_all_files(
         self, actor: DeveloperProfile, question_id: UUID
-    ) -> list[FileData]:
+    ) -> list[FilePayload]:
         """Read all question files with their names and content."""
         _, question = self._load(actor, question_id, action=QuestionAction.READ_FILE)
-        return await self.storage.read_all_files(question)
+        return await self.storage.load_files(question)
 
     async def read_file(
         self, actor: DeveloperProfile, question_id: UUID, filename: str
     ) -> bytes | None:
         """Read the bytes of a named question file."""
         _, question = self._load(actor, question_id, action=QuestionAction.READ_FILE)
-        return await self.storage.read_file(question, filename)
+        return await self.storage.read_file_bytes(question, filename)
 
     async def write_file(
         self, actor: DeveloperProfile, question_id: UUID, filename: str, data: Any
@@ -169,11 +169,11 @@ class QuestionManager(
         return await self.storage.rename_file(question, old_filename, new_filename)
 
     async def upload_files(
-        self, actor: DeveloperProfile, question_id: UUID, files: list[FileData]
+        self, actor: DeveloperProfile, question_id: UUID, files: list[FilePayload]
     ) -> list[str]:
         """Upload a batch of question files and return their storage paths."""
         _, question = self._load(actor, question_id, action=QuestionAction.UPLOAD_FILES)
-        return await self.storage.upload_files(question, files)
+        return await self.storage.save_files(question, files)
 
     # Abstract hook implementations
 
@@ -193,18 +193,18 @@ class QuestionManager(
         if not path:
             return
         try:
-            snapshot = self.storage.snapshot_dir(path)
+            snapshot = self.storage.snapshot_directory(path)
         except StorageDirectoryNotFoundError:
             return
         recovery.callback(self._restore_deleted_files, path, snapshot)
-        self.storage.delete_dir(path)
+        self.storage.delete_directory(path)
 
     # Private helpers
 
-    def _restore_deleted_files(self, path: str, snapshot: list[FileData]) -> None:
+    def _restore_deleted_files(self, path: str, snapshot: list[FilePayload]) -> None:
         """Restore the stored files after a failed question deletion."""
         try:
-            self.storage.restore_files(path, snapshot)
+            self.storage.restore_snapshot(path, snapshot)
         except QuestionStorageException:
             logger.exception("Failed to restore question files at %s", path)
 

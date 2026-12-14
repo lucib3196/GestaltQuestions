@@ -54,7 +54,7 @@ class QuestionRunTimeService:
     ) -> RenderedQuestionBundle:
         qid = convert_uuid(qid)
         question = self._qm.get(qid)
-        question_files = await self._qm.storage.read_all_files(qid)
+        question_files = await self._qm.storage.load_files(qid)
         await self._sync.sync_from_files(qid, question_files)
         # Handle conversion from filedata->dict and packaged model
         question_files = QuestionFiles.from_file_data(question_files)

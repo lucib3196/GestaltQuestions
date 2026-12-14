@@ -3,14 +3,14 @@ from typing import Any, Protocol
 
 import pytest
 
-from app_test import FileData, Question, QuestionData, QuestionManager
+from app_test import FilePayload, Question, QuestionData, QuestionManager
 
 
 class MakeQuestionFactory(Protocol):
     async def __call__(
         self,
         data: dict[str, Any] | QuestionData,
-        files: list[FileData] | None = None,
+        files: list[FilePayload] | None = None,
     ) -> tuple[Question, QuestionData]: ...
 
 
@@ -20,7 +20,7 @@ def make_question_qm(
 ) -> MakeQuestionFactory:
 
     async def make(
-        data: dict[str, Any] | QuestionData, files: list[FileData] | None = None
+        data: dict[str, Any] | QuestionData, files: list[FilePayload] | None = None
     ) -> tuple[Question, QuestionData]:
 
         try:
