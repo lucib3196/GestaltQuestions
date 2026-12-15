@@ -1,14 +1,13 @@
 import pytest
-from backend.developer.collections import DeveloperCollectionService
-from backend.question.collections import QuestionCollectionService
 
+from backend.collections.manager.manager import CollectionManager
 from backend.collections.models import Status
 from backend.developer.exceptions import DeveloperAccessDenied
 
 
 @pytest.mark.asyncio
 async def test_other_cannot_view_collection(
-    developer_collection_service: DeveloperCollectionService,
+    developer_collection_service: CollectionManager,
     dev_owner,
     dev_other,
 ) -> None:
