@@ -1,7 +1,7 @@
 from typing import Literal
 
 import pytest
-from backend.developer.questions import DeveloperQuestionService
+from backend.question.manager import QuestionManager
 
 from backend.authorization import AccessLevel
 from backend.question.models import QuestionUpdate
@@ -9,7 +9,7 @@ from backend.storage import FilePayload
 
 
 async def run_question_action(
-    developer_question_service: DeveloperQuestionService,
+    developer_question_service: QuestionManager,
     action: Literal[
         "get_question",
         "update_question",
@@ -25,7 +25,7 @@ async def run_question_action(
     question_id,
 ):
     if action == "get_question":
-        return await developer_question_service.get_question(user_id, question_id)
+        return await developer_question_service.get(user_id, question_id)
 
     if action == "update_question":
         return await developer_question_service.update_question(

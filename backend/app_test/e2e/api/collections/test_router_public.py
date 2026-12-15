@@ -1,11 +1,12 @@
 import pytest
-from backend.developer.collections.service import DeveloperCollectionService
+from backend.collections.manager.manager import CollectionManager
 from fastapi.testclient import TestClient
 
 from app_test.factories.user_factory import MakeUser
 from app_test.support.actors import DeveloperActor
 from backend.api.dependencies.users import get_current_user_id
 from backend.collections.models import Status
+
 
 
 def test_public_collection_search_returns_empty_list_when_none_are_published(
@@ -41,7 +42,7 @@ async def test_non_developer_can_bookmark_published_collection(
     api_client: TestClient,
     dev_owner: DeveloperActor,
     make_user: MakeUser,
-    developer_collection_service: DeveloperCollectionService,
+    developer_collection_service: CollectionManager,
 ) -> None:
     regular_user = make_user()
     published_collection = await developer_collection_service.create_collection(

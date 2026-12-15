@@ -1,5 +1,5 @@
 import pytest
-from backend.authorization.resources import (
+from backend.resources.exceptions import (
     ResourceAccessDenied,
     ResourceAccessValidationError,
 )
