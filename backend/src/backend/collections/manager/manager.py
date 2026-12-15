@@ -58,7 +58,7 @@ class CollectionManager(
     ) -> Sequence[Question]:
         """List linked questions after checking collection view access."""
         with self._rollback_on_error():
-            self._authorizer.require_action(actor, collection_id, action=CollectionAction.VIEW)
+            self._load(actor, collection_id, action=CollectionAction.VIEW)
             return self._collections.get_questions_in_collection(collection_id)
 
     def add_question(
