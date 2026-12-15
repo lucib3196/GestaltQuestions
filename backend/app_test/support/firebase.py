@@ -45,7 +45,7 @@ def is_safe_firebase_project() -> bool:
 
 def is_firebase_enabled() -> bool:
     storage_tests_enabled = os.environ.get("RUN_FIREBASE_STORAGE_TESTS") == "1"
-    test_environment = os.environ.get("APP_ENV") == "test"
+    test_environment = os.environ.get("ENV") == "testing"
 
     auth_emulator_host = os.environ.get("FIREBASE_AUTH_EMULATOR_HOST")
     storage_emulator_host = os.environ.get("STORAGE_EMULATOR_HOST")
@@ -78,9 +78,9 @@ def firebase_app_for_tests() -> Generator[Any]:
         pytest.skip("Firebase auth emulator is not configured.")
 
     app = initialize_firebase_app()
-    yield app
-
-    with contextlib.suppress(Exception):
-        firebase_admin.delete_app(app)
-
-    initialize_firebase_app.cache_clear()
+    try:
+        yield app
+    finally:
+        with contextlib.suppress(Exception):
+            firebase_admin.delete_app(app)
+        initialize_firebase_app.cache_clear()

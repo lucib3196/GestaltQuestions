@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 import pytest
@@ -12,10 +11,10 @@ from app_test.factories.developer_factory import (
 )
 from app_test.factories.question_factory import MakeQuestion
 from app_test.factories.user_factory import MakeUser
-from backend.accounts import Role, User, UserRoles
+from app_test.support.actors import DeveloperActor, DeveloperWithQuestion
+from backend.accounts import Role, UserRoles
 from backend.developer import DeveloperProfile
 from backend.developer.profiles import DeveloperProfileService
-from backend.question import Question
 from backend.resources.access.access import AccessManager
 from backend.resources.repository.repositories import (
     ResourceAccessRepository,
@@ -43,17 +42,6 @@ if TYPE_CHECKING:
 
 
 # Actor test data
-
-
-@dataclass(frozen=True)
-class DeveloperActor:
-    user: User
-    profile: DeveloperProfile
-
-
-@dataclass(frozen=True)
-class DeveloperWithQuestion(DeveloperActor):
-    question: Question
 
 
 @pytest.fixture

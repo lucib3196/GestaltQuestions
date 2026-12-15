@@ -1,16 +1,16 @@
-name: Backend API Startup
+name: Backend API E2E
 # Only triggers if there is a backend change
 on:
   # Run on all changes to backend or this file
   push:
     paths: 
       - 'backend/**'
-      - '.github/workflows/backend_api_test.yml'
+      - '.github/workflows/backend_api_test.yaml'
     branches: ["main", "dev"]
   pull_request:
     paths: 
       - 'backend/**'
-      - '.github/workflows/backend_api_test.yml'
+      - '.github/workflows/backend_api_test.yaml'
     branches: ["main", "dev"]
 
 jobs:
@@ -49,8 +49,7 @@ jobs:
       - uses: ./.github/actions/firebase-emulator-start
         name: Start firebase emulator
       # Actually run the test
-      # Current just running the unit test but should be moved to actual api test
       - name: Run Test
         run: |
-          uv run pytest app_test/api
+          uv run --locked pytest app_test/e2e
         working-directory: ./backend

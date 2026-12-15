@@ -6,7 +6,7 @@ from typing import TYPE_CHECKING, Protocol
 import pytest
 
 from app_test.factories.question_factory import MakeQuestion
-from app_test.support.developer import DeveloperActor
+from app_test.support.actors import DeveloperActor
 from backend.authorization import AccessLevel
 from backend.question import Question
 

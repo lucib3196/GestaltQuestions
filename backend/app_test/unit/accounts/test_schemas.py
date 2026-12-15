@@ -1,0 +1,19 @@
+import pytest
+from pydantic import ValidationError
+
+from app_test.support.data import INVALID_USERS
+from backend.accounts import UserCreate
+
+
+@pytest.mark.parametrize("user_data", INVALID_USERS)
+def test_user_create_invalid_data_raises(user_data: dict[str, str]) -> None:
+    """Reject invalid user payloads before persistence."""
+    defaults = {
+        "first_name": "Luciano",
+        "last_name": "Bermudez",
+        "username": "luci123",
+        "email": "luci123@email.com",
+        "password": "1234",
+    }
+    with pytest.raises(ValidationError):
+        UserCreate(**(defaults | user_data))

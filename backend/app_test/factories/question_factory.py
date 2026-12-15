@@ -108,7 +108,7 @@ def make_question_payload() -> MakeQuestionPayload:
             "topics": ["math"],
             **overrides.pop("question", {}),
         }
-        path = Path("app_test/assets/image.jpg").resolve()
+        path = Path(__file__).resolve().parents[1] / "assets" / "image.jpg"
         with open(path, "rb") as image_file:
             encoded = base64.b64encode(image_file.read()).decode("utf-8")
         files = overrides.pop(
