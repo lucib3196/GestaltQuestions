@@ -1,8 +1,7 @@
 from typing import Literal
 
 import pytest
-from backend.developer.collections import DeveloperCollectionService
-from backend.question.collections import QuestionCollectionService
+from backend.collections.manager.manager import CollectionManager
 
 from backend.authorization import AccessLevel
 from backend.developer.exceptions import DeveloperAccessDenied
@@ -10,7 +9,7 @@ from backend.developer.exceptions import DeveloperAccessDenied
 
 # Utility
 async def run_collection_action(
-    developer_collection_service: DeveloperCollectionService,
+    collection_manager: CollectionManager,
     action: Literal[
         "get_collection",
         "update_collection",
@@ -23,13 +22,13 @@ async def run_collection_action(
     question_id=None,
 ):
     if action == "get_collection":
-        return await developer_collection_service.get_collection(
+        return await collection_manager.get(
             user_id,
             collection_id,
         )
 
     if action == "update_collection":
-        return await developer_collection_service.update_collection(
+        return await collection_manager.get.update_collection(
             user_id,
             collection_id,
             title="Updated Collection",
