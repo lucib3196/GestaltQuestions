@@ -26,11 +26,6 @@ from app_test.support.developer import (
     developer_profile_service as developer_profile_service,
 )
 from app_test.support.firebase import firebase_app_for_tests as firebase_app_for_tests
-from app_test.support.question_collections import (
-    collection_manager as collection_manager,
-    question_collection_adapter as question_collection_adapter,
-    question_collection_service as question_collection_service,
-)
 
 from app_test.support.storage import raw_storage as raw_storage
 from app_test.support.user_manager import (
