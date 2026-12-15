@@ -1,6 +1,6 @@
 from uuid import uuid4
 
-from app_test.support.api_users import create_user_via_api
+from app_test.e2e.api.accounts.users.user_requests import create_user_via_api
 from backend.accounts import UserRead, UserRoles, ValidInstitutions
 from backend.accounts.users import service as user_manager_module
 

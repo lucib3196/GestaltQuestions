@@ -1,6 +1,9 @@
-import pytest
+from __future__ import annotations
 
-from app_test.support.data import USERS
+import pytest
+from sqlmodel import Session
+
+from app_test.integration.accounts.users.cases import USERS
 from backend.accounts import User, UserCreate, UserDB, UserUpdate
 from backend.core import logger
 
@@ -23,6 +26,11 @@ def make_user(user_db: UserDB):
         return user
 
     return _make_user
+
+
+@pytest.fixture
+def user_db(db_session: Session) -> UserDB:
+    return UserDB(db_session)
 
 
 @pytest.mark.asyncio

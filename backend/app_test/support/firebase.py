@@ -65,13 +65,6 @@ def is_firebase_enabled() -> bool:
     )
 
 
-# Returns 2 test cases
-def storage_params() -> list[str]:
-    firebase_enabled = is_firebase_enabled()
-
-    return ["local", "cloud"] if firebase_enabled else ["local"]
-
-
 @pytest.fixture(scope="session")
 def firebase_app_for_tests() -> Generator[Any]:
     if not is_firebase_enabled():

@@ -1,10 +1,7 @@
-from pathlib import Path
-
 import pytest
 from sqlmodel import Session
 
-from app_test.factories.question_factory import MakeQuestion
-from backend.question import Question, QuestionRepository
+from backend.question import QuestionRepository
 from backend.question.manager import QuestionManager
 from backend.question.manager.authorizer import QuestionAuthorizer
 from backend.question.storage import QuestionStorage
@@ -46,26 +43,4 @@ def question_manager(
         repository=question_repository,
         resources=resources,
         authorizer=QuestionAuthorizer(resources, grants),
-    )
-
-
-@pytest.fixture
-def storage_base_path(raw_storage: Storage, tmp_path: Path) -> str:
-    if raw_storage.get_storage_type() == "local":
-        return (tmp_path / "developers" / "user-1").as_posix()
-    return "developers/user-1"
-
-
-@pytest.fixture
-def question_with_storage(
-    make_question: MakeQuestion,
-    storage_base_path: str,
-    raw_storage: Storage,
-) -> Question:
-    storage_path = f"{storage_base_path.rstrip('/')}/questions/file-service-test"
-    raw_storage.create_dir(storage_path)
-    return make_question(
-        title="File service question",
-        storage_path=storage_path,
-        storage_type=raw_storage.get_storage_type(),
     )

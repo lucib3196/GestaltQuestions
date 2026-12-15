@@ -17,7 +17,6 @@ from backend.resources.repository.repositories import (
 if TYPE_CHECKING:
     from backend.question.collections import (
         QuestionCollectionAdapter,
-        QuestionCollectionReader,
         QuestionCollectionService,
     )
 
@@ -50,12 +49,3 @@ def question_collection_adapter(db_session: Session) -> QuestionCollectionAdapte
     from backend.question.collections import QuestionCollectionAdapter
 
     return QuestionCollectionAdapter(db_session)
-
-
-@pytest.fixture
-def question_collection_reader(
-    db_session: Session,
-) -> QuestionCollectionReader[DeveloperProfile]:
-    from backend.question.collections import QuestionCollectionReader
-
-    return QuestionCollectionReader(db_session)

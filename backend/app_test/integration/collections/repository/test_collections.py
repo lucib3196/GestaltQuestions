@@ -1,4 +1,46 @@
+from __future__ import annotations
+
+from typing import TYPE_CHECKING, Any, Protocol
+
+import pytest
 from backend.question.collections import QuestionCollectionLink
+from sqlmodel import Session
+
+if TYPE_CHECKING:
+    from backend.question.collections import QuestionCollectionReader
+
+    from backend.collections.models import Collection
+    from backend.developer import DeveloperProfile
+
+
+class MakeCollection(Protocol):
+    def __call__(self, **overrides: Any) -> Collection: ...
+
+
+@pytest.fixture
+def make_collection(db_session: Session) -> MakeCollection:
+    from backend.collections.models import Collection
+
+    def make(**overrides: Any) -> Collection:
+        collection = Collection(
+            title=overrides.pop("title", "Collection"),
+            **overrides,
+        )
+        db_session.add(collection)
+        db_session.commit()
+        db_session.refresh(collection)
+        return collection
+
+    return make
+
+
+@pytest.fixture
+def question_collection_reader(
+    db_session: Session,
+) -> QuestionCollectionReader[DeveloperProfile]:
+    from backend.question.collections import QuestionCollectionReader
+
+    return QuestionCollectionReader(db_session)
 
 
 def test_get_collection_returns_collection_by_id(

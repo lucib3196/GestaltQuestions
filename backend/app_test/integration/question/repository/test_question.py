@@ -1,3 +1,5 @@
+from __future__ import annotations
+
 from pathlib import Path
 from uuid import uuid4
 
@@ -17,8 +19,17 @@ from backend.question import (
     QuestionValidationError,
     Topic,
 )
-from backend.resources.models import Resource
+from backend.resources.models import Resource, ResourceType
 from backend.utils import convert_uuid
+
+
+@pytest.fixture
+def question_resource(db_session: Session) -> Resource:
+    """Stage the resource row backing a question without committing it."""
+    resource = Resource(type=ResourceType.QUESTION)
+    db_session.add(resource)
+    db_session.flush()
+    return resource
 
 
 def test_add_leaves_commit_to_caller(

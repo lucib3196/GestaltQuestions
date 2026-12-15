@@ -12,6 +12,10 @@ Tests live under `backend/app_test/` and follow the boundary they exercise:
 Within each category, mirror paths relative to `backend/src/backend/`.
 Keep shared fixture implementations in `support/`, object factories in
 `factories/`, and dependency doubles in `fakes/`.
+Prefer file-local fixtures for one consuming module and the nearest common
+conftest for sibling consumers. Keep ordinary helpers beside their consumers.
+Use support and factory modules for reuse across branches or categories.
+Register shared fixtures only where their dependency graph is needed.
 
 Root `conftest.py` assigns the `unit`, `integration`, and `e2e` markers without
 importing application fixtures. Category conftests explicitly import their
@@ -43,5 +47,6 @@ until namespace isolation is implemented and reviewed.
 
 Some historical tests still reference removed services or conflicting behavior.
 Keep their assertions visible; do not silently skip them, remove them, or change
-expectations to make the reorganization pass. Dormant sources and unused legacy
-support remain unactivated pending a separate coverage review.
+expectations to make the reorganization pass. Dormant test sources remain
+unactivated pending a separate coverage review. Remove unused support only after
+tracing direct and indirect consumers.

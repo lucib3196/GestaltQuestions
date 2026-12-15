@@ -1,10 +1,10 @@
 from __future__ import annotations
 
-from backend.question.repository.question import QuestionRepository
 from fastapi import HTTPException
 
 from backend.core import logger
 from backend.question.repository import QuestionRepository
+from backend.question.repository.question import QuestionRepository
 from backend.question.storage.storage import QuestionStorage
 from backend.question_rendering.parser import TemplateParser
 from backend.runtime.exceptions import MissingRuntimeOutputError, RuntimeExecutionError

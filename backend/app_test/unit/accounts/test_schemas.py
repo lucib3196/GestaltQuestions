@@ -1,8 +1,21 @@
 import pytest
 from pydantic import ValidationError
 
-from app_test.support.data import INVALID_USERS
 from backend.accounts import UserCreate
+
+INVALID_USERS = [
+    {
+        "last_name": "Smith",
+        "username": "alice",
+        "email": "alice_test.com",
+    },
+    {
+        "first_name": "Alice",
+        "last_name": "Smith",
+        "username": "alice",
+        "email": "not-an-email",
+    },
+]
 
 
 @pytest.mark.parametrize("user_data", INVALID_USERS)

@@ -6,7 +6,7 @@ import pytest_asyncio
 from sqlalchemy.engine import Engine
 from sqlmodel import Session, SQLModel, create_engine
 
-from backend.accounts import InstitutionDB, UserDB
+from backend.accounts import InstitutionDB
 from backend.authorization.roles.repository import RoleDB
 from backend.chat.model import Message, Thread  # noqa: F401
 from backend.core.logging import in_test_ctx
@@ -68,8 +68,3 @@ def role_db(db_session: Session) -> RoleDB:
 @pytest_asyncio.fixture
 async def seed_roles(role_db: RoleDB) -> None:
     await role_db.seed_roles()
-
-
-@pytest.fixture
-def user_db(db_session: Session) -> UserDB:
-    return UserDB(db_session)

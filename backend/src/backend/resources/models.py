@@ -40,11 +40,12 @@ def utc_now() -> datetime:
 class ResourceRecordBase(SQLModel):
     id: UUID = Field(default_factory=uuid4, primary_key=True)
     created_at: datetime = Field(
-        default_factory=utc_now, sa_type=DateTime(timezone=True) # type: ignore
+        default_factory=utc_now,
+        sa_type=DateTime(timezone=True),  # type: ignore
     )
     updated_at: datetime = Field(
         default_factory=utc_now,
-        sa_type=DateTime(timezone=True), # type: ignore
+        sa_type=DateTime(timezone=True),  # type: ignore
         sa_column_kwargs={"onupdate": utc_now},
     )
 
@@ -55,12 +56,12 @@ class ResourceRecordBase(SQLModel):
 
 
 class Resource(ResourceRecordBase, table=True):
-    __tablename__ = "resource" # type: ignore
+    __tablename__ = "resource"  # type: ignore
 
-    type: ResourceType = Field(sa_type=SAEnum(ResourceType, name="resource_type")) # type: ignore
+    type: ResourceType = Field(sa_type=SAEnum(ResourceType, name="resource_type"))  # type: ignore
     status: ResourceStatus = Field(
         default=ResourceStatus.DRAFT,
-        sa_type=SAEnum(ResourceStatus, name="resource_status"), # type: ignore
+        sa_type=SAEnum(ResourceStatus, name="resource_status"),  # type: ignore
     )
     owner_id: UUID | None = Field(default=None, foreign_key="developer_profile.id")
 
@@ -71,7 +72,7 @@ class Resource(ResourceRecordBase, table=True):
 
 
 class ResourceAccess(ResourceRecordBase, table=True):
-    __tablename__ = "resource_access" # type: ignore
+    __tablename__ = "resource_access"  # type: ignore
     __table_args__ = (
         UniqueConstraint(
             "resource_id",
@@ -87,5 +88,5 @@ class ResourceAccess(ResourceRecordBase, table=True):
     granted_by_id: UUID | None = Field(default=None, foreign_key="developer_profile.id")
     granted_to_id: UUID = Field(foreign_key="developer_profile.id")
     access_level: AccessLevel = Field(
-        sa_type=SAEnum(AccessLevel, name="resource_access_level") # type: ignore
+        sa_type=SAEnum(AccessLevel, name="resource_access_level")  # type: ignore
     )
