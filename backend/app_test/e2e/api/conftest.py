@@ -1,12 +1,18 @@
-from collections.abc import AsyncIterator, Generator
+from __future__ import annotations
+
+from collections.abc import AsyncIterator, Generator, Mapping
 from contextlib import asynccontextmanager
+from typing import Any, Protocol
+from uuid import uuid4
 
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from sqlmodel import Session
 
+from backend.accounts import CreateUserFullPayload, UserCreate, ValidInstitutions
 from backend.accounts.users import UserManager
+from backend.authorization.roles import UserRoles
 from backend.developer.profiles import DeveloperProfileService
 from backend.storage import Storage
 
@@ -75,3 +81,40 @@ def api_client(
         app.dependency_overrides.clear()
         app.dependency_overrides.update(previous_overrides)
         app.router.lifespan_context = previous_lifespan
+
+
+class BuildUserPayload(Protocol):
+    def __call__(
+        self,
+        *,
+        user_overrides: Mapping[str, Any] | None = None,
+        role: UserRoles = UserRoles.STUDENT,
+        institution: ValidInstitutions | None = None,
+    ) -> CreateUserFullPayload: ...
+
+
+@pytest.fixture
+def build_user_payload() -> BuildUserPayload:
+    def build(
+        *,
+        user_overrides: Mapping[str, Any] | None = None,
+        role: UserRoles = UserRoles.STUDENT,
+        institution: ValidInstitutions | None = None,
+    ) -> CreateUserFullPayload:
+        unique = uuid4().hex
+
+        default_user = {
+            "first_name": "Ada",
+            "last_name": "Lovelace",
+            "username": f"ada_{unique}",
+            "password": "test-password-123",
+            "email": f"ada_{unique}@example.com",
+        }
+
+        return CreateUserFullPayload(
+            user=UserCreate(**{**default_user, **(user_overrides or {})}),
+            role=role,
+            institution=institution,
+        )
+
+    return build

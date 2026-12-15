@@ -1,3 +1,5 @@
+from __future__ import annotations
+
 import json
 from pathlib import PurePosixPath
 from typing import Any, NoReturn
@@ -13,7 +15,22 @@ from backend.question.storage import (
     StoragePathNotFoundError,
 )
 from backend.question.storage.storage import QuestionStorage
-from backend.storage import FilePayload
+from backend.storage import FilePayload, Storage
+
+
+@pytest.fixture
+def question_with_storage(
+    make_question: MakeQuestion,
+    storage_base_path: str,
+    raw_storage: Storage,
+) -> Question:
+    storage_path = f"{storage_base_path.rstrip('/')}/questions/file-service-test"
+    raw_storage.create_dir(storage_path)
+    return make_question(
+        title="File service question",
+        storage_path=storage_path,
+        storage_type=raw_storage.get_storage_type(),
+    )
 
 
 @pytest.mark.asyncio

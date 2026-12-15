@@ -10,7 +10,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlmodel import Field, Session, SQLModel, select
 
 from app_test.support.actors import DeveloperActor
-from app_test.support.authorizers import MakeResourceAuthorizer
+from app_test.support.authorizers import make_resource_authorizer
 from backend.developer.model import DeveloperProfile
 from backend.question.manager.authorizer import QuestionAction, QuestionPolicy
 from backend.repository import SQLModelRepository
@@ -58,7 +58,6 @@ type MakeManager = Callable[[AccessLevel | None], SampleManager]
 def make_manager(
     db_session: Session,
     test_engine: Engine,
-    make_resource_authorizer: MakeResourceAuthorizer,
 ) -> MakeManager:
     ResourceTestRecord.__table__.create(test_engine)
 

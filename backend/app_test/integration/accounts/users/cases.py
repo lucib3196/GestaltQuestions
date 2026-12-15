@@ -1,3 +1,5 @@
+"""User scenarios shared by account persistence and service tests."""
+
 USERS = [
     {
         "first_name": "Alice",
@@ -11,10 +13,4 @@ USERS = [
         "username": "bob",
         "email": "bob@test.com",
     },
-]
-
-
-USER_GROUPS = [
-    {"case": "single_user", "users": [USERS[0]]},
-    {"case": "multiple_users", "users": USERS},
 ]

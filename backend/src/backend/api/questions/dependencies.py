@@ -1,7 +1,6 @@
 from typing import Annotated
 from uuid import UUID
 
-from backend.runtime.repository import QuestionRuntimeRepository
 from fastapi import Depends, HTTPException
 from starlette import status
 
@@ -17,6 +16,7 @@ from backend.question.repository import QuestionRepository
 from backend.question.services import QuestionBookmarkService
 from backend.question.storage import QuestionStorage
 from backend.resources.exceptions import ResourceAccessDenied
+from backend.runtime.repository import QuestionRuntimeRepository
 
 
 def get_question_repository(session: SessionDep) -> QuestionRepository:

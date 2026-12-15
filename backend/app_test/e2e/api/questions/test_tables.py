@@ -4,7 +4,12 @@ from fastapi.testclient import TestClient
 from sqlmodel import Session
 
 from app_test.support.actors import DeveloperActor
-from app_test.support.tables import MakeTableCollection, MakeTableQuestion
+from app_test.support.tables import (
+    MakeTableCollection,
+    MakeTableQuestion,
+    make_table_collection as make_table_collection,
+    make_table_question as make_table_question,
+)
 from backend.accounts import User
 from backend.api.dependencies.users import get_current_user_id
 from backend.resources.models import AccessLevel, ResourceAccess, ResourceStatus

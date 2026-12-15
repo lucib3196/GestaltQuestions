@@ -1,6 +1,6 @@
 import pytest
 
-from app_test.support.data import USERS
+from app_test.integration.accounts.users.cases import USERS
 from backend.accounts import (
     User,
     UserCreate,

@@ -1,3 +1,5 @@
+from __future__ import annotations
+
 from collections.abc import Callable
 from uuid import uuid4
 
@@ -24,6 +26,19 @@ type MakeResource = Callable[[DeveloperProfile, ResourceType], Resource]
 @pytest.fixture
 def access(db_session: Session) -> AccessManager[DeveloperProfile]:
     return AccessManager(db_session, ResourceAccessRepository(db_session))
+
+
+@pytest.fixture
+def make_resource(
+    db_session: Session,
+) -> Callable[[DeveloperProfile, ResourceType], Resource]:
+    def make(owner: DeveloperProfile, kind: ResourceType) -> Resource:
+        resource = Resource(owner_id=owner.id, type=kind)
+        db_session.add(resource)
+        db_session.commit()
+        return resource
+
+    return make
 
 
 def test_share_again_preserves_grant_id_and_allows_revocation(

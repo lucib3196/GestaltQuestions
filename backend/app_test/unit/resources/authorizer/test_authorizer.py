@@ -3,7 +3,7 @@ from uuid import uuid4
 
 import pytest
 
-from app_test.support.authorizers import MakeResourceAuthorizer
+from app_test.support.authorizers import make_resource_authorizer
 from backend.collections.manager.authorization import CollectionAction, CollectionPolicy
 from backend.question.manager.authorizer import QuestionAction, QuestionPolicy
 from backend.resources.authorizer.authorizer import ResourceAccessPolicy
@@ -30,7 +30,6 @@ LEVEL_POLICY = ResourceAccessPolicy[AccessLevel](
     ],
 )
 def test_allows_compares_effective_and_required_levels(
-    make_resource_authorizer: MakeResourceAuthorizer,
     actual: AccessLevel | None,
     minimum: AccessLevel,
     allowed: bool,
@@ -41,9 +40,7 @@ def test_allows_compares_effective_and_required_levels(
     assert authorizer.allows_action(actor, uuid4(), minimum) is allowed
 
 
-def test_require_action_uses_the_supplied_policy(
-    make_resource_authorizer: MakeResourceAuthorizer,
-) -> None:
+def test_require_action_uses_the_supplied_policy() -> None:
     actor = SimpleNamespace(id=uuid4())
     question_authorizer = make_resource_authorizer(AccessLevel.EDIT, QuestionPolicy)
     collection_authorizer = make_resource_authorizer(AccessLevel.EDIT, CollectionPolicy)
