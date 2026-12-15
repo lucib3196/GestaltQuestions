@@ -6,15 +6,17 @@ from sqlmodel import Session, col, select
 
 from backend.collections.models import QuestionCollectionLink
 from backend.developer.model import DeveloperProfile
-from backend.resources.access.access import AccessManager
-from backend.resources.authorizer.authorizer import (
-    ACCESS_RANK,
+from backend.resources import (
+    AccessLevel,
+    AccessManager,
+    Resource,
+    ResourceAccess,
     ResourceAccessPolicy,
     ResourceAuthorizer,
+    ResourceType,
 )
-from backend.resources.models import AccessLevel, Resource, ResourceAccess, ResourceType
+from backend.resources.authorizer.authorizer import ACCESS_RANK
 from backend.resources.repository.repositories import ResourceRepository
-from backend.resources.resolvers.direct_access import DirectResourceAccessResolver
 from backend.resources.resolvers.published_access import PublishedResourceAccessResolver
 from backend.resources.types import Actor
 
@@ -66,7 +68,7 @@ class InheritedCollectionAccess[ActorT: Actor]:
     ) -> None:
         self._session = session
         self._resources = resources
-        self._direct = DirectResourceAccessResolver(
+        self._direct = PublishedResourceAccessResolver(
             resources, grants, resource_type=ResourceType.QUESTION
         )
 
@@ -116,15 +118,9 @@ class InheritedCollectionAccess[ActorT: Actor]:
 class QuestionAuthorizer(ResourceAuthorizer[DeveloperProfile, QuestionAction]):
     """Authorize question actions using the question access policy."""
 
-    def __init__(
-        self,
-        resources: ResourceRepository,
-        grants: AccessManager[DeveloperProfile],
-    ) -> None:
+    def __init__(self, access: InheritedCollectionAccess[DeveloperProfile]) -> None:
         """Bind the question policy and resolver."""
         super().__init__(
-            access=PublishedResourceAccessResolver(
-                resources, grants, resource_type=ResourceType.QUESTION
-            ),
+            access=access,
             policy=QuestionPolicy,
         )

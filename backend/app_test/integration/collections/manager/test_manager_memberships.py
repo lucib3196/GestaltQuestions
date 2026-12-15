@@ -18,7 +18,7 @@ from backend.collections.models import (
     QuestionCollectionLink,
 )
 from backend.question import Question
-from backend.resources.models import Resource
+from backend.resources import Resource
 
 
 def test_add_question_commits_membership(

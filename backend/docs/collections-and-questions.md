@@ -2,7 +2,8 @@
 
 Status: Working draft — behavior and use cases under review
 Reviewed: December 15, 2026
-Scope: Current backend implementation. Frontend behavior is not verified.
+Scope: Current backend implementation and confirmed intended behavior.
+Frontend behavior is not verified.
 
 ## Purpose
 
@@ -10,6 +11,21 @@ Define how collections organize questions, what actions affect linked
 questions today, and which product rules still need decisions.
 
 Current behavior is descriptive, not an endorsement of the design.
+
+## Confirmed decisions and test scope
+
+- Collection sharing cascades to linked questions during access resolution,
+  without creating individual question access-grant rows. An EDIT grant on
+  a collection provides EDIT access to its linked questions.
+- Collections are wrappers. Each question retains its own status and access
+  rules; publishing a collection does not publish its questions.
+- Published resources are public, including to anonymous readers.
+- Question and collection operations commit independently. A later operation
+  failing does not undo an earlier successful operation.
+- Each operation handles rollback and applicable file cleanup for its own
+  failure. Combined-operation transactions are outside the current scope.
+- Generated-instance lifecycle and deletion behavior remain undefined and
+  are excluded from the current test-refactoring scope.
 
 ## 1. Relationship model
 
@@ -71,8 +87,9 @@ published before a collection can be published.
 Therefore, a published collection can contain links to draft or archived
 questions.
 
-The earlier proposal to keep statuses independent is a recommendation.
-Whether to retain that behavior remains a product decision.
+Keeping collection and question statuses independent is confirmed intended
+behavior. A collection's publication does not make an unpublished question
+public; that question's own access rules still apply.
 
 ## 4. Current reading and sharing behavior
 
@@ -138,13 +155,14 @@ collection statuses or question statuses.
 
 ## 6. Use cases to review
 
-| Scenario | Current result | Decision needed |
+| Scenario | Current result | Decision or follow-up |
 |---|---|---|
 | Reuse one question in two collections | Both reference the same question. | Should some uses require a copy or fixed version? |
-| Publish a collection containing drafts | Collection publishes; questions remain drafts. | Block publication, hide unavailable questions, or offer bulk publishing? |
-| Another developer lists a published collection without a grant | Listing returns all linked questions, including drafts and archived questions. | Should listing filter by each question's access? |
-| Return one of two collections to draft | Shared question remains unchanged. | Keep independent statuses? |
-| Share a collection with a collaborator | No automatic question access through the active authorizer. | Should VIEW, EDIT, or FULL access inherit to questions? |
+| Publish a collection containing drafts | Collection publishes; questions remain drafts. | Confirmed: collection is a wrapper; question status and access remain independent. |
+| Another developer lists a published collection without a grant | Listing returns all linked questions, including drafts and archived questions. | Apply each question's access rules; define whether unavailable entries are hidden or represented as unavailable. |
+| Return one of two collections to draft | Shared question remains unchanged. | Confirmed: preserve independent question statuses. |
+| Share a collection with a collaborator | No automatic question access through the active authorizer. | Confirmed: resolve cascading access without question grant rows; implementation needs wiring. |
+| Anonymous reader opens a published resource | HTTP routes still require sign-in; some action paths require a developer profile. | Confirmed: published resources are public to everyone; these access paths need alignment. |
 | An editor adds their own private question | Membership is added; collection owner receives no new question grant. | Must the owner be able to open every linked question? |
 | Remove a question from one collection | Question and other memberships survive. | Should any inherited access end when the link is removed? |
 | Delete a collection | Questions survive; descendant collections are deleted. | Is recursive collection deletion the intended experience? |
@@ -152,11 +170,9 @@ collection statuses or question statuses.
 
 ## 7. Working recommendations — not yet accepted
 
-- Keep collection and question statuses independent.
 - Make bulk question publishing an explicit action.
 - Check permissions on every question affected by a bulk action.
 - Define a consistent experience for unavailable questions.
-- Decide permission inheritance separately from status propagation.
 - Decide whether published collections represent live content or
   fixed releases.
 
@@ -180,8 +196,10 @@ Some tests describe expected future behavior or reference older interfaces.
 An xfail marker alone is not an accepted product requirement. Once the
 behavior is agreed, test names, assertions, and markers should reflect it.
 
-In particular, the status-propagation test needs to be reconciled with
-the chosen independent-status or cascading-status policy.
+Status independence is confirmed. Its test should assert preservation of the
+initial question status and verify that the collection reaches its target
+status. Collection-sharing and anonymous-access tests must retain the confirmed
+expectations even where the current implementation does not yet satisfy them.
 
 ## 9. Implementation references
 

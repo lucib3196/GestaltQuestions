@@ -18,8 +18,7 @@ from backend.question.storage import (
     QuestionStorageException,
     StorageDirectoryNotFoundError,
 )
-from backend.resources.manager.manager import ResourceManager
-from backend.resources.models import Resource, ResourceStatus, ResourceType
+from backend.resources import Resource, ResourceManager, ResourceStatus, ResourceType
 from backend.resources.repository.repositories import ResourceRepository
 from backend.storage import FilePayload
 from backend.utils import safe_dir_name

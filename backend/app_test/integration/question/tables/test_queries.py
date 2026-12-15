@@ -19,12 +19,7 @@ from backend.question.tables.schemas import (
     PublishedQuestionSearch,
     QuestionSearchParams,
 )
-from backend.resources.models import (
-    AccessLevel,
-    ResourceAccess,
-    ResourceStatus,
-    ResourceType,
-)
+from backend.resources import AccessLevel, ResourceAccess, ResourceStatus, ResourceType
 from backend.runtime.model import QuestionRunTime, RuntimeLanguage
 
 

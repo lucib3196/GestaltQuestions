@@ -14,9 +14,14 @@ from app_test.support.authorizers import make_resource_authorizer
 from backend.developer.model import DeveloperProfile
 from backend.question.manager.authorizer import QuestionAction, QuestionPolicy
 from backend.repository import SQLModelRepository
+from backend.resources import (
+    AccessLevel,
+    Resource,
+    ResourceManager,
+    ResourceStatus,
+    ResourceType,
+)
 from backend.resources.exceptions import ResourceAccessDenied
-from backend.resources.manager.manager import ResourceManager
-from backend.resources.models import AccessLevel, Resource, ResourceStatus, ResourceType
 from backend.resources.repository.repositories import ResourceRepository
 
 

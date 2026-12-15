@@ -12,7 +12,7 @@ from app_test.support.tables import (
 )
 from backend.accounts import User
 from backend.api.dependencies.users import get_current_user_id
-from backend.resources.models import AccessLevel, ResourceAccess, ResourceStatus
+from backend.resources import AccessLevel, ResourceAccess, ResourceStatus
 
 TABLES = "/questions/tables"
 

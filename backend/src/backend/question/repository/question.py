@@ -19,7 +19,7 @@ from backend.question.models import (
 from backend.question.repository.qtype import QuestionTypeRepository
 from backend.question.repository.topics import TopicRepository
 from backend.repository import SQLModelRepository
-from backend.resources.models import Resource
+from backend.resources import Resource
 
 
 class QuestionRepository(SQLModelRepository[Question, QuestionUpdate]):

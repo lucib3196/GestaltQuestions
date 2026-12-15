@@ -14,8 +14,8 @@ from backend.collections.models import (
     QuestionCollectionUpdate,
 )
 from backend.question import Question
+from backend.resources import Resource
 from backend.resources.exceptions import ResourceAccessDenied
-from backend.resources.models import Resource
 
 
 @pytest.fixture

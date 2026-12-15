@@ -26,8 +26,8 @@ from backend.question import (
 )
 from backend.question.manager.authorizer import QuestionAction
 from backend.question.models import Question
+from backend.resources import ResourceStatus
 from backend.resources.exceptions import ResourceAccessDenied, ResourceNotFound
-from backend.resources.models import ResourceStatus
 from backend.shared import ID
 from backend.storage import FilePayload, UploadFileDataConverter, download_zip
 from backend.utils import convert_uuid

@@ -19,7 +19,7 @@ from backend.question import (
     QuestionValidationError,
     Topic,
 )
-from backend.resources.models import Resource, ResourceType
+from backend.resources import Resource, ResourceType
 from backend.utils import convert_uuid
 
 

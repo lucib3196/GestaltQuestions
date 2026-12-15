@@ -11,7 +11,7 @@ from app_test.factories.question_factory import MakeQuestion
 from app_test.support.actors import DeveloperActor
 from backend.collections.models import Collection, QuestionCollectionLink
 from backend.collections.repository.collections import CollectionRepository
-from backend.resources.models import Resource, ResourceStatus, ResourceType
+from backend.resources import Resource, ResourceStatus, ResourceType
 
 
 @pytest.fixture

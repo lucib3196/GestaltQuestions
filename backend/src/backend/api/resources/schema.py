@@ -4,7 +4,7 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from backend.resources.models import AccessLevel, ResourceType
+from backend.resources import AccessLevel, ResourceType
 
 
 class ShareLevelPayload(BaseModel):

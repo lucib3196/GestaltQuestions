@@ -8,7 +8,7 @@ from sqlmodel import select
 
 from backend.developer import DeveloperProfile
 from backend.question import QType, Question, QuestionCreate, QuestionType, Topic
-from backend.resources.models import Resource, ResourceStatus, ResourceType
+from backend.resources import Resource, ResourceStatus, ResourceType
 from backend.storage import FilePayload
 
 

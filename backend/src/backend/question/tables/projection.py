@@ -9,7 +9,7 @@ from backend.question.models import (
     QuestionType,
     Topic,
 )
-from backend.resources.models import Resource, ResourceType
+from backend.resources import Resource, ResourceType
 from backend.runtime.model import QuestionRunTime
 
 

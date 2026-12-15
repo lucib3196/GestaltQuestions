@@ -27,8 +27,7 @@ from backend.question.importer.local_importer import LocalQuestionImporter
 from backend.question.manager import QuestionManager
 from backend.question.repository import QuestionRepository
 from backend.question.storage import QuestionStorage
-from backend.resources.access.access import AccessManager
-from backend.resources.models import ResourceStatus
+from backend.resources import AccessManager, ResourceStatus
 from backend.resources.repository.repositories import (
     ResourceAccessRepository,
     ResourceRepository,

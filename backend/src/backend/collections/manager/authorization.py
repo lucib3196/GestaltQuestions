@@ -1,12 +1,13 @@
 from enum import StrEnum
 
 from backend.developer.model import DeveloperProfile
-from backend.resources.access.access import AccessManager
-from backend.resources.authorizer.authorizer import (
+from backend.resources import (
+    AccessLevel,
+    AccessManager,
     ResourceAccessPolicy,
     ResourceAuthorizer,
+    ResourceType,
 )
-from backend.resources.models import AccessLevel, ResourceType
 from backend.resources.repository.repositories import ResourceRepository
 from backend.resources.resolvers.published_access import PublishedResourceAccessResolver
 

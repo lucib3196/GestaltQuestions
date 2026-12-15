@@ -13,9 +13,8 @@ from backend.collections.models import (
 )
 from backend.developer import DeveloperProfile
 from backend.question import Question
-from backend.resources.access.access import AccessManager
+from backend.resources import AccessLevel, AccessManager, Resource, ResourceStatus
 from backend.resources.exceptions import ResourceAccessDenied
-from backend.resources.models import AccessLevel, Resource, ResourceStatus
 
 
 @pytest.fixture(
@@ -237,11 +236,6 @@ def test_published_collection_remains_read_only_without_grant(
         )
 
 
-# @pytest.mark.xfail(
-#     strict=True,
-#     raises=ResourceAccessDenied,
-#     reason="Published question listing uses require_action and does not apply public view access",
-# )
 def test_published_collection_questions_are_readable_without_grant(
     collection_manager: CollectionManager,
     owned_collection: Collection,

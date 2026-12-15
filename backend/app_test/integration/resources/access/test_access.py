@@ -12,12 +12,11 @@ from app_test.factories.developer_factory import MakeDeveloperProfile
 from app_test.factories.user_factory import MakeUser
 from app_test.support.actors import DeveloperActor
 from backend.developer.model import DeveloperProfile
-from backend.resources.access.access import AccessManager
+from backend.resources import AccessLevel, AccessManager, Resource, ResourceType
 from backend.resources.exceptions import (
     ResourceAccessDenied,
     ResourceAccessValidationError,
 )
-from backend.resources.models import AccessLevel, Resource, ResourceType
 from backend.resources.repository.repositories import ResourceAccessRepository
 
 type MakeResource = Callable[[DeveloperProfile, ResourceType], Resource]

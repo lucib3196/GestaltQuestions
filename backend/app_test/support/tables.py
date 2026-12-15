@@ -7,7 +7,7 @@ from sqlmodel import Session
 
 from backend.collections.models import Collection, QuestionCollectionLink
 from backend.question.models import Question
-from backend.resources.models import Resource, ResourceStatus, ResourceType
+from backend.resources import Resource, ResourceStatus, ResourceType
 
 
 class MakeTableQuestion(Protocol):
