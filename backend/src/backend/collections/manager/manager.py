@@ -184,5 +184,5 @@ class CollectionManager(
                 else {}
             )
 
-    def _cleanup_record(self, _record: Collection, _recovery: ExitStack) -> None:
+    def _cleanup_record(self, record: Collection, _recovery: ExitStack) -> None:  # type: ignore
         """Leave row deletion to the base manager."""

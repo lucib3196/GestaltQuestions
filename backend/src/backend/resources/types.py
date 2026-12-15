@@ -10,3 +10,5 @@ class Actor(Protocol):
 class ResourceSubtype(Protocol):
     @property
     def id(self) -> UUID: ...
+
+    id = None

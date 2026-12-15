@@ -8,6 +8,9 @@ import pytest
 from sqlalchemy import event
 from sqlalchemy.engine import Engine
 from sqlmodel import Session
+
+from app_test.factories.question_factory import MakeQuestion
+from app_test.support.actors import DeveloperActor
 from backend.collections.manager.authorization import CollectionAuthorizer
 from backend.collections.manager.manager import CollectionManager
 from backend.collections.models import (
@@ -22,9 +25,6 @@ from backend.resources.repository.repositories import (
     ResourceAccessRepository,
     ResourceRepository,
 )
-from app_test.factories.question_factory import MakeQuestion
-from app_test.support.actors import DeveloperActor
-
 
 
 @pytest.fixture

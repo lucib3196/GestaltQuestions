@@ -218,7 +218,7 @@ def test_published_collection_remains_read_only_without_grant(
         else {}
     )
     if operation == "edit":
-        kwargs["update"] = QuestionCollectionUpdate(title="Unauthorized")
+        kwargs["update"] = QuestionCollectionUpdate(title="Unauthorized")  # type: ignore
 
     with pytest.raises(ResourceAccessDenied, match=r"Requires .* access"):
         getattr(collection_manager, operation)(
