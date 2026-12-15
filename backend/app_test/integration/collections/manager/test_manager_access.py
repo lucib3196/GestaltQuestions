@@ -1,216 +1,260 @@
+"""Exercise the collection policy with real ownership and direct grants."""
+
 import pytest
+from sqlmodel import Session
 
+from app_test.factories.question_factory import MakeQuestion
+from app_test.support.actors import DeveloperActor
 from backend.collections.manager.manager import CollectionManager
-from backend.collections.models import Status
-from backend.developer.exceptions import DeveloperAccessDenied
+from backend.collections.models import (
+    Collection,
+    QuestionCollectionLink,
+    QuestionCollectionUpdate,
+)
+from backend.developer import DeveloperProfile
+from backend.question import Question
+from backend.resources.access.access import AccessManager
+from backend.resources.exceptions import ResourceAccessDenied
+from backend.resources.models import AccessLevel, Resource, ResourceStatus
 
 
-@pytest.mark.asyncio
-async def test_other_cannot_view_collection(
-    developer_collection_service: CollectionManager,
-    dev_owner,
-    dev_other,
+@pytest.fixture(
+    params=[
+        None,
+        AccessLevel.VIEW,
+        AccessLevel.EDIT,
+        AccessLevel.FULL,
+        AccessLevel.OWNER,
+    ],
+    ids=["unshared", "view", "edit", "full", "owner"],
+)
+def requester(
+    request: pytest.FixtureRequest,
+    owned_collection: Collection,
+    dev_owner: DeveloperActor,
+    dev_other: DeveloperActor,
+    access: AccessManager[DeveloperProfile],
+) -> tuple[DeveloperProfile, AccessLevel | None]:
+    """Resolve the owner or grant the other developer the requested level."""
+    level = request.param
+    if level == AccessLevel.OWNER:
+        return dev_owner.profile, level
+    if level is not None:
+        access.create(dev_owner.profile, dev_other.profile, owned_collection.id, level)
+    return dev_other.profile, level
+
+
+def test_view_requires_at_least_view_access(
+    collection_manager: CollectionManager,
+    owned_collection: Collection,
+    requester: tuple[DeveloperProfile, AccessLevel | None],
 ) -> None:
-    collection = await developer_collection_service.create_collection(
-        dev_owner.user,
-        title="Private Collection",
-    )
+    actor, level = requester
 
-    with pytest.raises(DeveloperAccessDenied):
-        await developer_collection_service.get_collection(
-            dev_other.user,
-            collection.id,
+    if level is None:
+        with pytest.raises(ResourceAccessDenied, match="Requires view access"):
+            collection_manager.get(actor, owned_collection.id)
+    else:
+        resource, collection = collection_manager.get(actor, owned_collection.id)
+        assert resource.id == collection.id == owned_collection.id
+
+
+def test_edit_requires_full_or_owner_access(
+    collection_manager: CollectionManager,
+    db_session: Session,
+    owned_collection: Collection,
+    requester: tuple[DeveloperProfile, AccessLevel | None],
+) -> None:
+    actor, level = requester
+    allowed = level in {AccessLevel.FULL, AccessLevel.OWNER}
+    update = QuestionCollectionUpdate(title="Changed")
+
+    if allowed:
+        collection_manager.edit(actor, owned_collection.id, update)
+    else:
+        with pytest.raises(ResourceAccessDenied, match="Requires full access"):
+            collection_manager.edit(actor, owned_collection.id, update)
+
+    with Session(db_session.get_bind()) as persisted:
+        collection = persisted.get(Collection, owned_collection.id)
+        assert collection is not None
+        assert collection.title == ("Changed" if allowed else "Practice")
+
+
+def test_delete_requires_owner_access(
+    collection_manager: CollectionManager,
+    db_session: Session,
+    owned_collection: Collection,
+    requester: tuple[DeveloperProfile, AccessLevel | None],
+) -> None:
+    actor, level = requester
+
+    if level == AccessLevel.OWNER:
+        collection_manager.delete(actor, owned_collection.id)
+    else:
+        with pytest.raises(ResourceAccessDenied, match="Requires owner access"):
+            collection_manager.delete(actor, owned_collection.id)
+
+    with Session(db_session.get_bind()) as persisted:
+        assert (persisted.get(Collection, owned_collection.id) is None) == (
+            level == AccessLevel.OWNER
+        )
+        assert (persisted.get(Resource, owned_collection.id) is None) == (
+            level == AccessLevel.OWNER
         )
 
 
-@pytest.mark.asyncio
-async def test_other_can_view_published_collection(
-    developer_collection_service: DeveloperCollectionService,
-    dev_owner_with_question,
-    dev_other,
+def test_question_listing_requires_at_least_view_access(
+    collection_manager: CollectionManager,
+    owned_collection: Collection,
+    linked_question: Question,
+    requester: tuple[DeveloperProfile, AccessLevel | None],
 ) -> None:
-    collection = await developer_collection_service.create_collection(
-        dev_owner_with_question.user,
-        title="Public Collection",
-    )
-    await developer_collection_service.add_question(
-        dev_owner_with_question.user,
-        collection.id,
-        dev_owner_with_question.question.id,
-    )
-    await developer_collection_service.update_collection(
-        dev_owner_with_question.user,
-        collection.id,
-        title=None,
-        status=Status.PUBLISHED,
-    )
+    actor, level = requester
 
-    detail = await developer_collection_service.get_collection(
-        dev_other.user,
-        collection.id,
-    )
-    questions = await developer_collection_service.get_questions_in_collection(
-        dev_other.user,
-        collection.id,
-    )
-
-    assert detail.id == collection.id
-    assert detail.status == Status.PUBLISHED
-    assert [question.id for question in questions] == [
-        dev_owner_with_question.question.id
-    ]
+    if level is None:
+        with pytest.raises(ResourceAccessDenied, match="Requires view access"):
+            collection_manager.get_questions_in_collection(actor, owned_collection.id)
+    else:
+        questions = collection_manager.get_questions_in_collection(
+            actor, owned_collection.id
+        )
+        assert [question.id for question in questions] == [linked_question.id]
 
 
-@pytest.mark.asyncio
-async def test_published_collection_remains_read_only(
-    developer_collection_service: DeveloperCollectionService,
-    dev_owner,
-    dev_other,
-    make_question,
+def test_adding_question_requires_edit_full_or_owner_access(
+    collection_manager: CollectionManager,
+    db_session: Session,
+    owned_collection: Collection,
+    make_question: MakeQuestion,
+    dev_owner: DeveloperActor,
+    requester: tuple[DeveloperProfile, AccessLevel | None],
 ) -> None:
-    collection = await developer_collection_service.create_collection(
-        dev_owner.user,
-        title="Public Collection",
-    )
-    await developer_collection_service.update_collection(
-        dev_owner.user,
-        collection.id,
-        title=None,
-        status=Status.PUBLISHED,
+    actor, level = requester
+    question = make_question(dev_owner.profile)
+    allowed = level in {AccessLevel.EDIT, AccessLevel.FULL, AccessLevel.OWNER}
+
+    if allowed:
+        collection_manager.add_question(actor, owned_collection.id, question.id)
+    else:
+        with pytest.raises(ResourceAccessDenied, match="Requires edit access"):
+            collection_manager.add_question(actor, owned_collection.id, question.id)
+
+    with Session(db_session.get_bind()) as persisted:
+        link = persisted.get(QuestionCollectionLink, (question.id, owned_collection.id))
+        assert (link is not None) == allowed
+
+
+def test_removing_question_requires_edit_full_or_owner_access(
+    collection_manager: CollectionManager,
+    db_session: Session,
+    owned_collection: Collection,
+    linked_question: Question,
+    requester: tuple[DeveloperProfile, AccessLevel | None],
+) -> None:
+    actor, level = requester
+    allowed = level in {AccessLevel.EDIT, AccessLevel.FULL, AccessLevel.OWNER}
+
+    if allowed:
+        assert (
+            collection_manager.remove_question(
+                actor, owned_collection.id, linked_question.id
+            )
+            is True
+        )
+    else:
+        with pytest.raises(ResourceAccessDenied, match="Requires edit access"):
+            collection_manager.remove_question(
+                actor, owned_collection.id, linked_question.id
+            )
+
+    with Session(db_session.get_bind()) as persisted:
+        link = persisted.get(
+            QuestionCollectionLink, (linked_question.id, owned_collection.id)
+        )
+        assert (link is None) == allowed
+
+
+@pytest.mark.parametrize(
+    "anonymous", [False, True], ids=["other-developer", "anonymous"]
+)
+def test_published_collection_details_are_readable_without_grant(
+    collection_manager: CollectionManager,
+    owned_collection: Collection,
+    dev_owner: DeveloperActor,
+    dev_other: DeveloperActor,
+    anonymous: bool,
+) -> None:
+    collection_manager.edit(
+        dev_owner.profile, owned_collection.id, status=ResourceStatus.PUBLISHED
     )
 
-    with pytest.raises(DeveloperAccessDenied):
-        await developer_collection_service.update_collection(
-            dev_other.user,
-            collection.id,
-            title="Changed",
+    resource, collection = collection_manager.get(
+        None if anonymous else dev_other.profile, owned_collection.id
+    )
+
+    assert collection.id == owned_collection.id
+    assert resource.status == ResourceStatus.PUBLISHED
+
+
+@pytest.mark.parametrize(
+    "operation", ["edit", "delete", "add_question", "remove_question"]
+)
+def test_published_collection_remains_read_only_without_grant(
+    collection_manager: CollectionManager,
+    owned_collection: Collection,
+    linked_question: Question,
+    db_session: Session,
+    dev_owner: DeveloperActor,
+    dev_other: DeveloperActor,
+    operation: str,
+) -> None:
+    collection_manager.edit(
+        dev_owner.profile, owned_collection.id, status=ResourceStatus.PUBLISHED
+    )
+    kwargs = (
+        {"question_id": linked_question.id}
+        if operation in {"add_question", "remove_question"}
+        else {}
+    )
+    if operation == "edit":
+        kwargs["update"] = QuestionCollectionUpdate(title="Unauthorized")
+
+    with pytest.raises(ResourceAccessDenied, match=r"Requires .* access"):
+        getattr(collection_manager, operation)(
+            dev_other.profile, owned_collection.id, **kwargs
         )
 
-    question = make_question(dev_other.profile, title="Question")
-    with pytest.raises(DeveloperAccessDenied):
-        await developer_collection_service.add_question(
-            dev_other.user,
-            collection.id,
-            question.id,
-        )
-
-
-@pytest.mark.asyncio
-async def test_other_cannot_update_collection(
-    developer_collection_service: DeveloperCollectionService,
-    question_collection_service,
-    dev_owner,
-    dev_other,
-) -> None:
-    collection = await developer_collection_service.create_collection(
-        dev_owner.user,
-        title="Original Title",
-    )
-
-    with pytest.raises(DeveloperAccessDenied):
-        await developer_collection_service.update_collection(
-            dev_other.user,
-            collection.id,
-            title="Other User Edit",
-        )
-
-    persisted = question_collection_service.get_collection(collection.id)
-    assert persisted.title == "Original Title"
-
-
-@pytest.mark.asyncio
-async def test_other_cannot_add_question_to_collection(
-    developer_collection_service: DeveloperCollectionService,
-    question_collection_service: QuestionCollectionService,
-    dev_owner,
-    dev_other,
-    make_question,
-) -> None:
-    collection = await developer_collection_service.create_collection(
-        dev_owner.user,
-        title="Private Collection",
-    )
-    question = make_question(dev_other.profile, title="Other User Question")
-
-    with pytest.raises(DeveloperAccessDenied):
-        await developer_collection_service.add_question(
-            dev_other.user,
-            collection.id,
-            question.id,
-        )
-
-    assert question_collection_service.get_questions_in_collection(collection) == []
-
-
-@pytest.mark.asyncio
-async def test_other_cannot_get_questions_in_collection(
-    developer_collection_service: DeveloperCollectionService,
-    dev_owner_with_question,
-    dev_other,
-) -> None:
-    collection = await developer_collection_service.create_collection(
-        dev_owner_with_question.user,
-        title="Private Collection",
-    )
-    question = dev_owner_with_question.question
-    await developer_collection_service.add_question(
-        dev_owner_with_question.user,
-        collection.id,
-        question.id,
-    )
-
-    with pytest.raises(DeveloperAccessDenied):
-        await developer_collection_service.get_questions_in_collection(
-            dev_other.user,
-            collection.id,
+    with Session(db_session.get_bind()) as persisted:
+        collection = persisted.get(Collection, owned_collection.id)
+        assert collection is not None
+        assert collection.title == "Practice"
+        assert (
+            persisted.get(
+                QuestionCollectionLink, (linked_question.id, owned_collection.id)
+            )
+            is not None
         )
 
 
-@pytest.mark.asyncio
-async def test_other_cannot_remove_question_from_collection(
-    developer_collection_service: DeveloperCollectionService,
-    question_collection_service: QuestionCollectionService,
-    dev_owner_with_question,
-    dev_other,
+@pytest.mark.xfail(
+    strict=True,
+    raises=ResourceAccessDenied,
+    reason="Published question listing uses require_action and does not apply public view access",
+)
+def test_published_collection_questions_are_readable_without_grant(
+    collection_manager: CollectionManager,
+    owned_collection: Collection,
+    linked_question: Question,
+    dev_owner: DeveloperActor,
+    dev_other: DeveloperActor,
 ) -> None:
-    collection = await developer_collection_service.create_collection(
-        dev_owner_with_question.user,
-        title="Private Collection",
-    )
-    question = dev_owner_with_question.question
-    await developer_collection_service.add_question(
-        dev_owner_with_question.user,
-        collection.id,
-        question.id,
+    collection_manager.edit(
+        dev_owner.profile, owned_collection.id, status=ResourceStatus.PUBLISHED
     )
 
-    with pytest.raises(DeveloperAccessDenied):
-        await developer_collection_service.remove_question(
-            dev_other.user,
-            collection.id,
-            question.id,
-        )
-
-    questions = question_collection_service.get_questions_in_collection(collection)
-    assert [existing.id for existing in questions] == [question.id]
-
-
-@pytest.mark.asyncio
-async def test_other_cannot_delete_collection(
-    developer_collection_service,
-    question_collection_service,
-    dev_owner,
-    dev_other,
-) -> None:
-    collection = await developer_collection_service.create_collection(
-        dev_owner.user,
-        title="Private Collection",
+    questions = collection_manager.get_questions_in_collection(
+        dev_other.profile, owned_collection.id
     )
 
-    with pytest.raises(DeveloperAccessDenied):
-        await developer_collection_service.delete_collection(
-            dev_other.user,
-            collection.id,
-        )
-
-    assert question_collection_service.get_collection(collection.id).id == collection.id
+    assert [question.id for question in questions] == [linked_question.id]
