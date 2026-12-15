@@ -237,11 +237,11 @@ def test_published_collection_remains_read_only_without_grant(
         )
 
 
-@pytest.mark.xfail(
-    strict=True,
-    raises=ResourceAccessDenied,
-    reason="Published question listing uses require_action and does not apply public view access",
-)
+# @pytest.mark.xfail(
+#     strict=True,
+#     raises=ResourceAccessDenied,
+#     reason="Published question listing uses require_action and does not apply public view access",
+# )
 def test_published_collection_questions_are_readable_without_grant(
     collection_manager: CollectionManager,
     owned_collection: Collection,

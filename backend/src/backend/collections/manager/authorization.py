@@ -6,9 +6,9 @@ from backend.resources.authorizer.authorizer import (
     ResourceAccessPolicy,
     ResourceAuthorizer,
 )
-from backend.resources.authorizer.resolver import DirectResourceAccessResolver
 from backend.resources.models import AccessLevel, ResourceType
 from backend.resources.repository.repositories import ResourceRepository
+from backend.resources.resolvers.published_access import PublishedResourceAccessResolver
 
 
 class CollectionAction(StrEnum):
@@ -50,7 +50,7 @@ class CollectionAuthorizer(ResourceAuthorizer[DeveloperProfile, CollectionAction
     ) -> None:
         """Bind the collection policy and resolver."""
         super().__init__(
-            access=DirectResourceAccessResolver(
+            access=PublishedResourceAccessResolver(
                 resources, grants, resource_type=ResourceType.COLLECTION
             ),
             policy=CollectionPolicy,
