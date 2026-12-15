@@ -3,16 +3,13 @@ from __future__ import annotations
 from pathlib import Path
 
 import pytest
-
-from backend.storage import Storage
-import pytest
 from sqlmodel import Session
 
 from backend.question import QuestionRepository
 from backend.question.manager import QuestionManager
 from backend.question.manager.authorizer import (
-    QuestionAuthorizer,
     InheritedCollectionAccess,
+    QuestionAuthorizer,
 )
 from backend.question.storage import QuestionStorage
 from backend.resources.access.access import AccessManager
@@ -52,16 +49,15 @@ def question_manager(
     db_session: Session,
     question_file_service: QuestionStorage,
     question_repository: QuestionRepository,
-    auth: QuestionAuthorizer,
+    question_auth: QuestionAuthorizer,
 ) -> QuestionManager:
     resources = ResourceRepository(db_session)
-    grants = AccessManager(db_session, ResourceAccessRepository(db_session))
     return QuestionManager(
         session=db_session,
         storage=question_file_service,
         repository=question_repository,
         resources=resources,
-        authorizer=auth,
+        authorizer=question_auth,
     )
 
 
