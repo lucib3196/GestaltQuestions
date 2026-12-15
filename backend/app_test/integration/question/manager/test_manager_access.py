@@ -362,3 +362,131 @@ async def test_unpublishing_question_removes_public_access_immediately(
         await question_manager.read_file(
             dev_other.profile, question_id, "question.html"
         )
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("operation", OPERATIONS)
+async def test_collection_owner_can_only_read_another_owners_question(
+    question_manager: QuestionManager,
+    collection_manager: CollectionManager,
+    resource_grants: AccessManager[DeveloperProfile],
+    db_session: Session,
+    monkeypatch: pytest.MonkeyPatch,
+    managed_question: tuple[Resource, Question],
+    manager_actor: DeveloperProfile,
+    dev_other: DeveloperActor,
+    operation: str,
+) -> None:
+    """Collection ownership supplies VIEW without changing question ownership."""
+    _, question = managed_question
+    question_id, storage_path = question.id, question.storage_path
+    assert storage_path is not None
+    _, collection = collection_manager.create(
+        dev_other.profile, QuestionCollectionCreate(title="Another owner's collection")
+    )
+    resource_grants.create(
+        dev_other.profile, manager_actor, collection.id, AccessLevel.EDIT
+    )
+    collection_manager.add_question(manager_actor, collection.id, question_id)
+    before = await capture_state(
+        question_manager, db_session, manager_actor, question_id
+    )
+
+    if operation in READ_OPERATIONS:
+        result = await run_operation(
+            question_manager, operation, dev_other.profile, question_id
+        )
+        await assert_success(
+            question_manager,
+            db_session,
+            manager_actor,
+            question_id,
+            storage_path,
+            operation,
+            result,
+        )
+    else:
+        with (
+            forbid_storage_access(question_manager, monkeypatch),
+            pytest.raises(ResourceAccessDenied),
+        ):
+            await run_operation(
+                question_manager, operation, dev_other.profile, question_id
+            )
+        assert (
+            await capture_state(
+                question_manager, db_session, manager_actor, question_id
+            )
+            == before
+        )
+    with Session(db_session.get_bind()) as persisted:
+        saved = persisted.get(Resource, question_id)
+        assert saved is not None
+        assert saved.owner_id == manager_actor.id
+        assert (
+            persisted.exec(
+                select(ResourceAccess).where(ResourceAccess.resource_id == question_id)
+            ).all()
+            == []
+        )
+
+
+@pytest.mark.asyncio
+async def test_unrelated_collection_grant_does_not_allow_question_reads(
+    question_manager: QuestionManager,
+    collection_manager: CollectionManager,
+    resource_grants: AccessManager[DeveloperProfile],
+    monkeypatch: pytest.MonkeyPatch,
+    managed_question: tuple[Resource, Question],
+    manager_actor: DeveloperProfile,
+    dev_other: DeveloperActor,
+) -> None:
+    """A grant on an unlinked collection cannot reveal a private question."""
+    _, question = managed_question
+    _, unrelated = collection_manager.create(
+        manager_actor, QuestionCollectionCreate(title="Unrelated collection")
+    )
+    resource_grants.create(
+        manager_actor, dev_other.profile, unrelated.id, AccessLevel.FULL
+    )
+    with pytest.raises(ResourceAccessDenied):
+        question_manager.get(dev_other.profile, question.id)
+    with (
+        forbid_storage_access(question_manager, monkeypatch),
+        pytest.raises(ResourceAccessDenied),
+    ):
+        await question_manager.read_all_files(dev_other.profile, question.id)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("change", ["revoke", "unlink"])
+async def test_removing_the_only_collection_access_denies_private_question_reads(
+    question_manager: QuestionManager,
+    collection_manager: CollectionManager,
+    resource_grants: AccessManager[DeveloperProfile],
+    managed_question: tuple[Resource, Question],
+    manager_actor: DeveloperProfile,
+    dev_other: DeveloperActor,
+    change: str,
+) -> None:
+    """An existing manager stops granting inherited access after its source is removed."""
+    _, question = managed_question
+    collection_id = share_collection(
+        collection_manager,
+        resource_grants,
+        manager_actor,
+        dev_other.profile,
+        question.id,
+        AccessLevel.EDIT,
+    )
+    assert question_manager.get(dev_other.profile, question.id)[1].id == question.id
+    if change == "revoke":
+        resource_grants.delete(manager_actor, dev_other.profile, collection_id)
+    else:
+        collection_manager.remove_question(manager_actor, collection_id, question.id)
+    with pytest.raises(ResourceAccessDenied):
+        question_manager.get(dev_other.profile, question.id)
+    with pytest.raises(ResourceAccessDenied):
+        await question_manager.read_file(
+            dev_other.profile, question.id, "question.html"
+        )
