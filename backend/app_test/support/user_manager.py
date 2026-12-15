@@ -11,6 +11,8 @@ from backend.accounts.users import UserManager, service as user_manager_module
 def user_manager(
     monkeypatch: pytest.MonkeyPatch,
     db_session: Session,
+    seed_roles: None,  # noqa: ARG001
+    seed_institution: None,  # noqa: ARG001
 ) -> UserManager:
     def fake_auth(
         email: str,

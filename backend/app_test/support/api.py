@@ -7,12 +7,8 @@ from fastapi.testclient import TestClient
 from sqlmodel import Session
 
 from backend.accounts.users import UserManager
-from backend.api.dependencies.core import get_session
-from backend.api.dependencies.storage import get_storage_manager, get_storage_type
-from backend.api.dependencies.users import get_developer_profile_service, get_user_mng
 from backend.developer.profiles import DeveloperProfileService
 from backend.storage import Storage
-from src.main import get_application
 
 
 @asynccontextmanager
@@ -31,7 +27,18 @@ def api_client(
     user_manager: UserManager,
     raw_storage: Storage,
 ) -> Generator[TestClient]:
+    """Exercise API requests with the existing controlled test dependencies."""
+    from backend.api.dependencies.core import get_session
+    from backend.api.dependencies.storage import get_storage_manager, get_storage_type
+    from backend.api.dependencies.users import (
+        get_developer_profile_service,
+        get_user_mng,
+    )
+    from src.main import get_application
+
     app = get_application()
+    previous_overrides = app.dependency_overrides.copy()
+    previous_lifespan = app.router.lifespan_context
     app.router.lifespan_context = on_startup_test
 
     def override_get_db() -> Generator[Session]:
@@ -61,7 +68,10 @@ def api_client(
     app.dependency_overrides[get_storage_manager] = override_get_storage
     app.dependency_overrides[get_storage_type] = override_get_storage_type
 
-    with TestClient(app, raise_server_exceptions=True) as client:
-        yield client
-
-    app.dependency_overrides.clear()
+    try:
+        with TestClient(app, raise_server_exceptions=True) as client:
+            yield client
+    finally:
+        app.dependency_overrides.clear()
+        app.dependency_overrides.update(previous_overrides)
+        app.router.lifespan_context = previous_lifespan
