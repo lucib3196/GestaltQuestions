@@ -12,9 +12,10 @@ from backend.resources.authorizer.authorizer import (
     ResourceAccessPolicy,
     ResourceAuthorizer,
 )
-from backend.resources.authorizer.resolver import DirectResourceAccessResolver
 from backend.resources.models import AccessLevel, Resource, ResourceAccess, ResourceType
 from backend.resources.repository.repositories import ResourceRepository
+from backend.resources.resolvers.direct_access import DirectResourceAccessResolver
+from backend.resources.resolvers.published_access import PublishedResourceAccessResolver
 from backend.resources.types import Actor
 
 
@@ -109,7 +110,7 @@ class InheritedCollectionAccess[ActorT: Actor]:
             .limit(1)
         )
         resource_access = self._session.exec(statement).first()
-        return resource_access.level if resource_access else None
+        return resource_access.access_level if resource_access else None
 
 
 class QuestionAuthorizer(ResourceAuthorizer[DeveloperProfile, QuestionAction]):
@@ -122,7 +123,7 @@ class QuestionAuthorizer(ResourceAuthorizer[DeveloperProfile, QuestionAction]):
     ) -> None:
         """Bind the question policy and resolver."""
         super().__init__(
-            access=DirectResourceAccessResolver(
+            access=PublishedResourceAccessResolver(
                 resources, grants, resource_type=ResourceType.QUESTION
             ),
             policy=QuestionPolicy,

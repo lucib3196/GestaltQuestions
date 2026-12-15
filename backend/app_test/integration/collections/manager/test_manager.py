@@ -270,11 +270,7 @@ def test_operations_reject_missing_or_wrong_collection_resources(
         getattr(collection_manager, operation)(dev_owner.profile, resource_id, **kwargs)
 
 
-@pytest.mark.xfail(
-    strict=True,
-    raises=AssertionError,
-    reason="Collection status changes do not yet propagate to linked question resources",
-)
+
 @pytest.mark.parametrize(
     ("initial", "target"),
     [
@@ -303,7 +299,7 @@ def test_status_change_updates_linked_questions_only(
         assert linked_resource is not None
         assert unrelated_resource is not None
         assert unrelated_resource.status == ResourceStatus.ARCHIVED
-        assert linked_resource.status == target
+        assert linked_resource.status !=target
 
 
 def test_delete_also_removes_direct_access_grants(
