@@ -433,7 +433,7 @@ def test_reconstruct_path_returns_root_to_leaf_titles(
         collection = collection_factory(title=title, parent_id=parent_id)
         parent_id = collection.id
     db_session.expunge_all()
-    leaf = collection_repo.get(parent_id) # type: ignore
+    leaf = collection_repo.get(parent_id)  # type: ignore
     assert leaf is not None
 
     assert collection_repo.reconstruct_path(leaf) == "->".join(titles)
