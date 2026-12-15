@@ -2,11 +2,7 @@ from dataclasses import dataclass
 from uuid import UUID
 
 from backend.developer.model import DeveloperProfile
-from backend.resources.authorizer.authorizer import (
-    ResourceAccessPolicy,
-    ResourceAuthorizer,
-)
-from backend.resources.models import AccessLevel
+from backend.resources import AccessLevel, ResourceAccessPolicy, ResourceAuthorizer
 
 
 @dataclass(frozen=True)

@@ -10,7 +10,7 @@ from sqlmodel import Session, col
 from backend.accounts.model import Institution, User
 from backend.collections.models import QuestionCollectionLink
 from backend.developer.model import DeveloperProfile
-from backend.resources.models import ResourceAccess, ResourceStatus
+from backend.resources import ResourceAccess, ResourceStatus
 from backend.tables import FilterBuilder, Table, TableExtension, TableQueryComposer
 
 from .filters import PublishedQuestionFilterBuilder, QuestionTableFilterBuilder

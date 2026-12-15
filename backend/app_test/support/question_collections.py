@@ -8,7 +8,7 @@ from sqlmodel import Session
 from backend.collections.manager.authorization import CollectionAuthorizer
 from backend.collections.manager.manager import CollectionManager
 from backend.collections.repository.collections import CollectionRepository
-from backend.resources.access.access import AccessManager
+from backend.resources import AccessManager
 from backend.resources.repository.repositories import (
     ResourceAccessRepository,
     ResourceRepository,

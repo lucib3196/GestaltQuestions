@@ -4,7 +4,7 @@ from fastapi import Depends
 
 from backend.api.dependencies.core import SessionDep
 from backend.developer.model import DeveloperProfile
-from backend.resources.access.access import AccessManager
+from backend.resources import AccessManager
 from backend.resources.repository.repositories import (
     ResourceAccessRepository,
     ResourceRepository,

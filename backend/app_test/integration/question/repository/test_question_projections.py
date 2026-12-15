@@ -8,7 +8,7 @@ from app_test.factories.user_factory import MakeUser
 from app_test.support.actors import DeveloperActor
 from backend.accounts import Role, UserRoles, ValidInstitutions
 from backend.question import QuestionNotFound, QuestionRepository
-from backend.resources.models import ResourceStatus
+from backend.resources import ResourceStatus
 from backend.utils import convert_uuid
 
 

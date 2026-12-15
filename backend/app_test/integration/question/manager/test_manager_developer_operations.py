@@ -2,19 +2,18 @@ import json
 from pathlib import PurePosixPath
 
 import pytest
-from backend.developer.questions import DeveloperQuestionService
-from backend.question.access.models import QuestionAccess
 from sqlmodel import select
 
 from backend.authorization import AccessLevel
 from backend.authorization.profiles import ProfileAccessDenied
 from backend.question import Question, QuestionFilter, QuestionUpdate
+from backend.question.manager import QuestionManager
 from backend.storage import FilePayload
 
 
 @pytest.mark.asyncio
 async def test_create_question_with_files(
-    developer_question_service: DeveloperQuestionService,
+    developer_question_service: QuestionManager,
     dev_owner,
     make_question_payload,
 ) -> None:

@@ -20,7 +20,7 @@ from backend.collections.models import (
 )
 from backend.collections.repository.collections import CollectionRepository
 from backend.question import Question
-from backend.resources.access.access import AccessManager
+from backend.resources import AccessManager
 from backend.resources.repository.repositories import (
     ResourceAccessRepository,
     ResourceRepository,

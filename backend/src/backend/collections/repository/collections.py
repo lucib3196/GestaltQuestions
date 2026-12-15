@@ -11,7 +11,7 @@ from backend.collections.models import (
 )
 from backend.question import Question
 from backend.repository import SQLModelRepository
-from backend.resources.models import Resource, ResourceStatus, ResourceType
+from backend.resources import Resource, ResourceStatus, ResourceType
 
 
 class CollectionRepository(SQLModelRepository[Collection, QuestionCollectionUpdate]):

@@ -15,7 +15,7 @@ from backend.collections.models import (
     QuestionCollectionRead,
 )
 from backend.collections.repository.collections import CollectionRepository
-from backend.resources.models import Resource, ResourceStatus, ResourceType
+from backend.resources import Resource, ResourceStatus, ResourceType
 
 
 class CollectionBookmarkService:

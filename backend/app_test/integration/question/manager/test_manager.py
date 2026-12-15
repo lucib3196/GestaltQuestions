@@ -11,9 +11,8 @@ from backend.developer.model import DeveloperProfile
 from backend.question import Question, QuestionRead, QuestionRepository, QuestionUpdate
 from backend.question.manager import QuestionManager
 from backend.question.manager.exceptions import QuestionCreationError
-from backend.question.storage import FileOperationError
+from backend.resources import Resource, ResourceStatus
 from backend.resources.exceptions import ResourceAccessDenied, ResourceNotFound
-from backend.resources.models import Resource, ResourceStatus
 from backend.storage import FilePayload
 from backend.utils import safe_dir_name
 
@@ -31,18 +30,14 @@ def expected_question_path(base_path: str, title: str, qid: UUID) -> str:
     return f"{base_path.rstrip('/')}/questions/{slug}_{str(qid)[:8]}/"
 
 
-async def assert_file_is_unreadable(
+async def assert_file_is_missing(
     question_manager: QuestionManager,
     actor: DeveloperProfile,
     question_id: UUID,
     filename: str,
 ) -> None:
-    try:
-        result = await question_manager.read_file(actor, question_id, filename)
-    except FileOperationError:
-        return
-
-    assert result is None
+    """Require the documented missing-file result instead of accepting any error."""
+    assert await question_manager.read_file(actor, question_id, filename) is None
 
 
 def test_create_question_sets_storage_path(
@@ -156,7 +151,7 @@ async def test_read_write_and_delete_question_file(
     await question_manager.delete_file(question_actor, question.id, filename)
     assert question.id
 
-    await assert_file_is_unreadable(
+    await assert_file_is_missing(
         question_manager, question_actor, question.id, filename
     )
 

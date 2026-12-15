@@ -6,9 +6,8 @@ import pytest
 from app_test.support.authorizers import make_resource_authorizer
 from backend.collections.manager.authorization import CollectionAction, CollectionPolicy
 from backend.question.manager.authorizer import QuestionAction, QuestionPolicy
-from backend.resources.authorizer.authorizer import ResourceAccessPolicy
+from backend.resources import AccessLevel, ResourceAccessPolicy
 from backend.resources.exceptions import ResourceAccessDenied
-from backend.resources.models import AccessLevel
 
 LEVEL_POLICY = ResourceAccessPolicy[AccessLevel](
     view_action=AccessLevel.VIEW,

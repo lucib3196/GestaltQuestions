@@ -6,7 +6,7 @@ from backend.collections.bookmarks import CollectionBookmarkService
 from backend.collections.exceptions import QuestionCollectionNotFoundError
 from backend.collections.manager.manager import CollectionManager
 from backend.collections.models import QuestionCollectionCreate
-from backend.resources.models import ResourceStatus
+from backend.resources import ResourceStatus
 
 
 @pytest.mark.asyncio

@@ -17,7 +17,7 @@ from backend.question.importer import (
 from backend.question.manager.exceptions import DeveloperQuestionServiceError
 from backend.question.manager.manager import QuestionManager
 from backend.question.models import Question, QuestionSourceReference
-from backend.resources.models import ResourceStatus
+from backend.resources import ResourceStatus
 
 
 class QuestionImportService:

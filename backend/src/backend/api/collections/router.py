@@ -24,8 +24,8 @@ from backend.collections.models import (
     QuestionCollectionUpdate,
 )
 from backend.collections.repository.collections import CollectionRepository
+from backend.resources import Resource, ResourceStatus
 from backend.resources.exceptions import ResourceAccessDenied, ResourceNotFound
-from backend.resources.models import Resource, ResourceStatus
 from backend.utils import convert_uuid
 
 from .dependencies import CollectionBookmarkDep, CollectionManagerDep, CollectionRepoDep

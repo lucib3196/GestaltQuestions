@@ -1,13 +1,13 @@
 import pytest
 import pytest_asyncio
-from backend.developer.collections import DeveloperCollectionService
 
 from backend.authorization import AccessLevel
+from backend.collections.manager.manager import CollectionManager
 
 
 @pytest_asyncio.fixture()
 async def collection_question(
-    developer_collection_service: DeveloperCollectionService,
+    developer_collection_service: CollectionManager,
     dev_owner,
     make_question,
 ):

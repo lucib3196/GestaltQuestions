@@ -8,7 +8,7 @@ from pydantic import BaseModel, Field, ValidationInfo, field_validator
 
 from backend.accounts import ValidInstitutions
 from backend.question import QType
-from backend.resources.models import AccessLevel, ResourceStatus
+from backend.resources import AccessLevel, ResourceStatus
 from backend.runtime.model import RuntimeLanguage
 
 EnumMap = dict[str, type[StrEnum]]

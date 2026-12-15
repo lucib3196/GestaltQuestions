@@ -17,15 +17,15 @@ from backend.collections.models import (
     QuestionCollectionUpdate,
 )
 from backend.developer import DeveloperProfile
-from backend.resources.access.access import AccessManager
-from backend.resources.exceptions import ResourceNotFound
-from backend.resources.models import (
+from backend.resources import (
     AccessLevel,
+    AccessManager,
     Resource,
     ResourceAccess,
     ResourceStatus,
     ResourceType,
 )
+from backend.resources.exceptions import ResourceNotFound
 
 
 @pytest.mark.parametrize(

@@ -6,7 +6,7 @@ from app_test.factories.user_factory import MakeUser
 from app_test.support.actors import DeveloperActor
 from backend.accounts import User
 from backend.api.dependencies.users import get_current_user_id
-from backend.resources.models import ResourceStatus
+from backend.resources import ResourceStatus
 
 
 @pytest.mark.asyncio

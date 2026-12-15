@@ -8,7 +8,7 @@ from sqlalchemy import JSON, Column, ForeignKey
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlmodel import Field as SQLField, Relationship, SQLModel
 
-from backend.resources.models import Resource
+from backend.resources import Resource
 
 # =============================================================================
 # Enums and shared fields
