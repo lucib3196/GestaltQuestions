@@ -26,7 +26,6 @@ from app_test.support.developer import (
     developer_profile_service as developer_profile_service,
 )
 from app_test.support.firebase import firebase_app_for_tests as firebase_app_for_tests
-
 from app_test.support.storage import raw_storage as raw_storage
 from app_test.support.user_manager import (
     student_user as student_user,
