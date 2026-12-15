@@ -1,11 +1,11 @@
 import pytest
+
+from backend.authorization import AccessLevel
+from backend.authorization.profiles import ProfileAccessDenied
 from backend.resources.exceptions import (
     ResourceAccessDenied,
     ResourceAccessValidationError,
 )
-
-from backend.authorization import AccessLevel
-from backend.authorization.profiles import ProfileAccessDenied
 
 SHAREABLE_ACCESS_LEVELS = [
     AccessLevel.VIEW,

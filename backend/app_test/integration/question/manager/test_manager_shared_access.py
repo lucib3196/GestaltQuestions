@@ -1,9 +1,9 @@
 from typing import Literal
 
 import pytest
-from backend.question.manager import QuestionManager
 
 from backend.authorization import AccessLevel
+from backend.question.manager import QuestionManager
 from backend.question.models import QuestionUpdate
 from backend.storage import FilePayload
 

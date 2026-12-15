@@ -138,6 +138,6 @@ class CollectionRepository(SQLModelRepository[Collection, QuestionCollectionUpda
             parts.append(current.title)
             if current.parent_id is None:
                 break
-            current = self.get_collection(current.parent_id)
+            current = self.get(current.parent_id)
 
         return "->".join(reversed(parts))
