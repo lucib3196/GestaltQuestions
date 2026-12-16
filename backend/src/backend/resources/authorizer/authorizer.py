@@ -43,17 +43,12 @@ class ResourceAuthorizer[ActorT: Actor, ActionT]:
         self._policy = policy
 
     def require_view(self, actor: ActorT | None, resource: Resource) -> None:
-        """Authorize viewing a resource."""
+        """Allow published details or require explicit view access."""
         if (
             self._policy.allow_published_view
             and resource.status == ResourceStatus.PUBLISHED
         ):
             return
-        if actor is None:
-            raise ResourceAccessDenied(
-                reason=f"{resource.type.value.capitalize()} view access required",
-                resource_id=str(resource.id),
-            )
         self.require_action(actor, resource.id, self._policy.view_action)
 
     def require_edit(self, actor: ActorT, resource: Resource) -> None:
@@ -64,13 +59,21 @@ class ResourceAuthorizer[ActorT: Actor, ActionT]:
         """Authorize deleting a resource."""
         self.require_action(actor, resource.id, self._policy.delete_action)
 
-    def allows_action(self, actor: ActorT, resource_id: UUID, action: ActionT) -> bool:
+    def allows_action(
+        self, actor: ActorT | None, resource_id: UUID, action: ActionT
+    ) -> bool:
+        """Check whether the actor has sufficient resource permissions."""
+        if actor is None:
+            return False
+
         required = self._policy.required_levels[action]
         actual = self._access.resolve_access_level(actor, resource_id)
         return actual is not None and ACCESS_RANK[actual] >= ACCESS_RANK[required]
 
-    def require_action(self, actor: ActorT, resource_id: UUID, action: ActionT) -> None:
-        """Raise when the actor cannot perform the action."""
+    def require_action(
+        self, actor: ActorT | None, resource_id: UUID, action: ActionT
+    ) -> None:
+        """Require sufficient permissions for the requested action."""
         if self.allows_action(actor, resource_id, action):
             return
 
