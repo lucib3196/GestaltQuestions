@@ -12,7 +12,7 @@ from sqlmodel import Session
 from backend.developer.model import DeveloperProfile
 from backend.question import Question, QuestionUpdate
 from backend.question.manager import QuestionManager
-from backend.resources import Resource
+from backend.resources import AccessLevel, Resource
 from backend.storage import FilePayload
 
 READ_OPERATIONS = ("get", "list_files", "read_all_files", "read_file")
@@ -25,6 +25,15 @@ OPERATIONS = (
     "rename_file",
     "upload_files",
 )
+ALLOWED_OPERATIONS = {
+    None: (),
+    AccessLevel.VIEW: READ_OPERATIONS,
+    AccessLevel.EDIT: tuple(
+        operation for operation in OPERATIONS if operation != "delete"
+    ),
+    AccessLevel.FULL: OPERATIONS,
+    AccessLevel.OWNER: OPERATIONS,
+}
 INITIAL_FILES = {"question.html": "<p>Question</p>", "notes.txt": "notes"}
 
 
