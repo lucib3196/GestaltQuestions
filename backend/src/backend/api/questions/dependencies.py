@@ -13,9 +13,15 @@ from backend.question.importer.service import QuestionImportService
 from backend.question.manager import QuestionManager
 from backend.question.manager.authorizer import QuestionAction, QuestionAuthorizer
 from backend.question.repository import QuestionRepository
+from backend.question.resolvers.collection_access import (
+    CollectionQuestionAccessResolver,
+)
+from backend.question.resolvers.question_access import QuestionAccessResolver
 from backend.question.services import QuestionBookmarkService
 from backend.question.storage import QuestionStorage
+from backend.resources import ResourceType
 from backend.resources.exceptions import ResourceAccessDenied
+from backend.resources.resolvers.direct_access import DirectResourceAccessResolver
 from backend.runtime.repository import QuestionRuntimeRepository
 
 
@@ -66,14 +72,39 @@ def get_question_download(
 QuestionDownloadDep = Annotated[QuestionDownload, Depends(get_question_download)]
 
 
+def get_question_access_resolver(
+    session: SessionDep,
+    resources: ResourceRepoDep,
+    grants: ResourceGrantsDep,
+) -> QuestionAccessResolver:
+    """Combine direct and inherited question access for this request."""
+    return QuestionAccessResolver(
+        direct=DirectResourceAccessResolver(
+            resources,
+            grants,
+            resource_type=ResourceType.QUESTION,
+        ),
+        inherited=CollectionQuestionAccessResolver(session),
+    )
+
+
+QuestionAccessResolverDep = Annotated[
+    QuestionAccessResolver,
+    Depends(get_question_access_resolver),
+]
+
+
 def get_question_authorizer(
-    resources: ResourceRepoDep, grants: ResourceGrantsDep
+    access: QuestionAccessResolverDep,
 ) -> QuestionAuthorizer:
-    """Build the question authorizer for this request."""
-    return QuestionAuthorizer(resources, grants)
+    """Bind the question policy to the request's access resolver."""
+    return QuestionAuthorizer(access)
 
 
-QuestionAuthorizerDep = Annotated[QuestionAuthorizer, Depends(get_question_authorizer)]
+QuestionAuthorizerDep = Annotated[
+    QuestionAuthorizer,
+    Depends(get_question_authorizer),
+]
 
 
 def get_question_manager(
