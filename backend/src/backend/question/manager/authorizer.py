@@ -17,7 +17,7 @@ from backend.resources import (
 )
 from backend.resources.authorizer.authorizer import ACCESS_RANK
 from backend.resources.repository.repositories import ResourceRepository
-from backend.resources.resolvers.published_access import PublishedResourceAccessResolver
+from backend.resources.resolvers.direct_access import DirectResourceAccessResolver
 from backend.resources.types import Actor
 
 
@@ -68,7 +68,7 @@ class InheritedCollectionAccess[ActorT: Actor]:
     ) -> None:
         self._session = session
         self._resources = resources
-        self._direct = PublishedResourceAccessResolver(
+        self._direct = DirectResourceAccessResolver(
             resources, grants, resource_type=ResourceType.QUESTION
         )
 

@@ -19,6 +19,7 @@ from backend.collections.models import QuestionCollectionCreate
 from backend.developer.model import DeveloperProfile
 from backend.question import Question
 from backend.question.manager import QuestionManager
+from backend.question.manager.authorizer import QuestionAction, QuestionAuthorizer
 from backend.resources import (
     AccessLevel,
     AccessManager,
@@ -67,7 +68,7 @@ async def test_access_controls_question_operations(
         question_manager, db_session, manager_actor, question_id
     )
     allowed = operation in ALLOWED_OPERATIONS[level] or (
-        status == ResourceStatus.PUBLISHED and operation in READ_OPERATIONS
+        status == ResourceStatus.PUBLISHED and operation == "get"
     )
 
     if allowed:
@@ -101,17 +102,18 @@ async def test_access_controls_question_operations(
 async def test_anonymous_question_reads_follow_question_status(
     question_manager: QuestionManager,
     db_session: Session,
+    monkeypatch: pytest.MonkeyPatch,
     managed_question: tuple[Resource, Question],
     manager_actor: DeveloperProfile,
     operation: str,
     status: ResourceStatus,
 ) -> None:
-    """Published questions allow anonymous reads; other statuses require access."""
+    """Only published details are available without a developer profile."""
     _, question = managed_question
     question_id, storage_path = question.id, question.storage_path
     assert storage_path is not None
     question_manager.edit(manager_actor, question_id, status=status)
-    if status == ResourceStatus.PUBLISHED:
+    if status == ResourceStatus.PUBLISHED and operation == "get":
         result = await run_operation(question_manager, operation, None, question_id)
         await assert_success(
             question_manager,
@@ -123,7 +125,10 @@ async def test_anonymous_question_reads_follow_question_status(
             result,
         )
     else:
-        with pytest.raises(ResourceAccessDenied):
+        with (
+            forbid_storage_access(question_manager, monkeypatch),
+            pytest.raises(ResourceAccessDenied),
+        ):
             await run_operation(question_manager, operation, None, question_id)
 
 
@@ -337,8 +342,31 @@ async def test_access_uses_the_strongest_remaining_collection_grant(
         await run_operation(question_manager, "edit", dev_other.profile, question_id)
 
 
-@pytest.mark.asyncio
-async def test_unpublishing_question_removes_public_access_immediately(
+@pytest.mark.parametrize("action", [QuestionAction.COPY, QuestionAction.DOWNLOAD])
+def test_published_question_requires_grant_for_source_operations(
+    question_auth: QuestionAuthorizer,
+    question_manager: QuestionManager,
+    managed_question: tuple[Resource, Question],
+    manager_actor: DeveloperProfile,
+    dev_other: DeveloperActor,
+    resource_grants: AccessManager[DeveloperProfile],
+    action: QuestionAction,
+) -> None:
+    """Publication alone cannot authorize copying or the shared download action."""
+    _, question = managed_question
+    question_manager.edit(manager_actor, question.id, status=ResourceStatus.PUBLISHED)
+
+    for actor in (None, dev_other.profile):
+        with pytest.raises(ResourceAccessDenied):
+            question_auth.require_action(actor, question.id, action)
+
+    resource_grants.create(
+        manager_actor, dev_other.profile, question.id, AccessLevel.VIEW
+    )
+    question_auth.require_action(dev_other.profile, question.id, action)
+
+
+def test_unpublishing_question_removes_public_access_immediately(
     question_manager: QuestionManager,
     managed_question: tuple[Resource, Question],
     manager_actor: DeveloperProfile,
@@ -349,19 +377,12 @@ async def test_unpublishing_question_removes_public_access_immediately(
     question_id = question.id
     question_manager.edit(manager_actor, question_id, status=ResourceStatus.PUBLISHED)
     assert question_manager.get(None, question_id)[1].id == question_id
-    assert (
-        await question_manager.read_file(
-            dev_other.profile, question_id, "question.html"
-        )
-        == b"<p>Question</p>"
-    )
+    assert question_manager.get(dev_other.profile, question_id)[1].id == question_id
     question_manager.edit(manager_actor, question_id, status=ResourceStatus.DRAFT)
     with pytest.raises(ResourceAccessDenied):
         question_manager.get(None, question_id)
     with pytest.raises(ResourceAccessDenied):
-        await question_manager.read_file(
-            dev_other.profile, question_id, "question.html"
-        )
+        question_manager.get(dev_other.profile, question_id)
 
 
 @pytest.mark.asyncio
