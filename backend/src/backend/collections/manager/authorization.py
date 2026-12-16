@@ -9,7 +9,7 @@ from backend.resources import (
     ResourceType,
 )
 from backend.resources.repository.repositories import ResourceRepository
-from backend.resources.resolvers.published_access import PublishedResourceAccessResolver
+from backend.resources.resolvers.direct_access import DirectResourceAccessResolver
 
 
 class CollectionAction(StrEnum):
@@ -42,16 +42,16 @@ CollectionPolicy = ResourceAccessPolicy[CollectionAction](
 
 
 class CollectionAuthorizer(ResourceAuthorizer[DeveloperProfile, CollectionAction]):
-    """Authorize collection actions using the collection access policy."""
+    """Authorize collection operations using ownership and direct grants."""
 
     def __init__(
         self,
         resources: ResourceRepository,
         grants: AccessManager[DeveloperProfile],
     ) -> None:
-        """Bind the collection policy and resolver."""
+        """Bind the collection policy and direct access resolver."""
         super().__init__(
-            access=PublishedResourceAccessResolver(
+            access=DirectResourceAccessResolver(
                 resources, grants, resource_type=ResourceType.COLLECTION
             ),
             policy=CollectionPolicy,

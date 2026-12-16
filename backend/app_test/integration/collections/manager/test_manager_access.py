@@ -236,10 +236,10 @@ def test_published_collection_remains_read_only_without_grant(
         )
 
 
-def test_published_collection_questions_are_readable_without_grant(
+@pytest.mark.usefixtures("linked_question")
+def test_published_collection_requires_grant_to_list_full_question_records(
     collection_manager: CollectionManager,
     owned_collection: Collection,
-    linked_question: Question,
     dev_owner: DeveloperActor,
     dev_other: DeveloperActor,
 ) -> None:
@@ -247,8 +247,7 @@ def test_published_collection_questions_are_readable_without_grant(
         dev_owner.profile, owned_collection.id, status=ResourceStatus.PUBLISHED
     )
 
-    questions = collection_manager.get_questions_in_collection(
-        dev_other.profile, owned_collection.id
-    )
-
-    assert [question.id for question in questions] == [linked_question.id]
+    with pytest.raises(ResourceAccessDenied, match="Requires view access"):
+        collection_manager.get_questions_in_collection(
+            dev_other.profile, owned_collection.id
+        )
