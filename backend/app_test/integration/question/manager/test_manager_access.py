@@ -152,7 +152,12 @@ def share_collection(
 @pytest.mark.asyncio
 @pytest.mark.parametrize("operation", OPERATIONS)
 @pytest.mark.parametrize(
-    "level", [AccessLevel.VIEW, AccessLevel.EDIT, AccessLevel.FULL]
+    ("level", "expected_level"),
+    [
+        (AccessLevel.VIEW, AccessLevel.VIEW),
+        (AccessLevel.EDIT, AccessLevel.EDIT),
+        (AccessLevel.FULL, AccessLevel.EDIT),
+    ],
 )
 async def test_collection_grant_cascades_without_question_grant_rows(
     question_manager: QuestionManager,
@@ -164,6 +169,7 @@ async def test_collection_grant_cascades_without_question_grant_rows(
     dev_other: DeveloperActor,
     operation: str,
     level: AccessLevel,
+    expected_level: AccessLevel,
 ) -> None:
     """Resolve collection permissions dynamically for each linked question."""
     _, question = managed_question
@@ -180,7 +186,7 @@ async def test_collection_grant_cascades_without_question_grant_rows(
     before = await capture_state(
         question_manager, db_session, manager_actor, question_id
     )
-    if operation in ALLOWED_OPERATIONS[level]:
+    if operation in ALLOWED_OPERATIONS[expected_level]:
         result = await run_operation(
             question_manager, operation, dev_other.profile, question_id
         )
@@ -387,7 +393,7 @@ def test_unpublishing_question_removes_public_access_immediately(
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize("operation", OPERATIONS)
-async def test_collection_owner_can_only_read_another_owners_question(
+async def test_collection_owner_can_edit_contributed_question(
     question_manager: QuestionManager,
     collection_manager: CollectionManager,
     resource_grants: AccessManager[DeveloperProfile],
@@ -398,7 +404,7 @@ async def test_collection_owner_can_only_read_another_owners_question(
     dev_other: DeveloperActor,
     operation: str,
 ) -> None:
-    """Collection ownership supplies VIEW without changing question ownership."""
+    """Collection ownership supplies EDIT without changing question ownership."""
     _, question = managed_question
     question_id, storage_path = question.id, question.storage_path
     assert storage_path is not None
@@ -413,7 +419,7 @@ async def test_collection_owner_can_only_read_another_owners_question(
         question_manager, db_session, manager_actor, question_id
     )
 
-    if operation in READ_OPERATIONS:
+    if operation in ALLOWED_OPERATIONS[AccessLevel.EDIT]:
         result = await run_operation(
             question_manager, operation, dev_other.profile, question_id
         )
