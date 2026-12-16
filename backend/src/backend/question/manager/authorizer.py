@@ -1,24 +1,8 @@
 from enum import StrEnum
-from uuid import UUID
 
-from sqlalchemy import case
-from sqlmodel import Session, col, select
-
-from backend.collections.models import QuestionCollectionLink
 from backend.developer.model import DeveloperProfile
-from backend.resources import (
-    AccessLevel,
-    AccessManager,
-    Resource,
-    ResourceAccess,
-    ResourceAccessPolicy,
-    ResourceAuthorizer,
-    ResourceType,
-)
-from backend.resources.authorizer.authorizer import ACCESS_RANK
-from backend.resources.repository.repositories import ResourceRepository
-from backend.resources.resolvers.direct_access import DirectResourceAccessResolver
-from backend.resources.types import Actor
+from backend.resources import AccessLevel, ResourceAccessPolicy, ResourceAuthorizer
+from backend.resources.authorizer.authorizer import AccessLevelResolver
 
 
 class QuestionAction(StrEnum):
@@ -59,67 +43,14 @@ QuestionPolicy = ResourceAccessPolicy[QuestionAction](
 )
 
 
-class InheritedCollectionAccess[ActorT: Actor]:
-    def __init__(
-        self,
-        session: Session,
-        resources: ResourceRepository,
-        grants: AccessManager[ActorT],
-    ) -> None:
-        self._session = session
-        self._resources = resources
-        self._direct = DirectResourceAccessResolver(
-            resources, grants, resource_type=ResourceType.QUESTION
-        )
-
-    def resolve_access_level(
-        self, actor: ActorT, resource_id: UUID
-    ) -> AccessLevel | None:
-        question = self._resources.get(resource_id)
-        if question is None or question.type != ResourceType.QUESTION:
-            return None
-        direct = self._direct.resolve_access_level(actor, resource_id)
-        collection_grant = self._collection_access(actor, resource_id)
-        # Returns the highest either direct or based on collection
-        return max(
-            (level for level in (direct, collection_grant) if level is not None),
-            key=ACCESS_RANK.__getitem__,
-            default=None,
-        )
-
-    def _collection_access(
-        self, actor: ActorT, question_id: UUID
-    ) -> AccessLevel | None:
-        """Return the actor's strongest matching collection grant."""
-        level = col(ResourceAccess.access_level)
-        statement = (
-            select(ResourceAccess)
-            .join(Resource, col(ResourceAccess.resource_id) == col(Resource.id))
-            .join(
-                QuestionCollectionLink,
-                col(QuestionCollectionLink.collection_id) == col(Resource.id),
-            )
-            .where(
-                col(Resource.type) == ResourceType.COLLECTION,
-                col(QuestionCollectionLink.question_id) == question_id,
-                col(ResourceAccess.granted_to_id) == actor.id,
-                level.in_((AccessLevel.EDIT, AccessLevel.FULL)),
-            )
-            .order_by(
-                case((level == AccessLevel.FULL, 0), else_=1),
-                col(ResourceAccess.resource_id),
-            )
-            .limit(1)
-        )
-        resource_access = self._session.exec(statement).first()
-        return resource_access.access_level if resource_access else None
-
-
 class QuestionAuthorizer(ResourceAuthorizer[DeveloperProfile, QuestionAction]):
     """Authorize question actions using the question access policy."""
 
-    def __init__(self, access: InheritedCollectionAccess[DeveloperProfile]) -> None:
-        """Bind the question policy and resolver."""
+    def __init__(
+        self,
+        access: AccessLevelResolver[DeveloperProfile],
+    ) -> None:
+        """Bind the question policy and permission resolver."""
         super().__init__(
             access=access,
             policy=QuestionPolicy,

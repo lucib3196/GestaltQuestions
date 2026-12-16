@@ -21,16 +21,18 @@ from backend.collections.repository.collections import CollectionRepository
 from backend.developer.model import DeveloperProfile
 from backend.question import Question, QuestionRepository
 from backend.question.manager import QuestionManager
-from backend.question.manager.authorizer import (
-    InheritedCollectionAccess,
-    QuestionAuthorizer,
+from backend.question.manager.authorizer import QuestionAuthorizer
+from backend.question.resolvers.collection_access import (
+    CollectionQuestionAccessResolver,
 )
+from backend.question.resolvers.question_access import QuestionAccessResolver
 from backend.question.storage import QuestionStorage
-from backend.resources import AccessManager, Resource
+from backend.resources import AccessManager, Resource, ResourceType
 from backend.resources.repository.repositories import (
     ResourceAccessRepository,
     ResourceRepository,
 )
+from backend.resources.resolvers.direct_access import DirectResourceAccessResolver
 from backend.storage import FilePayload, Storage
 
 
@@ -51,10 +53,23 @@ def question_file_service(
 
 
 @pytest.fixture
-def question_auth(db_session) -> QuestionAuthorizer:
+def question_auth(
+    db_session: Session,
+    resource_grants: AccessManager[DeveloperProfile],
+) -> QuestionAuthorizer:
+    """Build the question authorizer with both permission sources."""
     resources = ResourceRepository(db_session)
-    grants = AccessManager(db_session, ResourceAccessRepository(db_session))
-    access = InheritedCollectionAccess(db_session, resources, grants)
+
+    direct = DirectResourceAccessResolver(
+        resources,
+        resource_grants,
+        resource_type=ResourceType.QUESTION,
+    )
+    inherited = CollectionQuestionAccessResolver(db_session)
+    access = QuestionAccessResolver(
+        direct=direct,
+        inherited=inherited,
+    )
     return QuestionAuthorizer(access)
 
 
