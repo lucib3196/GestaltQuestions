@@ -8,8 +8,8 @@ from sqlmodel import select
 
 from backend.developer import DeveloperProfile
 from backend.question import QType, Question, QuestionCreate, QuestionType, Topic
-from backend.resources.models import Resource, ResourceStatus, ResourceType
-from backend.storage import FileData
+from backend.resources import Resource, ResourceStatus, ResourceType
+from backend.storage import FilePayload
 
 
 class MakeQuestion(Protocol):
@@ -90,7 +90,7 @@ def make_question(db_session) -> MakeQuestion:
 @dataclass(frozen=True)
 class QuestionPayload:
     question: QuestionCreate
-    files: list[FileData] | None
+    files: list[FilePayload] | None
 
 
 class MakeQuestionPayload(Protocol):
@@ -108,16 +108,16 @@ def make_question_payload() -> MakeQuestionPayload:
             "topics": ["math"],
             **overrides.pop("question", {}),
         }
-        path = Path("app_test/assets/image.jpg").resolve()
+        path = Path(__file__).resolve().parents[1] / "assets" / "image.jpg"
         with open(path, "rb") as image_file:
             encoded = base64.b64encode(image_file.read()).decode("utf-8")
         files = overrides.pop(
             "files",
             [
-                FileData(filename="question.html", content="<p>Question</p>"),
-                FileData(filename="solution.html", content="<p>Solution</p>"),
-                FileData(filename="meta.json", content={"difficulty": "easy"}),
-                FileData(filename="image.png", content=encoded),
+                FilePayload(filename="question.html", content="<p>Question</p>"),
+                FilePayload(filename="solution.html", content="<p>Solution</p>"),
+                FilePayload(filename="meta.json", content={"difficulty": "easy"}),
+                FilePayload(filename="image.png", content=encoded),
             ],
         )
 

@@ -7,7 +7,6 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlmodel import Session
 
 from backend.developer.profiles import DeveloperProfileService
-from backend.question import Status
 from backend.question.importer import (
     MissingQuestionMetadataError,
     QuestionImporter,
@@ -18,6 +17,7 @@ from backend.question.importer import (
 from backend.question.manager.exceptions import DeveloperQuestionServiceError
 from backend.question.manager.manager import QuestionManager
 from backend.question.models import Question, QuestionSourceReference
+from backend.resources import ResourceStatus
 
 
 class QuestionImportService:
@@ -36,7 +36,7 @@ class QuestionImportService:
         user_id: UUID,
         importer: QuestionImporter,
         source: Any,
-        status: Status | None = Status.DRAFT,
+        status: ResourceStatus | None = ResourceStatus.DRAFT,
     ) -> Question:
         question: Question | None = None
         try:
@@ -88,7 +88,7 @@ class QuestionImportService:
         self,
         user_id: UUID,
         content: bytes,
-        status: Status | None = Status.DRAFT,
+        status: ResourceStatus | None = ResourceStatus.DRAFT,
     ) -> Question:
         """Import one question package from raw ZIP archive bytes."""
         return await self.import_question(

@@ -1,10 +1,10 @@
 import { DropDown } from "../../../components/DropDown";
-import type { FileData } from "../../../types/fileTypes";
+import type { FilePayload } from "../../../types/fileTypes";
 
 type FileDropDownProps = {
-  files: FileData[];
-  activeFile: FileData;
-  setActive: (file: FileData) => void;
+  files: FilePayload[];
+  activeFile: FilePayload;
+  setActive: (file: FilePayload) => void;
 };
 
 export default function FileDropDown({

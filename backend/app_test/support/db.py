@@ -6,10 +6,10 @@ import pytest_asyncio
 from sqlalchemy.engine import Engine
 from sqlmodel import Session, SQLModel, create_engine
 
-from backend.accounts import InstitutionDB, UserDB
+from backend.accounts import InstitutionDB
 from backend.authorization.roles.repository import RoleDB
 from backend.chat.model import Message, Thread  # noqa: F401
-from backend.core.logging import in_test_ctx, logger
+from backend.core.logging import in_test_ctx
 from backend.question.repository import QuestionTypeRepository, seed_question_types
 
 
@@ -22,22 +22,19 @@ def test_engine(tmp_path: Path) -> Generator[Engine]:
         connect_args={"check_same_thread": False},
     )
     SQLModel.metadata.create_all(engine)
-    yield engine
-    engine.dispose()
+    try:
+        yield engine
+    finally:
+        engine.dispose()
 
 
 @pytest.fixture(scope="function")
 def db_session(test_engine: Engine) -> Generator[Session]:
     with Session(test_engine, expire_on_commit=False) as session:
-        yield session
-        session.rollback()
-
-
-@pytest.fixture(autouse=True)
-def _clean_db(db_session: Session, test_engine: Engine) -> None:  # noqa: ARG001
-    logger.debug("Cleaning Database")
-    SQLModel.metadata.drop_all(test_engine)
-    SQLModel.metadata.create_all(test_engine)
+        try:
+            yield session
+        finally:
+            session.rollback()
 
 
 @pytest.fixture(autouse=True)
@@ -58,7 +55,7 @@ def institution_db(db_session: Session) -> InstitutionDB:
     return InstitutionDB(db_session)
 
 
-@pytest_asyncio.fixture(autouse=True)
+@pytest_asyncio.fixture
 async def seed_institution(institution_db: InstitutionDB) -> None:
     await institution_db.seed_institution()
 
@@ -68,11 +65,6 @@ def role_db(db_session: Session) -> RoleDB:
     return RoleDB(db_session)
 
 
-@pytest_asyncio.fixture(autouse=True)
+@pytest_asyncio.fixture
 async def seed_roles(role_db: RoleDB) -> None:
     await role_db.seed_roles()
-
-
-@pytest.fixture
-def user_db(db_session: Session) -> UserDB:
-    return UserDB(db_session)

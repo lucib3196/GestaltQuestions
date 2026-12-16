@@ -15,8 +15,8 @@ from backend.question.manager.authorizer import QuestionAction, QuestionAuthoriz
 from backend.question.repository import QuestionRepository
 from backend.question.services import QuestionBookmarkService
 from backend.question.storage import QuestionStorage
-from backend.question_runtime.repository import QuestionRuntimeRepository
 from backend.resources.exceptions import ResourceAccessDenied
+from backend.runtime.repository import QuestionRuntimeRepository
 
 
 def get_question_repository(session: SessionDep) -> QuestionRepository:

@@ -2,11 +2,11 @@ import { useEffect, useState } from "react";
 
 import { useAuth } from "../../services/Auth";
 import DeveloperQuestionsApi from "../../services/DeveloperQuestions/api";
-import type { FileData } from "../../types/fileTypes";
+import type { FilePayload } from "../../types/fileTypes";
 
 export function useQuestionFileData(qid: string, refreshKey = 0) {
   const { user } = useAuth();
-  const [fileData, setFileData] = useState<FileData[]>([]);
+  const [fileData, setFileData] = useState<FilePayload[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 

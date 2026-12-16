@@ -4,15 +4,15 @@ import json
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
-    from backend.storage.schema import FileData
+    from backend.storage.schema import FilePayload
 
 
-def prepare_file_uploads(file_data: list[FileData]):
+def prepare_file_uploads(file_data: list[FilePayload]):
     """
-    Convert a list of FileData objects into tuples compatible with FastAPI's
+    Convert a list of FilePayload objects into tuples compatible with FastAPI's
     `files` parameter in `TestClient.post`.
 
-    Each FileData is transformed into:
+    Each FilePayload is transformed into:
         ("files", (filename, content, content_type))
 
     - Dict content → JSON string with "application/json"
@@ -20,7 +20,7 @@ def prepare_file_uploads(file_data: list[FileData]):
     - String content → plain text with "text/plain"
 
     Args:
-        file_data (List[FileData]): List of FileData objects.
+        file_data (List[FilePayload]): List of FilePayload objects.
 
     Returns:
         list[tuple[str, tuple[str, Any, str]]]: Upload-ready tuples.

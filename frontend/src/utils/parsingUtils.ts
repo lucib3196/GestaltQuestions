@@ -1,4 +1,4 @@
-import { type FileData } from "../types/fileTypes";
+import { type FilePayload } from "../types/fileTypes";
 
 const IMAGE_EXTENSIONS = new Set([
   "apng",
@@ -53,7 +53,7 @@ function maybeDecodeDoubleEncodedBase64(payload: string): string {
   return looksLikeBase64(decodedNormalized) ? decodedNormalized : normalized;
 }
 
-function inferImageMimeType(f: FileData): string | null {
+function inferImageMimeType(f: FilePayload): string | null {
   const mime = f.mime_type?.toLowerCase().trim();
   if (mime?.startsWith(IMAGE_MIME_PREFIX)) return mime;
 
@@ -101,7 +101,7 @@ export function isImageExt(filename: string): boolean {
   return !!ext && IMAGE_EXTENSIONS.has(ext);
 }
 
-export function getImageBase64FileData(f: FileData): string | null {
+export function getImageBase64FileData(f: FilePayload): string | null {
   if (!f.content) return null;
 
   const rawContent = f.content.trim();

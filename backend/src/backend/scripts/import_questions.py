@@ -18,7 +18,6 @@ from backend.api.dependencies.storage import get_storage_manager
 from backend.core.firebase import initialize_firebase_app
 from backend.database.config import engine
 from backend.developer.profiles import DeveloperProfileService
-from backend.question import Status
 from backend.question.importer import (
     DriveQuestionImporter,
     DriveQuestionPackageDiscoverer,
@@ -28,7 +27,7 @@ from backend.question.importer.local_importer import LocalQuestionImporter
 from backend.question.manager import QuestionManager
 from backend.question.repository import QuestionRepository
 from backend.question.storage import QuestionStorage
-from backend.resources.access.access import AccessManager
+from backend.resources import AccessManager, ResourceStatus
 from backend.resources.repository.repositories import (
     ResourceAccessRepository,
     ResourceRepository,
@@ -107,7 +106,7 @@ async def main() -> None:
                     user_id=args.user_id,
                     importer=importer,
                     source=package,
-                    status=Status.PUBLISHED,
+                    status=ResourceStatus.PUBLISHED,
                 )
                 print(f"Imported {question.id}: {question.title}")
             except Exception as e:

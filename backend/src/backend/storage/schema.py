@@ -5,14 +5,16 @@ from fastapi import UploadFile
 from pydantic import BaseModel
 
 
-class FileData(BaseModel):
+class FilePayload(BaseModel):
+    """Carry a file name, content, and MIME type between modules."""
+
     filename: str
     content: dict | str | Any | bytes
     mime_type: str = "application/octet-stream"
 
 
 class FilesData(BaseModel):
-    files: list[FileData]
+    files: list[FilePayload]
 
 
 class SuccessFileServiceResponse(BaseModel):
@@ -21,4 +23,4 @@ class SuccessFileServiceResponse(BaseModel):
     path: str
 
 
-FILE = str | UploadFile | FileData
+FILE = str | UploadFile | FilePayload

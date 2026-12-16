@@ -3,7 +3,7 @@ from pathlib import Path
 from typing import Any
 
 from backend.question.models import QuestionInfo
-from backend.storage import FileData
+from backend.storage import FilePayload
 from backend.storage.filedata import normalize_filedata
 
 from .importer import QuestionImporter
@@ -29,7 +29,7 @@ class LocalQuestionImporter(QuestionImporter[LocalQuestionPackage, Path]):
             source_type=self.source_type,
         )
 
-    def convert_to_filedata(self, file: Path) -> FileData:
+    def convert_to_filedata(self, file: Path) -> FilePayload:
         content = Path(file).read_bytes()
         return normalize_filedata(
             filename=file.name, content=content, verify_image=self.verify_image
