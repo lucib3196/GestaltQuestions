@@ -5,7 +5,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from starlette import status
 
 from backend.api.collections.dependencies import CollectionManagerDep
-from backend.api.collections.router import collection_http_errors
+from backend.api.collections.http_errors import collection_http_errors
 from backend.api.dependencies.core import SessionDep
 from backend.api.dependencies.users import DeveloperActorDep, DeveloperReaderDep
 from backend.question.tables import QuestionTables

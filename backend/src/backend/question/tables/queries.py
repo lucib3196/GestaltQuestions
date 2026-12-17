@@ -2,7 +2,7 @@ from collections.abc import Callable, Sequence
 from functools import partial
 from uuid import UUID
 
-from sqlalchemy import func, select
+from sqlalchemy import and_, func, select
 from sqlalchemy.orm import aliased
 from sqlalchemy.sql import ColumnElement, Select, Subquery
 from sqlmodel import Session, col
@@ -95,14 +95,19 @@ class QuestionTables:
     def shared_by_me(
         self, actor_id: UUID, params: QuestionSearchParams | None = None
     ) -> Sequence[SharedByMeQuestionTableRow]:
-        """Search questions with a direct grant made by the developer."""
+        """Search questions the developer shared and can still view."""
         return self._search(
             SharedByMeQuestionTableRow,
             params or QuestionSearchParams(),
             QuestionTableFilterBuilder,
             partial(
                 shared_questions,
-                matches=col(ResourceAccess.granted_by_id) == actor_id,
+                matches=and_(
+                    col(ResourceAccess.granted_by_id) == actor_id,
+                    col(ResourceAccess.resource_id).in_(
+                        QuestionVisibility.visible_ids(actor_id)
+                    ),
+                ),
                 dialect=self._dialect,
             ),
         )
