@@ -21,7 +21,7 @@ from backend.question.services import QuestionBookmarkService
 from backend.question.storage import QuestionStorage
 from backend.resources import ResourceType
 from backend.resources.exceptions import ResourceAccessDenied
-from backend.resources.resolvers.direct_access import DirectResourceAccessResolver
+from backend.resources.providers.direct_access import DirectLevelProvider
 from backend.runtime.repository import QuestionRuntimeRepository
 
 
@@ -79,7 +79,7 @@ def get_question_access_resolver(
 ) -> QuestionAccessResolver:
     """Combine direct and inherited question access for this request."""
     return QuestionAccessResolver(
-        direct=DirectResourceAccessResolver(
+        direct=DirectLevelProvider(
             resources,
             grants,
             resource_type=ResourceType.QUESTION,

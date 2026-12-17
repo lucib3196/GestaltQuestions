@@ -28,11 +28,11 @@ from backend.question.resolvers.collection_access import (
 from backend.question.resolvers.question_access import QuestionAccessResolver
 from backend.question.storage import QuestionStorage
 from backend.resources import AccessManager, Resource, ResourceType
+from backend.resources.providers.direct_access import DirectLevelProvider
 from backend.resources.repository.repositories import (
     ResourceAccessRepository,
     ResourceRepository,
 )
-from backend.resources.resolvers.direct_access import DirectResourceAccessResolver
 from backend.storage import FilePayload, Storage
 
 
@@ -60,7 +60,7 @@ def question_auth(
     """Build the question authorizer with both permission sources."""
     resources = ResourceRepository(db_session)
 
-    direct = DirectResourceAccessResolver(
+    direct = DirectLevelProvider(
         resources,
         resource_grants,
         resource_type=ResourceType.QUESTION,

@@ -2,7 +2,7 @@ from enum import StrEnum
 
 from backend.developer.model import DeveloperProfile
 from backend.resources import AccessLevel, ResourceAccessPolicy, ResourceAuthorizer
-from backend.resources.authorizer.authorizer import AccessLevelResolver
+from backend.resources.access.authorizer import AccessLevelResolver
 
 
 class QuestionAction(StrEnum):

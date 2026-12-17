@@ -9,7 +9,7 @@ from sqlmodel.sql.expression import Select
 from backend.collections.models import QuestionCollectionLink
 from backend.developer.model import DeveloperProfile
 from backend.resources import AccessLevel, Resource, ResourceAccess, ResourceType
-from backend.resources.authorizer.authorizer import ACCESS_RANK
+from backend.resources.access.authorizer import ACCESS_RANK
 
 
 class CollectionInheritancePolicy:
