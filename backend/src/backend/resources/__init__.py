@@ -2,7 +2,11 @@
 
 from backend.resources.access.authorizer import ResourceAuthorizer
 from backend.resources.access.grants import ResourceGrantManager
-from backend.resources.access.policy import ResourceAccessPolicy, ResourceAction
+from backend.resources.access.policy import (
+    CustomResourceAction,
+    ResourceAccessPolicy,
+    ResourceAction,
+)
 from backend.resources.manager import ResourceManager
 from backend.resources.models import (
     AccessLevel,
@@ -16,6 +20,7 @@ from backend.resources.providers import AccessLevelProvider, DirectAccessProvide
 __all__ = [
     "AccessLevel",
     "AccessLevelProvider",
+    "CustomResourceAction",
     "DirectAccessProvider",
     "Resource",
     "ResourceAccess",

@@ -9,42 +9,55 @@ from backend.collections.manager.authorization import CollectionAction, Collecti
 from backend.question.manager.authorizer import QuestionAction, QuestionPolicy
 from backend.resources import (
     AccessLevel,
-    Resource,
+    AccessLevelProvider,
+    CustomResourceAction,
     ResourceAccessPolicy,
+    ResourceAction,
     ResourceAuthorizer,
-    ResourceStatus,
-    ResourceType,
 )
 from backend.resources.exceptions import ResourceAccessDenied
 
-LEVEL_POLICY = ResourceAccessPolicy[AccessLevel](
-    view_action=AccessLevel.VIEW,
-    edit_action=AccessLevel.EDIT,
-    delete_action=AccessLevel.FULL,
-    required_levels={level: level for level in AccessLevel},
+
+class ThresholdAction(CustomResourceAction):
+    """Exercise each possible permission threshold."""
+
+    INSPECT = "inspect"
+    REVISE = "revise"
+    EXPORT = "export"
+    TRANSFER = "transfer"
+
+
+LEVEL_POLICY = ResourceAccessPolicy[ThresholdAction](
+    action_type=ThresholdAction,
+    actions={
+        ThresholdAction.INSPECT: AccessLevel.VIEW,
+        ThresholdAction.REVISE: AccessLevel.EDIT,
+        ThresholdAction.EXPORT: AccessLevel.FULL,
+        ThresholdAction.TRANSFER: AccessLevel.OWNER,
+    },
 )
 
 
 @pytest.mark.parametrize(
     ("actual", "minimum", "allowed"),
     [
-        (None, AccessLevel.VIEW, False),
-        (AccessLevel.VIEW, AccessLevel.VIEW, True),
-        (AccessLevel.VIEW, AccessLevel.EDIT, False),
-        (AccessLevel.EDIT, AccessLevel.VIEW, True),
-        (AccessLevel.FULL, AccessLevel.OWNER, False),
-        (AccessLevel.OWNER, AccessLevel.FULL, True),
+        (None, ThresholdAction.INSPECT, False),
+        (AccessLevel.VIEW, ThresholdAction.INSPECT, True),
+        (AccessLevel.VIEW, ThresholdAction.REVISE, False),
+        (AccessLevel.EDIT, ThresholdAction.INSPECT, True),
+        (AccessLevel.FULL, ThresholdAction.TRANSFER, False),
+        (AccessLevel.OWNER, ThresholdAction.EXPORT, True),
     ],
 )
 def test_allows_compares_effective_and_required_levels(
     actual: AccessLevel | None,
-    minimum: AccessLevel,
+    minimum: ThresholdAction,
     allowed: bool,
 ) -> None:
     actor = SimpleNamespace(id=uuid4())
     authorizer = make_resource_authorizer(actual, LEVEL_POLICY)
 
-    assert authorizer.allows_action(actor, uuid4(), minimum) is allowed
+    assert authorizer.allows(actor, uuid4(), minimum) is allowed
 
 
 def test_require_action_uses_the_supplied_policy() -> None:
@@ -53,32 +66,40 @@ def test_require_action_uses_the_supplied_policy() -> None:
     collection_authorizer = make_resource_authorizer(AccessLevel.EDIT, CollectionPolicy)
     resource_id = uuid4()
 
-    question_authorizer.require_action(actor, resource_id, QuestionAction.UPDATE)
+    question_authorizer.require(actor, resource_id, ResourceAction.UPDATE)
 
     with pytest.raises(ResourceAccessDenied, match="Requires full access"):
-        collection_authorizer.require_action(
-            actor, resource_id, CollectionAction.UPDATE
-        )
+        collection_authorizer.require(actor, resource_id, ResourceAction.UPDATE)
+
+
+def test_standard_and_custom_actions_use_the_correct_policy() -> None:
+    """Keep shared operations separate from each subtype's permissions."""
+    assert QuestionPolicy.action_type is QuestionAction
+    assert CollectionPolicy.action_type is CollectionAction
+    assert QuestionPolicy.required_level(ResourceAction.DELETE) is AccessLevel.FULL
+    assert CollectionPolicy.required_level(ResourceAction.DELETE) is AccessLevel.OWNER
+    assert QuestionPolicy.required_level(QuestionAction.DOWNLOAD) is AccessLevel.VIEW
+    assert CollectionPolicy.required_level(CollectionAction.SHARE) is AccessLevel.OWNER
+    assert set(QuestionPolicy.actions) == set(QuestionAction)
+    assert set(CollectionPolicy.actions) == set(CollectionAction)
 
 
 def test_missing_actor_is_denied_before_grant_resolution() -> None:
     """Deny actions without passing a missing actor to the resolver."""
-    resolver = Mock()
+    resolver = Mock(spec=AccessLevelProvider)
     authorizer = ResourceAuthorizer(resolver, QuestionPolicy)
     resource_id = uuid4()
 
-    assert not authorizer.allows_action(None, resource_id, QuestionAction.DOWNLOAD)
+    assert not authorizer.allows(None, resource_id, QuestionAction.DOWNLOAD)
     with pytest.raises(ResourceAccessDenied):
-        authorizer.require_action(None, resource_id, QuestionAction.READ_FILE)
-    resolver.resolve_access_level.assert_not_called()
+        authorizer.require(None, resource_id, QuestionAction.READ_FILE)
+    resolver.level_for.assert_not_called()
 
 
-def test_published_details_do_not_grant_general_view_access() -> None:
-    """Allow published details without granting the developer VIEW action."""
+def test_view_requires_a_grant_even_when_public_details_are_available() -> None:
+    """A published detail read does not confer general management access."""
     authorizer = make_resource_authorizer(None, QuestionPolicy)
-    resource = Resource(type=ResourceType.QUESTION, status=ResourceStatus.PUBLISHED)
     actor = SimpleNamespace(id=uuid4())
 
-    authorizer.require_view(None, resource)
-    authorizer.require_view(actor, resource)
-    assert not authorizer.allows_action(actor, resource.id, QuestionAction.VIEW)
+    for reader in (None, actor):
+        assert not authorizer.allows(reader, uuid4(), ResourceAction.VIEW)

@@ -8,8 +8,7 @@ import pytest
 from app_test.support.authorizers import FixedAccess
 from backend.developer.model import DeveloperProfile
 from backend.question.resolvers.question_access import QuestionAccessResolver
-from backend.resources import AccessLevel
-from backend.resources.access.authorizer import AccessLevelResolver
+from backend.resources import AccessLevel, AccessLevelProvider
 
 
 @pytest.mark.parametrize(
@@ -38,7 +37,7 @@ def test_resolves_strongest_available_permission(
         inherited=FixedAccess(inherited),
     )
 
-    result = resolver.resolve_access_level(actor, uuid4())
+    result = resolver.level_for(actor, uuid4())
 
     assert result == expected
 
@@ -49,13 +48,13 @@ def test_strong_direct_access_skips_inherited_resolution(
 ) -> None:
     """Avoid unnecessary collection queries for FULL and OWNER access."""
     actor = Mock(spec=DeveloperProfile, id=uuid4())
-    inherited = Mock(spec=AccessLevelResolver)
+    inherited = Mock(spec=AccessLevelProvider)
     resolver = QuestionAccessResolver(
         direct=FixedAccess(level),
         inherited=inherited,
     )
 
-    result = resolver.resolve_access_level(actor, uuid4())
+    result = resolver.level_for(actor, uuid4())
 
     assert result == level
-    inherited.resolve_access_level.assert_not_called()
+    inherited.level_for.assert_not_called()

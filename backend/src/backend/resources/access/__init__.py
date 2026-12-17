@@ -2,9 +2,10 @@
 
 from .authorizer import ResourceAuthorizer
 from .grants import ResourceGrantManager
-from .policy import ResourceAccessPolicy, ResourceAction
+from .policy import CustomResourceAction, ResourceAccessPolicy, ResourceAction
 
 __all__ = [
+    "CustomResourceAction",
     "ResourceAccessPolicy",
     "ResourceAction",
     "ResourceAuthorizer",

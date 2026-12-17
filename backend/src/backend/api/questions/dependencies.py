@@ -7,7 +7,7 @@ from starlette import status
 from backend.api.dependencies.core import SessionDep
 from backend.api.dependencies.storage import StorageDependency
 from backend.api.dependencies.users import DeveloperActorDep, DeveloperProfileDependency
-from backend.api.resources.dependencies import ResourceGrantsDep, ResourceRepoDep
+from backend.api.resources.dependencies import ResourceAccessRepoDep, ResourceRepoDep
 from backend.question.download.download import QuestionDownload
 from backend.question.importer.service import QuestionImportService
 from backend.question.manager import QuestionManager
@@ -19,9 +19,8 @@ from backend.question.resolvers.collection_access import (
 from backend.question.resolvers.question_access import QuestionAccessResolver
 from backend.question.services import QuestionBookmarkService
 from backend.question.storage import QuestionStorage
-from backend.resources import ResourceType
+from backend.resources import DirectAccessProvider, ResourceType
 from backend.resources.exceptions import ResourceAccessDenied
-from backend.resources.providers.direct_access import DirectLevelProvider
 from backend.runtime.repository import QuestionRuntimeRepository
 
 
@@ -75,11 +74,11 @@ QuestionDownloadDep = Annotated[QuestionDownload, Depends(get_question_download)
 def get_question_access_resolver(
     session: SessionDep,
     resources: ResourceRepoDep,
-    grants: ResourceGrantsDep,
+    grants: ResourceAccessRepoDep,
 ) -> QuestionAccessResolver:
     """Combine direct and inherited question access for this request."""
     return QuestionAccessResolver(
-        direct=DirectLevelProvider(
+        direct=DirectAccessProvider(
             resources,
             grants,
             resource_type=ResourceType.QUESTION,
@@ -150,7 +149,7 @@ def require_question_download(
 ) -> UUID:
     """Authorize the requested question before reading any downloadable files."""
     try:
-        authorizer.require_action(actor, question_id, QuestionAction.DOWNLOAD)
+        authorizer.require(actor, question_id, QuestionAction.DOWNLOAD)
     except ResourceAccessDenied as exc:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN, detail="Question download denied"

@@ -71,7 +71,7 @@ async def run_operation(
 ) -> object:
     """Call a manager operation using the current sync or async interface."""
     if operation == "get":
-        return manager.get(actor, question_id)
+        return manager.get_details(actor, question_id)
     if operation == "edit":
         return manager.edit(
             actor, question_id, QuestionUpdate(title="Updated shared question")

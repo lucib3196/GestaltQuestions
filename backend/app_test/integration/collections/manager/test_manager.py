@@ -19,9 +19,9 @@ from backend.collections.models import (
 from backend.developer import DeveloperProfile
 from backend.resources import (
     AccessLevel,
-    AccessManager,
     Resource,
     ResourceAccess,
+    ResourceGrantManager,
     ResourceStatus,
     ResourceType,
 )
@@ -211,7 +211,7 @@ def test_list_owned_resource_excludes_shared_collections_and_paginates_by_id(
     dev_owner: DeveloperActor,
     dev_other: DeveloperActor,
     owned_collection: Collection,
-    access: AccessManager[DeveloperProfile],
+    access: ResourceGrantManager[DeveloperProfile],
 ) -> None:
     _, second = collection_manager.create(
         dev_owner.profile, QuestionCollectionCreate(title="Second")
@@ -219,11 +219,11 @@ def test_list_owned_resource_excludes_shared_collections_and_paginates_by_id(
     _, shared = collection_manager.create(
         dev_other.profile, QuestionCollectionCreate(title="Shared")
     )
-    access.create(dev_other.profile, dev_owner.profile, shared.id, AccessLevel.VIEW)
+    access.upsert(dev_other.profile, dev_owner.profile, shared.id, AccessLevel.VIEW)
     expected = sorted([owned_collection.id, second.id])
 
-    results = collection_manager.list_owned_resource(dev_owner.profile)
-    page = collection_manager.list_owned_resource(dev_owner.profile, offset=1, limit=1)
+    results = collection_manager.list_owned(dev_owner.profile)
+    page = collection_manager.list_owned(dev_owner.profile, offset=1, limit=1)
 
     assert [collection.id for collection in results] == expected
     assert [collection.id for collection in page] == expected[1:]
@@ -307,9 +307,9 @@ def test_delete_also_removes_direct_access_grants(
     dev_owner: DeveloperActor,
     dev_other: DeveloperActor,
     owned_collection: Collection,
-    access: AccessManager[DeveloperProfile],
+    access: ResourceGrantManager[DeveloperProfile],
 ) -> None:
-    grant = access.create(
+    grant = access.upsert(
         dev_owner.profile, dev_other.profile, owned_collection.id, AccessLevel.VIEW
     )
 

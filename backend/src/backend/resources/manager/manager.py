@@ -1,7 +1,6 @@
 from abc import ABC, abstractmethod
 from collections.abc import Generator, Sequence
 from contextlib import ExitStack, contextmanager
-from enum import StrEnum
 from typing import final
 from uuid import UUID
 
@@ -10,7 +9,7 @@ from sqlmodel import Session, col, select
 
 from backend.interfaces.repository import Repository
 from backend.resources.access.authorizer import ResourceAuthorizer
-from backend.resources.access.policy import ResourceAction
+from backend.resources.access.policy import CustomResourceAction, ResourceAction
 from backend.resources.exceptions import ResourceNotFound
 from backend.resources.models import Resource, ResourceType
 from backend.resources.types import Actor, ResourceSubtype
@@ -21,7 +20,7 @@ class ResourceManager[
     RecordT: ResourceSubtype,
     CreateT,
     UpdateT,
-    ActionT: StrEnum,
+    ActionT: CustomResourceAction,
 ](ABC):
     """Manage the authorized lifecycle of a resource and its subtype.
 
