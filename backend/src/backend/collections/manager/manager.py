@@ -60,7 +60,9 @@ class CollectionManager(
         """List linked questions after checking collection view access."""
         with self._rollback_on_error():
             self._load(actor, collection_id, action=CollectionAction.VIEW)
-            return self._collections.get_questions_in_collection(collection_id)
+            return self._collections.get_questions_in_collection(
+                collection_id, actor.id
+            )
 
     def add_question(
         self,

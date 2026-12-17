@@ -51,10 +51,14 @@ import_router = APIRouter(tags=["Import"])
 @router.get("/bookmarks", response_model=list[str])
 async def list_question_bookmarks(
     current_user: CurrentUser,
+    actor: DeveloperReaderDep,
     bookmarks: QuestionBookmarkDep,
 ) -> Sequence[str]:
+    """List the account's bookmarks that the reader can still open."""
     try:
-        question_ids = await bookmarks.list_bookmarks(convert_uuid(current_user))
+        question_ids = await bookmarks.list_bookmarks(
+            convert_uuid(current_user), actor_id=actor.id if actor else None
+        )
         return [str(question_id) for question_id in question_ids]
     except QuestionReadError as e:
         raise HTTPException(
@@ -67,12 +71,15 @@ async def list_question_bookmarks(
 async def add_question_bookmark(
     question_id: str,
     current_user: CurrentUser,
+    actor: DeveloperReaderDep,
     bookmarks: QuestionBookmarkDep,
 ) -> bool:
+    """Bookmark a question visible to the signed-in reader."""
     try:
         return await bookmarks.add_bookmark(
             convert_uuid(current_user),
             convert_uuid(question_id),
+            actor_id=actor.id if actor else None,
         )
     except QuestionNotFound as e:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(e)) from e
