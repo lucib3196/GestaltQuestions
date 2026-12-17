@@ -1,5 +1,4 @@
 from dataclasses import dataclass
-from typing import override
 from uuid import UUID
 
 from backend.developer.model import DeveloperProfile
@@ -18,7 +17,6 @@ class FixedAccess(AccessLevelProvider[DeveloperProfile]):
 
     level: AccessLevel | None
 
-    @override
     def level_for(
         self, actor: DeveloperProfile, resource_id: UUID
     ) -> AccessLevel | None:

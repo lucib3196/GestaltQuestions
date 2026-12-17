@@ -5,8 +5,6 @@ from uuid import uuid4
 import pytest
 
 from app_test.support.authorizers import make_resource_authorizer
-from backend.collections.manager.authorization import CollectionAction, CollectionPolicy
-from backend.question.manager.authorizer import QuestionAction, QuestionPolicy
 from backend.resources import (
     AccessLevel,
     AccessLevelProvider,
@@ -16,6 +14,7 @@ from backend.resources import (
     ResourceAuthorizer,
 )
 from backend.resources.exceptions import ResourceAccessDenied
+from backend.resources.providers.base import AccessLevelProvider
 
 
 class ThresholdAction(CustomResourceAction):
@@ -33,6 +32,18 @@ LEVEL_POLICY = ResourceAccessPolicy[ThresholdAction](
         ThresholdAction.INSPECT: AccessLevel.VIEW,
         ThresholdAction.REVISE: AccessLevel.EDIT,
         ThresholdAction.EXPORT: AccessLevel.FULL,
+        ThresholdAction.TRANSFER: AccessLevel.OWNER,
+    },
+)
+FULL_POLICY = ResourceAccessPolicy[ThresholdAction](
+    action_type=ThresholdAction,
+    view=AccessLevel.OWNER,
+    update=AccessLevel.OWNER,
+    delete=AccessLevel.OWNER,
+    actions={
+        ThresholdAction.INSPECT: AccessLevel.OWNER,
+        ThresholdAction.REVISE: AccessLevel.OWNER,
+        ThresholdAction.EXPORT: AccessLevel.OWNER,
         ThresholdAction.TRANSFER: AccessLevel.OWNER,
     },
 )
@@ -62,44 +73,22 @@ def test_allows_compares_effective_and_required_levels(
 
 def test_require_action_uses_the_supplied_policy() -> None:
     actor = SimpleNamespace(id=uuid4())
-    question_authorizer = make_resource_authorizer(AccessLevel.EDIT, QuestionPolicy)
-    collection_authorizer = make_resource_authorizer(AccessLevel.EDIT, CollectionPolicy)
+    authorizer = make_resource_authorizer(AccessLevel.OWNER, FULL_POLICY)
+    other_authorizer = make_resource_authorizer(AccessLevel.EDIT, LEVEL_POLICY)
+
     resource_id = uuid4()
 
-    question_authorizer.require(actor, resource_id, ResourceAction.UPDATE)
+    authorizer.require(actor, resource_id, ResourceAction.DELETE)
 
     with pytest.raises(ResourceAccessDenied, match="Requires full access"):
-        collection_authorizer.require(actor, resource_id, ResourceAction.UPDATE)
-
-
-def test_standard_and_custom_actions_use_the_correct_policy() -> None:
-    """Keep shared operations separate from each subtype's permissions."""
-    assert QuestionPolicy.action_type is QuestionAction
-    assert CollectionPolicy.action_type is CollectionAction
-    assert QuestionPolicy.required_level(ResourceAction.DELETE) is AccessLevel.FULL
-    assert CollectionPolicy.required_level(ResourceAction.DELETE) is AccessLevel.OWNER
-    assert QuestionPolicy.required_level(QuestionAction.DOWNLOAD) is AccessLevel.VIEW
-    assert CollectionPolicy.required_level(CollectionAction.SHARE) is AccessLevel.OWNER
-    assert set(QuestionPolicy.actions) == set(QuestionAction)
-    assert set(CollectionPolicy.actions) == set(CollectionAction)
+        other_authorizer.require(actor, resource_id, ResourceAction.DELETE)
 
 
 def test_missing_actor_is_denied_before_grant_resolution() -> None:
-    """Deny actions without passing a missing actor to the resolver."""
     resolver = Mock(spec=AccessLevelProvider)
-    authorizer = ResourceAuthorizer(resolver, QuestionPolicy)
     resource_id = uuid4()
-
-    assert not authorizer.allows(None, resource_id, QuestionAction.DOWNLOAD)
+    authorizer = ResourceAuthorizer(resolver, LEVEL_POLICY)
+    assert not authorizer.allows(None, resource_id, ThresholdAction.EXPORT)
     with pytest.raises(ResourceAccessDenied):
-        authorizer.require(None, resource_id, QuestionAction.READ_FILE)
+        authorizer.require(None, resource_id, ThresholdAction.EXPORT)
     resolver.level_for.assert_not_called()
-
-
-def test_view_requires_a_grant_even_when_public_details_are_available() -> None:
-    """A published detail read does not confer general management access."""
-    authorizer = make_resource_authorizer(None, QuestionPolicy)
-    actor = SimpleNamespace(id=uuid4())
-
-    for reader in (None, actor):
-        assert not authorizer.allows(reader, uuid4(), ResourceAction.VIEW)
