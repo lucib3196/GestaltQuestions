@@ -17,7 +17,7 @@ from backend.resources.exceptions import (
     ResourceAccessDenied,
     ResourceAccessValidationError,
 )
-from backend.resources.resolvers.direct_access import DirectResourceAccessResolver
+from backend.resources.providers.direct_access import DirectLevelProvider
 
 from .dependencies import ResourceGrantsDep, ResourceRepoDep
 from .schema import (
@@ -124,9 +124,7 @@ def get_current_access(
     if resource is None:
         raise HTTPException(status_code=404, detail="Resource does not exist")
 
-    resolver = DirectResourceAccessResolver(
-        resources, access, resource_type=resource.type
-    )
+    resolver = DirectLevelProvider(resources, access, resource_type=resource.type)
     level = resolver.resolve_access_level(actor, resource_id)
     if level is None:
         raise HTTPException(status_code=403, detail="Access not allowed")

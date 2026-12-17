@@ -9,7 +9,7 @@ from app_test.support.authorizers import FixedAccess
 from backend.developer.model import DeveloperProfile
 from backend.question.resolvers.question_access import QuestionAccessResolver
 from backend.resources import AccessLevel
-from backend.resources.authorizer.authorizer import AccessLevelResolver
+from backend.resources.access.authorizer import AccessLevelResolver
 
 
 @pytest.mark.parametrize(

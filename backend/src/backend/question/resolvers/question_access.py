@@ -2,7 +2,7 @@ from uuid import UUID
 
 from backend.developer.model import DeveloperProfile
 from backend.resources import AccessLevel
-from backend.resources.authorizer.authorizer import ACCESS_RANK, AccessLevelResolver
+from backend.resources.access.authorizer import ACCESS_RANK, AccessLevelResolver
 
 
 class QuestionAccessResolver:

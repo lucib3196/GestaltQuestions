@@ -8,8 +8,8 @@ from backend.resources import (
     ResourceAuthorizer,
     ResourceType,
 )
+from backend.resources.providers.direct_access import DirectLevelProvider
 from backend.resources.repository.repositories import ResourceRepository
-from backend.resources.resolvers.direct_access import DirectResourceAccessResolver
 
 
 class CollectionAction(StrEnum):
@@ -51,7 +51,7 @@ class CollectionAuthorizer(ResourceAuthorizer[DeveloperProfile, CollectionAction
     ) -> None:
         """Bind the collection policy and direct access resolver."""
         super().__init__(
-            access=DirectResourceAccessResolver(
+            access=DirectLevelProvider(
                 resources, grants, resource_type=ResourceType.COLLECTION
             ),
             policy=CollectionPolicy,
