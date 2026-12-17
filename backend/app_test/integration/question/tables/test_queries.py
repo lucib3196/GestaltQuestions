@@ -120,6 +120,37 @@ def test_owned_search_can_intersect_membership_and_paginate(
     assert [row.question_id for row in members] == [older.id]
 
 
+def test_collection_visibility_filters_before_pagination(
+    db_session: Session,
+    dev_owner: DeveloperActor,
+    make_table_question: MakeTableQuestion,
+    make_table_collection: MakeTableCollection,
+) -> None:
+    """Hidden rows cannot consume a page or be requested by ID."""
+    owner_id = dev_owner.profile.id
+    older, newer = [
+        make_table_question(
+            owner_id,
+            status=ResourceStatus.PUBLISHED,
+            updated_at=datetime(2026, 1, day, tzinfo=UTC),
+        )
+        for day in (1, 2)
+    ]
+    hidden = make_table_question(owner_id, updated_at=datetime(2026, 1, 3, tzinfo=UTC))
+    collection = make_table_collection(owner_id, older, newer, hidden)
+    tables = QuestionTables(db_session)
+    for offset, question in enumerate((newer, older)):
+        params = QuestionSearchParams(limit=1, offset=offset)
+        page = tables.in_collection(collection.id, None, params)
+        assert [row.question_id for row in page] == [question.id]
+    params = QuestionSearchParams(question_ids=[hidden.id])
+    assert tables.in_collection(collection.id, None, params) == []
+    assert (
+        tables.in_collection(collection.id, owner_id, params)[0].question_id
+        == hidden.id
+    )
+
+
 def test_published_search_returns_available_creator_details_and_filters_them(
     db_session: Session,
     make_user: MakeUser,

@@ -103,7 +103,7 @@ def test_delete_requires_owner_access(
         )
 
 
-def test_question_listing_requires_at_least_view_access(
+def test_question_listing_requires_collection_and_question_access(
     collection_manager: CollectionManager,
     owned_collection: Collection,
     linked_question: Question,
@@ -118,7 +118,9 @@ def test_question_listing_requires_at_least_view_access(
         questions = collection_manager.get_questions_in_collection(
             actor, owned_collection.id
         )
-        assert [question.id for question in questions] == [linked_question.id]
+        # The fixture links a draft without an owner-authorized contribution.
+        expected = [linked_question.id] if level == AccessLevel.OWNER else []
+        assert [question.id for question in questions] == expected
 
 
 def test_adding_question_requires_edit_full_or_owner_access(

@@ -10,6 +10,7 @@ from sqlmodel import Session, col
 from backend.accounts.model import Institution, User
 from backend.collections.models import QuestionCollectionLink
 from backend.developer.model import DeveloperProfile
+from backend.question.resolvers.visibility import QuestionVisibility
 from backend.resources import ResourceAccess, ResourceStatus
 from backend.tables import FilterBuilder, Table, TableExtension, TableQueryComposer
 
@@ -122,14 +123,20 @@ class QuestionTables:
         )
 
     def in_collection(
-        self, collection_id: UUID, params: QuestionSearchParams | None = None
+        self,
+        collection_id: UUID,
+        actor_id: UUID | None,
+        params: QuestionSearchParams | None = None,
     ) -> Sequence[QuestionTableRowBase]:
-        """Search questions linked to a collection after the caller checks access."""
+        """Search visible questions after the caller checks collection access."""
         return self._search(
             QuestionTableRowBase,
             params or QuestionSearchParams(),
             QuestionTableFilterBuilder,
-            lambda stmt, rows: stmt.where(collection_membership(rows, collection_id)),
+            lambda stmt, rows: stmt.where(
+                collection_membership(rows, collection_id),
+                rows.c.question_id.in_(QuestionVisibility.visible_ids(actor_id)),
+            ),
         )
 
     def _search[Row: QuestionTableRowBase, Params: QuestionSearchParamsBase](

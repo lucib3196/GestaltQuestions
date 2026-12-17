@@ -26,9 +26,11 @@ class CollectionBookmarkService:
         self._session = session
         self._collections = CollectionRepository(session)
 
-    async def list_bookmarks(self, user_id: UUID) -> Sequence[QuestionCollectionRead]:
+    async def list_bookmarks(
+        self, user_id: UUID, *, actor_id: UUID | None
+    ) -> Sequence[QuestionCollectionRead]:
         """Return the user's published collection bookmarks."""
-        return await asyncio.to_thread(self._list_bookmarks, user_id)
+        return await asyncio.to_thread(self._list_bookmarks, user_id, actor_id)
 
     async def add_bookmark(self, user_id: UUID, collection_id: UUID) -> bool:
         """Ensure the user has bookmarked a published collection."""
@@ -38,7 +40,9 @@ class CollectionBookmarkService:
         """Ensure the user's bookmark has been removed."""
         return await asyncio.to_thread(self._remove_bookmark, user_id, collection_id)
 
-    def _list_bookmarks(self, user_id: UUID) -> Sequence[QuestionCollectionRead]:
+    def _list_bookmarks(
+        self, user_id: UUID, actor_id: UUID | None
+    ) -> Sequence[QuestionCollectionRead]:
         """Load published collection details ordered by bookmark recency."""
         try:
             stmt = (
@@ -59,7 +63,7 @@ class CollectionBookmarkService:
                 QuestionCollectionRead.from_collection(
                     resource,
                     collection,
-                    self._collections.list_question_ids(collection.id),
+                    self._collections.list_question_ids(collection.id, actor_id),
                 )
                 for resource, collection in self._session.exec(stmt)
             ]
