@@ -93,7 +93,6 @@ class ResourceManager[
                 resource_id,
                 ResourceAction.UPDATE,
             )
-
             self._update_record(resource, record, payload)
             self._check_resource_id(record, resource_id)
 
