@@ -84,7 +84,7 @@ def search_collection_questions(
             detail="collection_id is required",
         )
     with collection_http_errors():
-        collections.get(actor, params.collection_id)
+        collections.get_details(actor, params.collection_id)
     return tables.in_collection(
         collection_id=params.collection_id,
         actor_id=actor.id if actor else None,

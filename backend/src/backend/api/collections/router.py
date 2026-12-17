@@ -18,7 +18,7 @@ from backend.collections.models import (
     QuestionCollectionUpdate,
 )
 from backend.collections.repository.collections import CollectionRepository
-from backend.resources import Resource, ResourceStatus
+from backend.resources import Resource
 from backend.utils import convert_uuid
 
 from .dependencies import CollectionBookmarkDep, CollectionManagerDep, CollectionRepoDep
@@ -143,7 +143,7 @@ def get_collection(
 ) -> QuestionCollectionRead:
     """Return a collection the current user can read."""
     with collection_http_errors():
-        resource, collection = manager.get(actor, collection_id)
+        resource, collection = manager.get_details(actor, collection_id)
     return collection_detail(resource, collection, repo, actor.id if actor else None)
 
 
@@ -156,13 +156,8 @@ def update_collection(
     repo: CollectionRepoDep,
 ) -> QuestionCollectionRead:
     """Update a collection's metadata and resource status."""
-    status = (
-        ResourceStatus(payload.status.value) if payload.status is not None else None
-    )
     with collection_http_errors():
-        resource, collection = manager.edit(
-            actor, collection_id, payload, status=status
-        )
+        resource, collection = manager.update(actor, collection_id, payload)
     return collection_detail(resource, collection, repo, actor.id)
 
 
@@ -188,7 +183,7 @@ def add_question_to_collection(
 ) -> QuestionCollectionLink:
     """Add a readable question to an editable collection."""
     with collection_http_errors():
-        questions.get(actor, payload.question_id)
+        questions.get_details(actor, payload.question_id)
         return manager.add_question(actor, collection_id, payload.question_id)
 
 

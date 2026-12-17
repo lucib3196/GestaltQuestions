@@ -1,43 +1,34 @@
-from enum import StrEnum
-
 from backend.developer.model import DeveloperProfile
 from backend.resources import (
     AccessLevel,
-    AccessManager,
+    CustomResourceAction,
+    DirectAccessProvider,
     ResourceAccessPolicy,
     ResourceAuthorizer,
     ResourceType,
 )
-from backend.resources.providers.direct_access import DirectLevelProvider
-from backend.resources.repository.repositories import ResourceRepository
+from backend.resources.repository import ResourceAccessRepository, ResourceRepository
 
 
-class CollectionAction(StrEnum):
+class CollectionAction(CustomResourceAction):
     """Actions supported by the collection access policy."""
 
-    VIEW = "view"
     CREATE_CHILD = "create_child"
-    UPDATE = "update"
-    DELETE = "delete"
     ADD_QUESTION = "add_question"
     REMOVE_QUESTION = "remove_question"
     SHARE = "share"
 
 
 CollectionPolicy = ResourceAccessPolicy[CollectionAction](
-    view_action=CollectionAction.VIEW,
-    edit_action=CollectionAction.UPDATE,
-    delete_action=CollectionAction.DELETE,
-    required_levels={
-        CollectionAction.VIEW: AccessLevel.VIEW,
+    action_type=CollectionAction,
+    update=AccessLevel.FULL,
+    delete=AccessLevel.OWNER,
+    actions={
         CollectionAction.ADD_QUESTION: AccessLevel.EDIT,
         CollectionAction.REMOVE_QUESTION: AccessLevel.EDIT,
-        CollectionAction.UPDATE: AccessLevel.FULL,
         CollectionAction.CREATE_CHILD: AccessLevel.FULL,
         CollectionAction.SHARE: AccessLevel.OWNER,
-        CollectionAction.DELETE: AccessLevel.OWNER,
     },
-    allow_published_view=True,
 )
 
 
@@ -47,11 +38,11 @@ class CollectionAuthorizer(ResourceAuthorizer[DeveloperProfile, CollectionAction
     def __init__(
         self,
         resources: ResourceRepository,
-        grants: AccessManager[DeveloperProfile],
+        grants: ResourceAccessRepository,
     ) -> None:
-        """Bind the collection policy and direct access resolver."""
+        """Bind the collection policy and direct access provider."""
         super().__init__(
-            access=DirectLevelProvider(
+            access=DirectAccessProvider(
                 resources, grants, resource_type=ResourceType.COLLECTION
             ),
             policy=CollectionPolicy,

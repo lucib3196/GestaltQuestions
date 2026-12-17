@@ -1,4 +1,3 @@
-from enum import StrEnum
 from uuid import UUID
 
 from backend.resources.exceptions import ResourceAccessDenied
@@ -6,7 +5,7 @@ from backend.resources.models import AccessLevel
 from backend.resources.providers.base import AccessLevelProvider
 from backend.resources.types import Actor
 
-from .policy import ResourceAccessPolicy, ResourceAction
+from .policy import CustomResourceAction, ResourceAccessPolicy, ResourceAction
 
 ACCESS_RANK: dict[AccessLevel, int] = {
     AccessLevel.VIEW: 1,
@@ -16,7 +15,7 @@ ACCESS_RANK: dict[AccessLevel, int] = {
 }
 
 
-class ResourceAuthorizer[ActorT: Actor, ActionT: StrEnum]:
+class ResourceAuthorizer[ActorT: Actor, ActionT: CustomResourceAction]:
     """Authorize resource actions using an access provider and policy."""
 
     def __init__(

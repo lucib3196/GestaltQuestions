@@ -8,9 +8,9 @@ from app_test.support.actors import DeveloperActor
 from backend.collections.manager.manager import CollectionManager
 from backend.collections.models import QuestionCollectionCreate
 from backend.developer.model import DeveloperProfile
-from backend.question.manager.authorizer import QuestionAuthorizer
+from backend.question.manager import QuestionManager
 from backend.question.resolvers.visibility import QuestionVisibility
-from backend.resources import AccessLevel, AccessManager, ResourceStatus
+from backend.resources import AccessLevel, ResourceGrantManager, ResourceStatus
 from backend.resources.exceptions import ResourceAccessDenied
 
 
@@ -21,8 +21,8 @@ def test_visible_ids_match_question_detail_authorization(
     dev_other: DeveloperActor,
     make_question: MakeQuestion,
     collection_manager: CollectionManager,
-    resource_grants: AccessManager[DeveloperProfile],
-    question_auth: QuestionAuthorizer,
+    resource_grants: ResourceGrantManager[DeveloperProfile],
+    question_manager: QuestionManager,
     status: ResourceStatus,
 ) -> None:
     """Compare owners, grantees, unrelated readers and readers without profiles."""
@@ -35,14 +35,14 @@ def test_visible_ids_match_question_detail_authorization(
         owner, QuestionCollectionCreate(title="Shared")
     )
     collection_manager.add_question(owner, collection.id, inherited.id)
-    resource_grants.create(owner, reader, collection.id, AccessLevel.VIEW)
-    resource_grants.create(owner, reader, direct.id, AccessLevel.VIEW)
+    resource_grants.upsert(owner, reader, collection.id, AccessLevel.VIEW)
+    resource_grants.upsert(owner, reader, direct.id, AccessLevel.VIEW)
 
     for actor in (None, reader, owner):
         expected = set()
         for question in (direct, inherited, unrelated, ownerless):
             try:
-                question_auth.require_view(actor, question.resource)
+                question_manager.get_details(actor, question.id)
             except ResourceAccessDenied:
                 continue
             expected.add(question.id)
@@ -56,7 +56,7 @@ def test_visibility_tracks_independent_grants_and_contributions(
     dev_other: DeveloperActor,
     make_question: MakeQuestion,
     collection_manager: CollectionManager,
-    resource_grants: AccessManager[DeveloperProfile],
+    resource_grants: ResourceGrantManager[DeveloperProfile],
 ) -> None:
     """Keep a draft visible until the last eligible access path disappears."""
     owner, reader = dev_owner.profile, dev_other.profile
@@ -68,8 +68,8 @@ def test_visibility_tracks_independent_grants_and_contributions(
         reader, QuestionCollectionCreate(title="Other")
     )
     collection_manager.add_question(owner, collection.id, question.id)
-    resource_grants.create(owner, reader, collection.id, AccessLevel.EDIT)
-    resource_grants.create(owner, reader, question.id, AccessLevel.VIEW)
+    resource_grants.upsert(owner, reader, collection.id, AccessLevel.EDIT)
+    resource_grants.upsert(owner, reader, question.id, AccessLevel.VIEW)
     collection_manager.add_question(reader, other.id, question.id)
     visible = QuestionVisibility.visible_ids(reader.id)
     assert db_session.exec(visible).all() == [question.id]
@@ -83,7 +83,7 @@ def test_visibility_tracks_independent_grants_and_contributions(
     assert db_session.exec(visible).all() == []
     assert collection_manager.get_questions_in_collection(reader, other.id) == []
 
-    resource_grants.create(owner, reader, collection.id, AccessLevel.VIEW)
+    resource_grants.upsert(owner, reader, collection.id, AccessLevel.VIEW)
     assert db_session.exec(visible).all() == [question.id]
     collection_manager.remove_question(owner, collection.id, question.id)
     assert db_session.exec(visible).all() == []
