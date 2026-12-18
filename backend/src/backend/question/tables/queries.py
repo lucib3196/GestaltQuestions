@@ -2,7 +2,7 @@ from collections.abc import Callable, Sequence
 from functools import partial
 from uuid import UUID
 
-from sqlalchemy import func, select
+from sqlalchemy import and_, func, select
 from sqlalchemy.orm import aliased
 from sqlalchemy.sql import ColumnElement, Select, Subquery
 from sqlmodel import Session, col
@@ -10,6 +10,7 @@ from sqlmodel import Session, col
 from backend.accounts.model import Institution, User
 from backend.collections.models import QuestionCollectionLink
 from backend.developer.model import DeveloperProfile
+from backend.question.resolvers.visibility import QuestionVisibility
 from backend.resources import ResourceAccess, ResourceStatus
 from backend.tables import FilterBuilder, Table, TableExtension, TableQueryComposer
 
@@ -94,14 +95,19 @@ class QuestionTables:
     def shared_by_me(
         self, actor_id: UUID, params: QuestionSearchParams | None = None
     ) -> Sequence[SharedByMeQuestionTableRow]:
-        """Search questions with a direct grant made by the developer."""
+        """Search questions the developer shared and can still view."""
         return self._search(
             SharedByMeQuestionTableRow,
             params or QuestionSearchParams(),
             QuestionTableFilterBuilder,
             partial(
                 shared_questions,
-                matches=col(ResourceAccess.granted_by_id) == actor_id,
+                matches=and_(
+                    col(ResourceAccess.granted_by_id) == actor_id,
+                    col(ResourceAccess.resource_id).in_(
+                        QuestionVisibility.visible_ids(actor_id)
+                    ),
+                ),
                 dialect=self._dialect,
             ),
         )
@@ -122,14 +128,20 @@ class QuestionTables:
         )
 
     def in_collection(
-        self, collection_id: UUID, params: QuestionSearchParams | None = None
+        self,
+        collection_id: UUID,
+        actor_id: UUID | None,
+        params: QuestionSearchParams | None = None,
     ) -> Sequence[QuestionTableRowBase]:
-        """Search questions linked to a collection after the caller checks access."""
+        """Search visible questions after the caller checks collection access."""
         return self._search(
             QuestionTableRowBase,
             params or QuestionSearchParams(),
             QuestionTableFilterBuilder,
-            lambda stmt, rows: stmt.where(collection_membership(rows, collection_id)),
+            lambda stmt, rows: stmt.where(
+                collection_membership(rows, collection_id),
+                rows.c.question_id.in_(QuestionVisibility.visible_ids(actor_id)),
+            ),
         )
 
     def _search[Row: QuestionTableRowBase, Params: QuestionSearchParamsBase](

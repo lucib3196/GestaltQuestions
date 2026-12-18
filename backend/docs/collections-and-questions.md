@@ -1,7 +1,7 @@
 # Collections and Questions
 
 Status: Working draft — behavior and use cases under review
-Reviewed: December 15, 2026
+Reviewed: December 16, 2026
 Scope: Current backend implementation and confirmed intended behavior.
 Frontend behavior is not verified.
 
@@ -10,16 +10,17 @@ Frontend behavior is not verified.
 Define how collections organize questions, what actions affect linked
 questions today, and which product rules still need decisions.
 
-Current behavior is descriptive, not an endorsement of the design.
+The examples describe current behavior. Open decisions appear in section 7.
 
 ## Confirmed decisions and test scope
 
-- Collection sharing cascades to linked questions during access resolution,
-  without creating individual question access-grant rows. An EDIT grant on
-  a collection provides EDIT access to its linked questions.
-- Collections are wrappers. Each question retains its own status and access
-  rules; publishing a collection does not publish its questions.
-- Published resources are public, including to anonymous readers.
+- Collection sharing extends to contributions made by the current question
+  owner. The authorizer resolves inherited access without creating question
+  grant rows.
+- Each question retains its own status and access rules. Publishing a
+  collection leaves its questions' statuses unchanged.
+- Published resources are intended to be public, including to anonymous
+  readers. Section 4 describes which HTTP routes still require sign-in.
 - Question and collection operations commit independently. A later operation
   failing does not undo an earlier successful operation.
 - Each operation handles rollback and applicable file cleanup for its own
@@ -33,15 +34,15 @@ A collection groups existing questions through membership links.
 
 - A collection can contain multiple questions.
 - A question can belong to multiple collections.
-- Adding a question creates a link; it does not copy the question.
+- Adding a question creates a link to the original question.
 - Linking a question does not transfer ownership.
-- Collections and questions each have their own resource status:
+- Collections and questions each have their own resource status of
   DRAFT, PUBLISHED, or ARCHIVED.
 
-Example:
+### Example of a shared question
 
-Collection A → Question 1
-Collection B → Question 1
+- Collection A → Question 1
+- Collection B → Question 1
 
 Both collections reference the same question. There is no separate
 question snapshot for each collection.
@@ -54,19 +55,16 @@ The HTTP endpoint checks that the acting developer can read the question.
 The collection manager checks that the developer has at least EDIT access
 to the collection.
 
-Adding the question:
-
-- Creates a membership link.
-- Preserves the question's status and owner.
-- Does not create a question access grant for the collection owner.
-- Rejects a duplicate membership.
-
-The manager itself checks collection permissions; the additional question
-read check happens in the HTTP endpoint.
+When the question owner adds the question, the link records their developer
+profile ID in `contributed_by_id`. A link created by another developer has
+no contributor ID. The manager rejects duplicate memberships and preserves
+the question's status and owner. Adding a link creates no direct grants.
 
 ### Remove a question
 
-Removing a question deletes only that collection membership.
+A collection editor or the recorded contributor who still owns the question
+can remove the link. This ends access inherited through that link. Direct
+grants and inheritance through other eligible collections still apply.
 
 The question continues to exist, and its memberships in other collections
 remain intact. Removing an absent membership returns false.
@@ -81,66 +79,72 @@ Changing a collection's status updates the collection resource only.
 | Return to draft | Question statuses stay unchanged. |
 | Archive | Question statuses stay unchanged. |
 
-There is currently no validation requiring all linked questions to be
-published before a collection can be published.
-
-Therefore, a published collection can contain links to draft or archived
-questions.
-
-Keeping collection and question statuses independent is confirmed intended
-behavior. A collection's publication does not make an unpublished question
-public; that question's own access rules still apply.
+A published collection can contain draft or archived questions. Each
+question's own access rules determine whether a reader can see it.
 
 ## 4. Current reading and sharing behavior
 
-Collection access and question access are separate in the active
-authorization path.
+### Question visibility
 
-- Both collection and question authorizers use PublishedResourceAccessResolver.
-  Ownership and explicit grants retain their access levels; published resources
-  provide VIEW access when the developer has no direct grant.
-- Published collection details are readable without a direct grant.
-- Developers can list a published collection's questions without a direct grant.
-- On published questions, VIEW access also permits actions mapped to that level:
-  copying, reading files, and downloading.
-- The HTTP routes still require a signed-in user.
-- Collection detail responses include linked question IDs without
-  filtering them by question status or the reader's question permissions.
-- Opening a question is subject to that question's own access rules.
-- Sharing a collection does not automatically grant access to its
-  linked questions in the currently wired question authorizer.
+A reader must be able to view the collection before searching its questions.
+The backend then checks each question independently. Collection details,
+search results and bookmarked collections include only visible question IDs.
+The question table applies the same rule before pagination.
 
-Consequently, someone may be able to see a collection and its question
-IDs but be unable to open some of those questions.
+| How the reader can access the question | Published | Draft | Archived |
+|---|---|---|---|
+| Publication alone | Visible | Hidden | Hidden |
+| Question ownership | Visible | Visible | Visible |
+| Direct question grant of VIEW or higher | Visible | Visible | Visible |
+| Inherited question access of VIEW or higher | Visible | Visible | Visible |
 
-Collection permissions currently require:
+Publication permits reading details. Copying, reading source files and
+downloading still require separate authorization. Published question search
+allows anonymous requests. Question and collection detail routes, collection
+search and bookmarks still require sign-in.
+
+Unpublishing hides the question on the next read for anyone who relied on
+publication alone. Memberships and bookmarks remain stored. Readers can
+bookmark only questions they can view. Hidden bookmarks reappear when the
+reader regains access.
+
+**Shared By Me** lists questions the developer shared and can still view.
+After an ownership change, an outgoing grant can remain in the database.
+It does not give the former owner permission to view the question.
+
+### Inherited access
+
+A link delegates access only while its recorded contributor matches the
+question's current owner. The reader must own that collection or have a
+direct collection grant. Public visibility of the collection alone gives
+no inherited question access.
+
+| Collection access | Inherited question access |
+|---|---|
+| VIEW | VIEW |
+| EDIT, FULL or OWNER | EDIT |
+
+The question authorizer uses the strongest direct or inherited permission
+across all eligible collections. A question can therefore be visible in one
+collection through access inherited from another. The resource-access
+reporting endpoint reports ownership and direct grants only.
+
+### Collection permissions
 
 | Action | Minimum access |
 |---|---|
 | Read a private collection | VIEW |
-| Add or remove questions | EDIT |
+| List full question records through the collection manager | VIEW through ownership or a direct grant |
+| Add or remove questions | EDIT, with the contributor withdrawal exception in section 2 |
 | Edit metadata or status | FULL |
 | Delete or share the collection | OWNER |
 
-Higher access levels also satisfy lower requirements.
-
-There is an inherited collection access implementation in the source,
-but it is not connected to the active question authorizer. Its presence
-does not establish working permission inheritance.
-
-The manager's question-listing method now accepts published collection access
-through the resolver. After authorization, it returns all linked questions
-without checking individual question access or status, including draft and
-archived questions. This is broader than opening each question independently;
-whether listing should filter unavailable questions remains an open decision.
-
-The resource-access reporting endpoint still uses DirectResourceAccessResolver.
-It can deny an access-level lookup for a developer whose only access comes from
-publication, even though the collection or question authorizer allows VIEW.
+Higher access levels also satisfy lower requirements. The manager filters
+full question records using the same question visibility rules as the grid.
 
 ## 5. Current deletion and nesting behavior
 
-Deleting a collection removes its membership links, not the questions.
+Deleting a collection removes its membership links and preserves the questions.
 
 For an existing collection tree, deletion also removes descendant
 collections. The manager rejects deletion when it encounters a descendant
@@ -153,53 +157,34 @@ removing a parent.
 Changing a parent collection's status does not automatically change child
 collection statuses or question statuses.
 
-## 6. Use cases to review
+## 6. Visibility examples
 
-| Scenario | Current result | Decision or follow-up |
-|---|---|---|
-| Reuse one question in two collections | Both reference the same question. | Should some uses require a copy or fixed version? |
-| Publish a collection containing drafts | Collection publishes; questions remain drafts. | Confirmed: collection is a wrapper; question status and access remain independent. |
-| Another developer lists a published collection without a grant | Listing returns all linked questions, including drafts and archived questions. | Apply each question's access rules; define whether unavailable entries are hidden or represented as unavailable. |
-| Return one of two collections to draft | Shared question remains unchanged. | Confirmed: preserve independent question statuses. |
-| Share a collection with a collaborator | No automatic question access through the active authorizer. | Confirmed: resolve cascading access without question grant rows; implementation needs wiring. |
-| Anonymous reader opens a published resource | HTTP routes still require sign-in; some action paths require a developer profile. | Confirmed: published resources are public to everyone; these access paths need alignment. |
-| An editor adds their own private question | Membership is added; collection owner receives no new question grant. | Must the owner be able to open every linked question? |
-| Remove a question from one collection | Question and other memberships survive. | Should any inherited access end when the link is removed? |
-| Delete a collection | Questions survive; descendant collections are deleted. | Is recursive collection deletion the intended experience? |
-| Edit a question used in several collections | Collections reference the same underlying question. | Should published collections use live content or fixed versions? |
+| Scenario | Result |
+|---|---|
+| A reader without a developer profile opens a published collection containing drafts. | The reader sees published questions only. |
+| An editor contributes a draft they own. | The collection owner inherits EDIT access to that question. |
+| An editor links another developer's published question. | If the question returns to draft, the link alone gives the collection owner no access. |
+| A collaborator loses a collection grant but retains a direct question grant. | They can still open the question. Their access to the collection is checked separately. |
+| A contributor withdraws a question from one of two collections. | Only access inherited through the removed link ends. |
 
-## 7. Working recommendations — not yet accepted
+## 7. Open decisions and proposed follow-ups
 
 - Make bulk question publishing an explicit action.
 - Check permissions on every question affected by a bulk action.
-- Define a consistent experience for unavailable questions.
 - Decide whether published collections represent live content or
   fixed releases.
+- Decide whether reusing a question should ever require a copy.
+- Confirm whether deleting a collection should also delete its descendants.
 
 ## 8. Verification notes
 
-This draft is based on source inspection. After switching both authorizers to
-PublishedResourceAccessResolver, the following checks passed:
-
-- All 48 backend unit tests.
-- All 44 collection manager access and membership integration tests, including
-  listing a published collection's questions without a direct grant.
-- 19 smoke assertions covering both authorizers' published access, private
-  access denial, retained ownership and grant levels, and question VIEW actions.
-- Lint checks for both authorizer files.
-
-The full integration suite, HTTP workflows, and frontend behavior have not been
-verified for this change. Some older question access tests require missing
-legacy fixtures and were not used to verify the current authorizer wiring.
-
-Some tests describe expected future behavior or reference older interfaces.
-An xfail marker alone is not an accepted product requirement. Once the
-behavior is agreed, test names, assertions, and markers should reflect it.
-
-Status independence is confirmed. Its test should assert preservation of the
-initial question status and verify that the collection reaches its target
-status. Collection-sharing and anonymous-access tests must retain the confirmed
-expectations even where the current implementation does not yet satisfy them.
+- [Visibility tests](../app_test/integration/question/resolvers/test_visibility.py)
+  compare listing visibility with the question authorizer and exercise grant
+  revocation and membership removal.
+- [Table tests](../app_test/integration/question/tables/test_queries.py)
+  cover filtering before pagination and Shared By Me after ownership changes.
+- [API tests](../app_test/e2e/api/collections/test_question_visibility.py)
+  check collection responses and bookmarks after unpublishing and revocation.
 
 ## 9. Implementation references
 
@@ -211,7 +196,9 @@ Paths below are relative to this document.
 - [Collection queries](../src/backend/collections/repository/collections.py)
 - [Collection HTTP routes](../src/backend/api/collections/router.py)
 - [Question authorization](../src/backend/question/manager/authorizer.py)
-- [Published access resolution](../src/backend/resources/resolvers/published_access.py)
+- [Published detail access](../src/backend/resources/authorizer/authorizer.py)
+- [Question visibility](../src/backend/question/resolvers/visibility.py)
+- [Inherited question access](../src/backend/question/resolvers/collection_access.py)
 - [Shared resource lifecycle](../src/backend/resources/manager/manager.py)
 - [Membership tests](../app_test/integration/collections/manager/test_manager_memberships.py)
 - [Hierarchy tests](../app_test/integration/collections/manager/test_manager_hierarchy.py)

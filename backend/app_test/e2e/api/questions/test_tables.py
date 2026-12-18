@@ -74,7 +74,7 @@ def test_question_table_routes_resolve_with_the_expected_authentication(
     assert incoming.json()[0]["granted_by_email"] == dev_owner.user.email
 
 
-def test_collection_search_checks_collection_view_access_and_returns_all_members(
+def test_collection_search_requires_both_collection_and_question_visibility(
     api_client: TestClient,
     db_session: Session,
     dev_owner: DeveloperActor,
@@ -87,7 +87,10 @@ def test_collection_search_checks_collection_view_access_and_returns_all_members
     draft = make_table_question(owner_id, title="Linked draft")
     make_table_question(owner_id, title="Unlinked draft")
     private = make_table_collection(owner_id, draft)
-    public = make_table_collection(owner_id, draft, status=ResourceStatus.PUBLISHED)
+    published = make_table_question(owner_id, status=ResourceStatus.PUBLISHED)
+    public = make_table_collection(
+        owner_id, draft, published, status=ResourceStatus.PUBLISHED
+    )
     path = f"{TABLES}/collections/search"
     private_params = {"collection_id": str(private.id)}
     public_params = {"collection_id": str(public.id)}
@@ -111,10 +114,23 @@ def test_collection_search_checks_collection_view_access_and_returns_all_members
     db_session.commit()
     response = api_client.post(path, json=private_params)
     assert response.status_code == 200
+    assert response.json() == []
+
+    db_session.add(
+        ResourceAccess(
+            resource_id=draft.id,
+            granted_by_id=owner_id,
+            granted_to_id=dev_other.profile.id,
+            access_level=AccessLevel.VIEW,
+        )
+    )
+    db_session.commit()
+    response = api_client.post(path, json=private_params)
     assert [row["question_id"] for row in response.json()] == [str(draft.id)]
 
     overrides[get_current_user_id] = lambda: str(student_user.id)
     assert api_client.post(path, json=private_params).status_code == 403
     response = api_client.post(path, json=public_params)
     assert response.status_code == 200
-    assert [row["question_id"] for row in response.json()] == [str(draft.id)]
+    assert [row["question_id"] for row in response.json()] == [str(published.id)]
+    assert api_client.post(path, json={**public_params, "status": "draft"}).json() == []

@@ -5,7 +5,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from starlette import status
 
 from backend.api.collections.dependencies import CollectionManagerDep
-from backend.api.collections.router import collection_http_errors
+from backend.api.collections.http_errors import collection_http_errors
 from backend.api.dependencies.core import SessionDep
 from backend.api.dependencies.users import DeveloperActorDep, DeveloperReaderDep
 from backend.question.tables import QuestionTables
@@ -77,7 +77,7 @@ def search_collection_questions(
     tables: QuestionTablesDep,
     params: QuestionSearchParams,
 ) -> Sequence[QuestionTableRowBase]:
-    """Search all questions linked to a readable collection."""
+    """Search questions the reader can view in a readable collection."""
     if params.collection_id is None:
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
@@ -85,4 +85,8 @@ def search_collection_questions(
         )
     with collection_http_errors():
         collections.get(actor, params.collection_id)
-    return tables.in_collection(params.collection_id, params)
+    return tables.in_collection(
+        collection_id=params.collection_id,
+        actor_id=actor.id if actor else None,
+        params=params,
+    )

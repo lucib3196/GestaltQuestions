@@ -1,8 +1,7 @@
-from collections.abc import Generator, Sequence
-from contextlib import contextmanager
+from collections.abc import Sequence
 from uuid import UUID
 
-from fastapi import APIRouter, HTTPException, Query
+from fastapi import APIRouter, Query
 from pydantic import BaseModel
 
 from backend.api.dependencies.users import (
@@ -11,11 +10,6 @@ from backend.api.dependencies.users import (
     DeveloperReaderDep,
 )
 from backend.api.questions.dependencies import QuestionManagerDependency
-from backend.collections.exceptions import (
-    QuestionAlreadyInCollectionError,
-    QuestionCollectionError,
-    QuestionCollectionNotFoundError,
-)
 from backend.collections.models import (
     Collection,
     QuestionCollectionCreate,
@@ -25,10 +19,10 @@ from backend.collections.models import (
 )
 from backend.collections.repository.collections import CollectionRepository
 from backend.resources import Resource, ResourceStatus
-from backend.resources.exceptions import ResourceAccessDenied, ResourceNotFound
 from backend.utils import convert_uuid
 
 from .dependencies import CollectionBookmarkDep, CollectionManagerDep, CollectionRepoDep
+from .http_errors import collection_http_errors
 
 router = APIRouter(prefix="/collections", tags=["Collections"])
 
@@ -39,29 +33,15 @@ class CollectionQuestionPayload(BaseModel):
     question_id: UUID
 
 
-@contextmanager
-def collection_http_errors() -> Generator[None]:
-    """Translate collection manager errors into HTTP responses."""
-    try:
-        yield
-    except (ResourceNotFound, QuestionCollectionNotFoundError) as exc:
-        raise HTTPException(status_code=404, detail=str(exc)) from exc
-    except ResourceAccessDenied as exc:
-        raise HTTPException(status_code=403, detail=str(exc)) from exc
-    except QuestionAlreadyInCollectionError as exc:
-        raise HTTPException(status_code=409, detail=str(exc)) from exc
-    except QuestionCollectionError as exc:
-        raise HTTPException(status_code=400, detail=str(exc)) from exc
-
-
 def collection_detail(
     resource: Resource,
     collection: Collection,
     repo: CollectionRepository,
+    actor_id: UUID | None,
 ) -> QuestionCollectionRead:
-    """Build a collection response with its linked question IDs."""
+    """Build a collection response with the reader's visible question IDs."""
     return QuestionCollectionRead.from_collection(
-        resource, collection, repo.list_question_ids(collection.id)
+        resource, collection, repo.list_question_ids(collection.id, actor_id)
     )
 
 
@@ -88,7 +68,7 @@ def list_owned_collections(
 ) -> list[QuestionCollectionRead]:
     """List or search the authenticated developer's collections."""
     return [
-        collection_detail(resource, collection, repo)
+        collection_detail(resource, collection, repo, actor.id)
         for resource, collection in repo.search(
             owner_id=actor.id,
             collection_id=collection_id,
@@ -101,7 +81,7 @@ def list_owned_collections(
 
 @router.get("/public/search")
 def search_published_collections(
-    _current_user: CurrentUser,
+    actor: DeveloperReaderDep,
     repo: CollectionRepoDep,
     collection_id: UUID | None = None,
     title: str | None = None,
@@ -110,7 +90,7 @@ def search_published_collections(
 ) -> list[QuestionCollectionRead]:
     """Search published collections as a signed-in user."""
     return [
-        collection_detail(resource, collection, repo)
+        collection_detail(resource, collection, repo, actor.id if actor else None)
         for resource, collection in repo.search(
             owner_id=None,
             collection_id=collection_id,
@@ -123,11 +103,15 @@ def search_published_collections(
 
 @router.get("/bookmarks")
 async def list_collection_bookmarks(
-    current_user: CurrentUser, bookmarks: CollectionBookmarkDep
+    current_user: CurrentUser,
+    actor: DeveloperReaderDep,
+    bookmarks: CollectionBookmarkDep,
 ) -> Sequence[QuestionCollectionRead]:
     """List the signed-in user's published collection bookmarks."""
     with collection_http_errors():
-        return await bookmarks.list_bookmarks(convert_uuid(current_user))
+        return await bookmarks.list_bookmarks(
+            convert_uuid(current_user), actor_id=actor.id if actor else None
+        )
 
 
 @router.put("/{collection_id}/bookmark")
@@ -160,7 +144,7 @@ def get_collection(
     """Return a collection the current user can read."""
     with collection_http_errors():
         resource, collection = manager.get(actor, collection_id)
-    return collection_detail(resource, collection, repo)
+    return collection_detail(resource, collection, repo, actor.id if actor else None)
 
 
 @router.patch("/{collection_id}")
@@ -179,7 +163,7 @@ def update_collection(
         resource, collection = manager.edit(
             actor, collection_id, payload, status=status
         )
-    return collection_detail(resource, collection, repo)
+    return collection_detail(resource, collection, repo, actor.id)
 
 
 @router.delete("/{collection_id}")
