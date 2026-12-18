@@ -1,3 +1,4 @@
+from collections.abc import Sequence
 from contextlib import ExitStack
 from typing import Any, override
 from uuid import UUID
@@ -184,7 +185,7 @@ class QuestionManager(
         )
         return await self.storage.save_files(question, files)
 
-    # Abstract hook implementations
+    # Subtype operations
 
     @override
     def _build_record(
@@ -206,21 +207,17 @@ class QuestionManager(
         return question
 
     @override
-    def _update_record(
-        self, resource: Resource, record: Question, payload: QuestionUpdate
-    ) -> None:
-        """Apply changes to question metadata, relationships, and shared status."""
-        if payload.status is not None:
-            resource.status = payload.status
+    def _update_record(self, record: Question, payload: QuestionUpdate) -> None:
+        """Apply question metadata and relationship changes."""
         self._questions.edit(record, payload)
 
     @override
-    def _delete_records(
+    def _prepare_delete(
         self, resource: Resource, record: Question, recovery: ExitStack
-    ) -> None:
-        """Remove stored files and both rows within the deletion transaction."""
+    ) -> Sequence[Resource]:
+        """Remove stored files and register recovery callbacks."""
         self._remove_stored_files(record, recovery)
-        super()._delete_records(resource, record, recovery)
+        return ()
 
     # Private helpers
 
