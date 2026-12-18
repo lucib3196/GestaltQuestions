@@ -1,34 +1,36 @@
+from typing import override
 from uuid import UUID
 
 from backend.developer.model import DeveloperProfile
-from backend.resources import AccessLevel
-from backend.resources.authorizer.authorizer import ACCESS_RANK, AccessLevelResolver
+from backend.resources import AccessLevel, AccessLevelProvider
+from backend.resources.access.authorizer import ACCESS_RANK
 
 
-class QuestionAccessResolver:
+class QuestionAccessResolver(AccessLevelProvider[DeveloperProfile]):
     """Combine direct and inherited question permissions."""
 
     def __init__(
         self,
-        direct: AccessLevelResolver[DeveloperProfile],
-        inherited: AccessLevelResolver[DeveloperProfile],
+        direct: AccessLevelProvider[DeveloperProfile],
+        inherited: AccessLevelProvider[DeveloperProfile],
     ) -> None:
         """Bind the available permission sources."""
         self._direct = direct
         self._inherited = inherited
 
-    def resolve_access_level(
+    @override
+    def level_for(
         self,
         actor: DeveloperProfile,
         resource_id: UUID,
     ) -> AccessLevel | None:
         """Return the strongest applicable question permission."""
-        direct = self._direct.resolve_access_level(actor, resource_id)
+        direct = self._direct.level_for(actor, resource_id)
 
         if direct in (AccessLevel.OWNER, AccessLevel.FULL):
             return direct
 
-        inherited = self._inherited.resolve_access_level(actor, resource_id)
+        inherited = self._inherited.level_for(actor, resource_id)
 
         return max(
             (level for level in (direct, inherited) if level is not None),

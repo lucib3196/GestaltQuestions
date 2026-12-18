@@ -1,1 +1,0 @@
-"""Generic resource access resolvers."""

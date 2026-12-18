@@ -1,18 +1,20 @@
+from typing import override
 from uuid import UUID
 
-from backend.resources.access.access import AccessManager
 from backend.resources.models import AccessLevel, ResourceType
-from backend.resources.repository.repositories import ResourceRepository
+from backend.resources.repository import ResourceAccessRepository, ResourceRepository
 from backend.resources.types import Actor
 
+from .base import AccessLevelProvider
 
-class DirectResourceAccessResolver[ActorT: Actor]:
-    """Resolve access from the resource's owner ID or the actor's direct grant."""
+
+class DirectAccessProvider[ActorT: Actor](AccessLevelProvider[ActorT]):
+    """Determine access through resource ownership or a direct grant."""
 
     def __init__(
         self,
         resources: ResourceRepository,
-        grants: AccessManager[ActorT],
+        grants: ResourceAccessRepository,
         *,
         resource_type: ResourceType,
     ) -> None:
@@ -21,15 +23,14 @@ class DirectResourceAccessResolver[ActorT: Actor]:
         self._grants = grants
         self._resource_type = resource_type
 
-    def resolve_access_level(
-        self, actor: ActorT, resource_id: UUID
-    ) -> AccessLevel | None:
-        """Return the actor's access level for the resource."""
-        resource = self._resources.get(resource_id)
+    @override
+    def level_for(self, actor: ActorT, resource_id: UUID) -> AccessLevel | None:
+        """Return the current direct level for a resource of the expected type."""
+        resource = self._resources.get_for_authorization(resource_id)
         if resource is None or resource.type != self._resource_type:
             return None
         if resource.owner_id == actor.id:
             return AccessLevel.OWNER
 
-        grant = self._grants.get(actor, resource_id)
+        grant = self._grants.get_grant(actor.id, resource_id)
         return grant.access_level if grant is not None else None

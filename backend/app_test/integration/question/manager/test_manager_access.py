@@ -17,7 +17,12 @@ from backend.developer.model import DeveloperProfile
 from backend.question import Question
 from backend.question.manager import QuestionManager
 from backend.question.manager.authorizer import QuestionAction, QuestionAuthorizer
-from backend.resources import AccessLevel, AccessManager, Resource, ResourceStatus
+from backend.resources import (
+    AccessLevel,
+    Resource,
+    ResourceGrantManager,
+    ResourceStatus,
+)
 from backend.resources.exceptions import ResourceAccessDenied
 
 
@@ -32,7 +37,7 @@ async def test_access_controls_question_operations(
     managed_question: tuple[Resource, Question],
     manager_actor: DeveloperProfile,
     dev_other: DeveloperActor,
-    resource_grants: AccessManager[DeveloperProfile],
+    resource_grants: ResourceGrantManager[DeveloperProfile],
     operation: str,
     status: ResourceStatus,
     level: AccessLevel | None,
@@ -44,7 +49,7 @@ async def test_access_controls_question_operations(
     question_manager.edit(manager_actor, question_id, status=status)
     actor = manager_actor if level == AccessLevel.OWNER else dev_other.profile
     if level not in {None, AccessLevel.OWNER}:
-        resource_grants.create(manager_actor, actor, question_id, level)
+        resource_grants.upsert(manager_actor, actor, question_id, level)
     before = await capture_state(
         question_manager, db_session, manager_actor, question_id
     )
@@ -120,7 +125,7 @@ def test_published_question_requires_grant_for_source_operations(
     managed_question: tuple[Resource, Question],
     manager_actor: DeveloperProfile,
     dev_other: DeveloperActor,
-    resource_grants: AccessManager[DeveloperProfile],
+    resource_grants: ResourceGrantManager[DeveloperProfile],
     action: QuestionAction,
 ) -> None:
     """Publication alone cannot authorize copying or the shared download action."""
@@ -129,12 +134,12 @@ def test_published_question_requires_grant_for_source_operations(
 
     for actor in (None, dev_other.profile):
         with pytest.raises(ResourceAccessDenied):
-            question_auth.require_action(actor, question.id, action)
+            question_auth.require(actor, question.id, action)
 
-    resource_grants.create(
+    resource_grants.upsert(
         manager_actor, dev_other.profile, question.id, AccessLevel.VIEW
     )
-    question_auth.require_action(dev_other.profile, question.id, action)
+    question_auth.require(dev_other.profile, question.id, action)
 
 
 def test_unpublishing_question_removes_public_access_immediately(
@@ -147,10 +152,15 @@ def test_unpublishing_question_removes_public_access_immediately(
     _, question = managed_question
     question_id = question.id
     question_manager.edit(manager_actor, question_id, status=ResourceStatus.PUBLISHED)
-    assert question_manager.get(None, question_id)[1].id == question_id
-    assert question_manager.get(dev_other.profile, question_id)[1].id == question_id
-    question_manager.edit(manager_actor, question_id, status=ResourceStatus.DRAFT)
-    with pytest.raises(ResourceAccessDenied):
-        question_manager.get(None, question_id)
+    assert question_manager.get_details(None, question_id)[1].id == question_id
     with pytest.raises(ResourceAccessDenied):
         question_manager.get(dev_other.profile, question_id)
+    assert (
+        question_manager.get_details(dev_other.profile, question_id)[1].id
+        == question_id
+    )
+    question_manager.edit(manager_actor, question_id, status=ResourceStatus.DRAFT)
+    with pytest.raises(ResourceAccessDenied):
+        question_manager.get_details(None, question_id)
+    with pytest.raises(ResourceAccessDenied):
+        question_manager.get_details(dev_other.profile, question_id)

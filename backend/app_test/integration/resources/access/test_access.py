@@ -12,19 +12,19 @@ from app_test.factories.developer_factory import MakeDeveloperProfile
 from app_test.factories.user_factory import MakeUser
 from app_test.support.actors import DeveloperActor
 from backend.developer.model import DeveloperProfile
-from backend.resources import AccessLevel, AccessManager, Resource, ResourceType
+from backend.resources import AccessLevel, Resource, ResourceGrantManager, ResourceType
 from backend.resources.exceptions import (
     ResourceAccessDenied,
     ResourceAccessValidationError,
 )
-from backend.resources.repository.repositories import ResourceAccessRepository
+from backend.resources.repository import ResourceAccessRepository
 
 type MakeResource = Callable[[DeveloperProfile, ResourceType], Resource]
 
 
 @pytest.fixture
-def access(db_session: Session) -> AccessManager[DeveloperProfile]:
-    return AccessManager(db_session, ResourceAccessRepository(db_session))
+def access(db_session: Session) -> ResourceGrantManager[DeveloperProfile]:
+    return ResourceGrantManager(db_session, ResourceAccessRepository(db_session))
 
 
 @pytest.fixture
@@ -41,16 +41,16 @@ def make_resource(
 
 
 def test_share_again_preserves_grant_id_and_allows_revocation(
-    access: AccessManager[DeveloperProfile],
+    access: ResourceGrantManager[DeveloperProfile],
     make_resource: MakeResource,
     dev_owner: DeveloperActor,
     dev_other: DeveloperActor,
 ) -> None:
     owner, recipient = dev_owner.profile, dev_other.profile
     resource_id = make_resource(owner, ResourceType.QUESTION).id
-    original_id = access.create(owner, recipient, resource_id, AccessLevel.VIEW).id
+    original_id = access.upsert(owner, recipient, resource_id, AccessLevel.VIEW).id
 
-    updated = access.create(owner, recipient, resource_id, AccessLevel.EDIT)
+    updated = access.upsert(owner, recipient, resource_id, AccessLevel.EDIT)
     assert updated.id == original_id
     assert updated.granted_by_id == owner.id
     assert updated.access_level is AccessLevel.EDIT
@@ -58,13 +58,13 @@ def test_share_again_preserves_grant_id_and_allows_revocation(
         access.update(owner, recipient, resource_id, AccessLevel.FULL).id == original_id
     )
 
-    assert access.delete(owner, recipient, resource_id)
+    assert access.revoke_if_present(owner, recipient, resource_id)
     assert access.get(recipient, resource_id) is None
-    assert not access.delete(owner, recipient, resource_id)
+    assert not access.revoke_if_present(owner, recipient, resource_id)
 
 
 def test_non_owner_cannot_share(
-    access: AccessManager[DeveloperProfile],
+    access: ResourceGrantManager[DeveloperProfile],
     make_resource: MakeResource,
     dev_owner: DeveloperActor,
     dev_other: DeveloperActor,
@@ -72,7 +72,7 @@ def test_non_owner_cannot_share(
     resource_id = make_resource(dev_owner.profile, ResourceType.COLLECTION).id
 
     with pytest.raises(ResourceAccessDenied, match="Only the owner"):
-        access.create(
+        access.upsert(
             dev_other.profile, dev_other.profile, resource_id, AccessLevel.VIEW
         )
 
@@ -80,7 +80,7 @@ def test_non_owner_cannot_share(
 
 
 def test_owner_level_cannot_be_granted(
-    access: AccessManager[DeveloperProfile],
+    access: ResourceGrantManager[DeveloperProfile],
     make_resource: MakeResource,
     dev_owner: DeveloperActor,
     dev_other: DeveloperActor,
@@ -88,7 +88,7 @@ def test_owner_level_cannot_be_granted(
     resource_id = make_resource(dev_owner.profile, ResourceType.QUESTION).id
 
     with pytest.raises(ResourceAccessValidationError, match="Ownership comes from"):
-        access.create(
+        access.upsert(
             dev_owner.profile, dev_other.profile, resource_id, AccessLevel.OWNER
         )
 
@@ -96,7 +96,7 @@ def test_owner_level_cannot_be_granted(
 
 
 def test_batch_share_upserts_each_unique_pair(
-    access: AccessManager[DeveloperProfile],
+    access: ResourceGrantManager[DeveloperProfile],
     make_resource: MakeResource,
     dev_owner: DeveloperActor,
     dev_other: DeveloperActor,
@@ -107,9 +107,9 @@ def test_batch_share_upserts_each_unique_pair(
     carol = make_developer_profile(make_user())
     question_id = make_resource(owner, ResourceType.QUESTION).id
     collection_id = make_resource(owner, ResourceType.COLLECTION).id
-    original_id = access.create(owner, bob, question_id, AccessLevel.VIEW).id
+    original_id = access.upsert(owner, bob, question_id, AccessLevel.VIEW).id
 
-    grants = access.batch_share_resources(
+    grants = access.upsert_for_resources(
         owner,
         [bob, carol, bob],
         [question_id, collection_id, collection_id],
@@ -130,7 +130,7 @@ def test_batch_share_upserts_each_unique_pair(
 
 
 def test_batch_share_rolls_back_inserts_and_updates_on_commit_failure(
-    access: AccessManager[DeveloperProfile],
+    access: ResourceGrantManager[DeveloperProfile],
     test_engine: Engine,
     make_resource: MakeResource,
     dev_owner: DeveloperActor,
@@ -142,16 +142,16 @@ def test_batch_share_rolls_back_inserts_and_updates_on_commit_failure(
     carol = make_developer_profile(make_user())
     question_id = make_resource(owner, ResourceType.QUESTION).id
     collection_id = make_resource(owner, ResourceType.COLLECTION).id
-    access.create(owner, bob, question_id, AccessLevel.VIEW)
+    access.upsert(owner, bob, question_id, AccessLevel.VIEW)
     missing_profile = DeveloperProfile(user_id=uuid4())
 
     with test_engine.connect() as connection:
         connection.exec_driver_sql("PRAGMA foreign_keys=ON")
         connection.commit()
         with Session(connection) as session:
-            manager = AccessManager(session, ResourceAccessRepository(session))
+            manager = ResourceGrantManager(session, ResourceAccessRepository(session))
             with pytest.raises(IntegrityError, match="FOREIGN KEY constraint failed"):
-                manager.batch_share_resources(
+                manager.upsert_for_resources(
                     owner,
                     [bob, carol, missing_profile],
                     [question_id, collection_id],

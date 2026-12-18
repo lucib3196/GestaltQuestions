@@ -2,43 +2,35 @@ from collections.abc import Generator, Sequence
 from contextlib import contextmanager
 from uuid import UUID
 
-from pydantic import BaseModel
 from sqlalchemy.sql.elements import ColumnElement
 from sqlmodel import Session, col, select
 
-from backend.interfaces.repository import Repository
 from backend.resources.exceptions import (
     ResourceAccessDenied,
     ResourceAccessValidationError,
 )
 from backend.resources.models import AccessLevel, Resource, ResourceAccess, ResourceType
+from backend.resources.repository import ResourceAccessRepository
 from backend.resources.types import Actor
 
 
-class AccessManager[ActorT: Actor]:
-    def __init__(
-        self, session: Session, access: Repository[ResourceAccess, BaseModel]
-    ) -> None:
+class ResourceGrantManager[ActorT: Actor]:
+    """Manage direct grants issued by resource owners."""
+
+    def __init__(self, session: Session, access: ResourceAccessRepository) -> None:
+        """Bind grant operations to the repository and its session."""
         self._session = session
         self._access = access
 
     def get(self, grantee: ActorT, resource_id: UUID) -> ResourceAccess | None:
         """Find the grantee's direct grant for a resource."""
-        statement = (
-            select(ResourceAccess)
-            .where(
-                col(ResourceAccess.resource_id) == resource_id,
-                col(ResourceAccess.granted_to_id) == grantee.id,
-            )
-            .execution_options(populate_existing=True)
-        )
-        return self._session.exec(statement).one_or_none()
+        return self._access.get_grant(grantee.id, resource_id)
 
-    def create(
+    def upsert(
         self, granter: ActorT, grantee: ActorT, resource_id: UUID, level: AccessLevel
     ) -> ResourceAccess:
         """Create or update the recipient's direct grant."""
-        return self.batch_share_to(granter, [grantee], resource_id, level)[0]
+        return self.upsert_many(granter, [grantee], resource_id, level)[0]
 
     def grant(
         self, granter: ActorT, grantee: ActorT, resource_id: UUID, level: AccessLevel
@@ -56,10 +48,14 @@ class AccessManager[ActorT: Actor]:
     def update(
         self, granter: ActorT, grantee: ActorT, resource_id: UUID, level: AccessLevel
     ) -> ResourceAccess:
-        return self.batch_update_to(granter, [grantee], resource_id, level)[0]
+        """Change the level of an existing direct grant."""
+        return self.update_many(granter, [grantee], resource_id, level)[0]
 
-    def delete(self, granter: ActorT, grantee: ActorT, resource_id: UUID) -> bool:
-        return self.batch_remove(granter, [grantee], resource_id)
+    def revoke_if_present(
+        self, granter: ActorT, grantee: ActorT, resource_id: UUID
+    ) -> bool:
+        """Remove a direct grant if present and report whether it existed."""
+        return self.revoke_many(granter, [grantee], resource_id)
 
     def revoke(
         self, granter: ActorT, grantee: ActorT, resource_id: UUID
@@ -83,16 +79,17 @@ class AccessManager[ActorT: Actor]:
             self._access.delete(grant)
             return grant
 
-    def batch_share_to(
+    def upsert_many(
         self,
         granter: ActorT,
         grantees: Sequence[ActorT],
         resource_id: UUID,
         level: AccessLevel,
     ) -> list[ResourceAccess]:
-        return self.batch_share_resources(granter, grantees, [resource_id], level)
+        """Create or update grants for multiple recipients on one resource."""
+        return self.upsert_for_resources(granter, grantees, [resource_id], level)
 
-    def batch_share_resources(
+    def upsert_for_resources(
         self,
         granter: ActorT,
         grantees: Sequence[ActorT],
@@ -104,18 +101,19 @@ class AccessManager[ActorT: Actor]:
             granter, grantees, resource_ids, level, allow_create=True
         )
 
-    def batch_update_to(
+    def update_many(
         self,
         granter: ActorT,
         grantees: Sequence[ActorT],
         resource_id: UUID,
         level: AccessLevel,
     ) -> list[ResourceAccess]:
+        """Update existing grants for multiple recipients on one resource."""
         return self._save_grants(
             granter, grantees, [resource_id], level, allow_create=False
         )
 
-    def batch_remove(
+    def revoke_many(
         self, granter: ActorT, grantees: Sequence[ActorT], resource_id: UUID
     ) -> bool:
         """Remove existing direct grants and report whether any were removed."""
@@ -129,7 +127,7 @@ class AccessManager[ActorT: Actor]:
                     removed = True
             return removed
 
-    def list_shared_by_me(
+    def list_granted_by(
         self, actor: ActorT, *, resource_type: ResourceType | None = None
     ) -> list[tuple[ResourceAccess, ResourceType]]:
         """List direct grants issued by the actor."""
@@ -137,7 +135,7 @@ class AccessManager[ActorT: Actor]:
             col(ResourceAccess.granted_by_id) == actor.id, resource_type
         )
 
-    def list_shared_with_me(
+    def list_granted_to(
         self, actor: ActorT, *, resource_type: ResourceType | None = None
     ) -> list[tuple[ResourceAccess, ResourceType]]:
         """List direct grants received by the actor."""

@@ -19,39 +19,40 @@ from backend.collections.models import (
     QuestionCollectionLink,
 )
 from backend.collections.repository.collections import CollectionRepository
+from backend.developer.model import DeveloperProfile
 from backend.question import Question
-from backend.resources import AccessManager
-from backend.resources.repository.repositories import (
-    ResourceAccessRepository,
-    ResourceRepository,
-)
+from backend.resources import ResourceGrantManager
+from backend.resources.repository import ResourceAccessRepository, ResourceRepository
 
 
 @pytest.fixture
-def collection_repo(db_session) -> CollectionRepository:
+def collection_repo(db_session: Session) -> CollectionRepository:
     return CollectionRepository(db_session)
 
 
 @pytest.fixture
-def resources(db_session) -> ResourceRepository:
+def resources(db_session: Session) -> ResourceRepository:
     return ResourceRepository(db_session)
 
 
 @pytest.fixture
-def access(db_session) -> AccessManager:
-    return AccessManager(db_session, ResourceAccessRepository(db_session))
+def access(db_session: Session) -> ResourceGrantManager[DeveloperProfile]:
+    return ResourceGrantManager(db_session, ResourceAccessRepository(db_session))
 
 
 @pytest.fixture
 def collection_manager(
-    db_session, collection_repo, resources, access
+    db_session: Session,
+    collection_repo: CollectionRepository,
+    resources: ResourceRepository,
 ) -> CollectionManager:
-    resources = ResourceRepository(db_session)
     return CollectionManager(
         session=db_session,
         repository=collection_repo,
         resources=resources,
-        authorizer=CollectionAuthorizer(resources, access),
+        authorizer=CollectionAuthorizer(
+            resources, ResourceAccessRepository(db_session)
+        ),
     )
 
 
@@ -60,7 +61,7 @@ class MakeCollection(Protocol):
 
 
 @pytest.fixture
-def make_collection(db_session) -> MakeCollection:
+def make_collection(db_session: Session) -> MakeCollection:
     def make(**overrides: Any) -> Collection:
         collection = Collection(
             title=overrides.pop("title", "Collection"),

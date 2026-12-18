@@ -12,14 +12,18 @@ from backend.api.dependencies.users import CurrentUser
 from backend.api.developer.dependencies.profiles import DeveloperProfileDependency
 from backend.authorization.profiles.exceptions import ProfileAccessDenied, ProfileNotSet
 from backend.developer.model import DeveloperProfile
-from backend.resources import AccessLevel, ResourceAccess, ResourceType
+from backend.resources import (
+    AccessLevel,
+    DirectAccessProvider,
+    ResourceAccess,
+    ResourceType,
+)
 from backend.resources.exceptions import (
     ResourceAccessDenied,
     ResourceAccessValidationError,
 )
-from backend.resources.resolvers.direct_access import DirectResourceAccessResolver
 
-from .dependencies import ResourceGrantsDep, ResourceRepoDep
+from .dependencies import ResourceAccessRepoDep, ResourceGrantsDep, ResourceRepoDep
 from .schema import (
     BatchShare,
     BatchTargets,
@@ -93,9 +97,7 @@ def shared_with_me(
     """List grants received by the current developer."""
     return [
         ListedGrantRead(**grant.model_dump(), resource_type=kind)
-        for grant, kind in access.list_shared_with_me(
-            actor, resource_type=resource_type
-        )
+        for grant, kind in access.list_granted_to(actor, resource_type=resource_type)
     ]
 
 
@@ -108,7 +110,7 @@ def shared_by_me(
     """List grants issued by the current developer."""
     return [
         ListedGrantRead(**grant.model_dump(), resource_type=kind)
-        for grant, kind in access.list_shared_by_me(actor, resource_type=resource_type)
+        for grant, kind in access.list_granted_by(actor, resource_type=resource_type)
     ]
 
 
@@ -116,18 +118,18 @@ def shared_by_me(
 def get_current_access(
     resource_id: UUID,
     actor: ActorDep,
-    access: ResourceGrantsDep,
+    grants: ResourceAccessRepoDep,
     resources: ResourceRepoDep,
 ) -> CurrentAccessRead:
     """Return access derived from the resource owner or a direct grant."""
-    resource = resources.get(resource_id)
+    resource = resources.get_for_authorization(resource_id)
     if resource is None:
         raise HTTPException(status_code=404, detail="Resource does not exist")
 
-    resolver = DirectResourceAccessResolver(
-        resources, access, resource_type=resource.type
+    provider = DirectAccessProvider[DeveloperProfile](
+        resources, grants, resource_type=resource.type
     )
-    level = resolver.resolve_access_level(actor, resource_id)
+    level = provider.level_for(actor, resource_id)
     if level is None:
         raise HTTPException(status_code=403, detail="Access not allowed")
 
@@ -147,7 +149,7 @@ def list_resource_shares(
     session: SessionDep,
 ) -> list[GrantRecipientRead]:
     """List direct grants and account details for a resource owned by the caller."""
-    resource = resources.get(resource_id)
+    resource = resources.get_for_authorization(resource_id)
     if resource is None:
         raise HTTPException(status_code=404, detail="Resource does not exist")
     if resource.owner_id != actor.id:
@@ -186,7 +188,7 @@ async def share_batch(
     """Create or update grants for each resource and recipient pair."""
     recipients = await get_batch_recipients(payload, profiles)
     return await write_grants(
-        access.batch_share_resources,
+        access.upsert_for_resources,
         actor,
         recipients,
         payload.resource_ids,
@@ -205,7 +207,7 @@ async def update_batch(
     """Update existing grants on a resource in one transaction."""
     recipients = await get_batch_recipients(payload, profiles)
     return await write_grants(
-        access.batch_update_to, actor, recipients, resource_id, payload.level
+        access.update_many, actor, recipients, resource_id, payload.level
     )
 
 
@@ -219,7 +221,7 @@ async def revoke_batch(
 ) -> Response:
     """Remove matching grants on a resource in one transaction."""
     recipients = await get_batch_recipients(payload, profiles)
-    await write_grants(access.batch_remove, actor, recipients, resource_id)
+    await write_grants(access.revoke_many, actor, recipients, resource_id)
     return Response(status_code=204)
 
 
