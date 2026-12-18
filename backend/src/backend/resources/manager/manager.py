@@ -11,15 +11,15 @@ from backend.interfaces.repository import Repository
 from backend.resources.access.authorizer import ResourceAuthorizer
 from backend.resources.access.policy import CustomResourceAction, ResourceAction
 from backend.resources.exceptions import ResourceNotFound
-from backend.resources.models import Resource, ResourceType
-from backend.resources.types import Actor, ResourceSubtype
+from backend.resources.models import Resource, ResourceStatus, ResourceType, utc_now
+from backend.resources.types import Actor, ResourceSubtype, ResourceUpdate
 
 
 class ResourceManager[
     ActorT: Actor,
     RecordT: ResourceSubtype,
     CreateT,
-    UpdateT,
+    UpdateT: ResourceUpdate,
     ActionT: CustomResourceAction,
 ](ABC):
     """Manage the authorized lifecycle of a resource and its subtype.
@@ -86,15 +86,21 @@ class ResourceManager[
         resource_id: UUID,
         payload: UpdateT,
     ) -> tuple[Resource, RecordT]:
-        """Update an authorized resource and its subtype."""
+        """Update a resource and its subtype in a single transaction."""
         with self._rollback_on_error():
             resource, record = self._load_authorized(
                 actor,
                 resource_id,
                 ResourceAction.UPDATE,
             )
-            self._update_record(resource, record, payload)
+            self._update_record(record, payload)
             self._check_resource_id(record, resource_id)
+
+            if payload.status is not None:
+                resource.status = ResourceStatus(payload.status)
+
+            if self._session.is_modified(record):
+                resource.updated_at = utc_now()
 
             self._session.commit()
 
@@ -114,7 +120,14 @@ class ResourceManager[
                 ResourceAction.DELETE,
             )
 
-            self._delete_records(resource, record, recovery)
+            additional_resources = self._prepare_delete(resource, record, recovery)
+
+            self._records.delete(record)
+            self._session.flush()
+
+            self._resources.delete(resource)
+            for additional_resource in additional_resources:
+                self._resources.delete(additional_resource)
 
             self._session.commit()
             recovery.pop_all()
@@ -162,29 +175,24 @@ class ResourceManager[
     @abstractmethod
     def _update_record(
         self,
-        resource: Resource,
         record: RecordT,
         payload: UpdateT,
     ) -> None:
-        """Apply subtype-specific changes to the loaded records."""
+        """Apply subtype-specific changes to the loaded record."""
         raise NotImplementedError
 
-    def _delete_records(
+    def _prepare_delete(
         self,
-        resource: Resource,
-        record: RecordT,
-        recovery: ExitStack,  # noqa: ARG002 - Used by subtype overrides.
-    ) -> None:
-        """Delete the subtype and its shared resource.
+        resource: Resource,  # noqa: ARG002
+        record: RecordT,  # noqa: ARG002
+        recovery: ExitStack,  # noqa: ARG002
+    ) -> Sequence[Resource]:
+        """Prepare cleanup and return additional resources to delete.
 
-        Subclasses may extend this operation to perform additional cleanup.
-        Overrides must preserve the base deletion behavior and register
-        recovery callbacks for reversible external changes.
+        Validate any additional resources and register recovery callbacks
+        for reversible external changes. The manager deletes the primary pair.
         """
-        self._records.delete(record)
-        self._session.flush()
-
-        self._resources.delete(resource)
+        return ()
 
     # -------------------------------------------------------------------------
     # Lifecycle helpers

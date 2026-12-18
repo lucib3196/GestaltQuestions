@@ -1,5 +1,6 @@
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from contextlib import ExitStack
+from datetime import UTC, datetime
 from typing import ClassVar, override
 from uuid import UUID
 
@@ -49,7 +50,7 @@ class SampleUpdate(BaseModel):
     """Exercise updates to both the shared and subtype records."""
 
     title: str
-    status: ResourceStatus
+    status: ResourceStatus | None = None
 
 
 class SampleManager(
@@ -57,30 +58,30 @@ class SampleManager(
         DeveloperProfile, ResourceTestRecord, str | None, SampleUpdate, SampleAction
     ]
 ):
+    """Exercise subtype hooks without managing shared rows."""
+
     cleaned_id: UUID | None = None
 
     @override
     def _build_record(
         self, actor: DeveloperProfile, resource_id: UUID, payload: str | None
     ) -> ResourceTestRecord:
+        """Build the test record with the assigned resource ID."""
         title = "Untitled" if payload is None else payload
         return ResourceTestRecord(id=resource_id, title=title)
 
     @override
-    def _update_record(
-        self, resource: Resource, record: ResourceTestRecord, payload: SampleUpdate
-    ) -> None:
-        """Apply the test payload and demonstrate a subtype status change."""
+    def _update_record(self, record: ResourceTestRecord, payload: SampleUpdate) -> None:
+        """Apply only the subtype title."""
         record.title = payload.title
-        resource.status = payload.status
 
     @override
-    def _delete_records(
+    def _prepare_delete(
         self, resource: Resource, record: ResourceTestRecord, recovery: ExitStack
-    ) -> None:
-        """Record cleanup and delegate deletion of the pair."""
+    ) -> Sequence[Resource]:
+        """Record cleanup while leaving both deletions to the manager."""
         self.cleaned_id = record.id
-        super()._delete_records(resource, record, recovery)
+        return ()
 
 
 type MakeManager = Callable[[AccessLevel | None], SampleManager]
@@ -158,6 +159,30 @@ def test_update_uses_policy_and_updates_subtype(
     )
     assert resource.status is ResourceStatus.PUBLISHED
     assert record.title == "Revised title"
+
+
+def test_subtype_edit_advances_timestamp_and_preserves_status(
+    make_manager: MakeManager, dev_owner: DeveloperActor, db_session: Session
+) -> None:
+    """A title-only change updates the shared timestamp once."""
+    manager = make_manager(AccessLevel.OWNER)
+    resource, _ = manager.create(dev_owner.profile, "Initial title")
+    resource.status = ResourceStatus.PUBLISHED
+    resource.updated_at = datetime(2020, 1, 1, tzinfo=UTC)
+    db_session.commit()
+    db_session.refresh(resource)
+    original = resource.updated_at
+
+    update = SampleUpdate(title="Revised title")
+    manager.update(dev_owner.profile, resource.id, update)
+    db_session.refresh(resource)
+    assert resource.status is ResourceStatus.PUBLISHED
+    assert resource.updated_at > original
+
+    revised = resource.updated_at
+    manager.update(dev_owner.profile, resource.id, update)
+    db_session.refresh(resource)
+    assert resource.updated_at == revised
 
 
 def test_delete_checks_policy_before_cleanup(

@@ -33,7 +33,6 @@ from backend.resources import (
     ResourceType,
 )
 from backend.resources.exceptions import ResourceAccessDenied, ResourceNotFound
-from backend.resources.models import utc_now
 from backend.resources.repository import ResourceRepository
 
 
@@ -198,7 +197,7 @@ class CollectionManager(
 
     @override
     def _update_record(
-        self, resource: Resource, record: Collection, payload: QuestionCollectionUpdate
+        self, record: Collection, payload: QuestionCollectionUpdate
     ) -> None:
         """Apply collection metadata changes to the loaded record."""
         if payload.title is not None:
@@ -214,19 +213,14 @@ class CollectionManager(
                 else {}
             )
 
-        if payload.status is not None:
-            resource.status = ResourceStatus(payload.status.value)
-        if self._session.is_modified(record):
-            resource.updated_at = utc_now()
-
     @override
-    def _delete_records(
+    def _prepare_delete(
         self,
         resource: Resource,
         record: Collection,
         recovery: ExitStack,
-    ) -> None:
-        """Stage deletion of the collection subtree and its shared resources."""
+    ) -> Sequence[Resource]:
+        """Validate subtree ownership and return the descendants' resources."""
         pending = list(record.children)
         seen = {record.id}
         descendants: list[Resource] = []
@@ -248,6 +242,4 @@ class CollectionManager(
                 )
             descendants.append(child_resource)
 
-        super()._delete_records(resource, record, recovery)
-        for child_resource in descendants:
-            self._resources.delete(child_resource)
+        return descendants
