@@ -1,6 +1,11 @@
 import pytest
 
-from backend.resources import AccessLevel, CustomResourceAction, ResourceAccessPolicy
+from backend.resources import (
+    AccessLevel,
+    CustomResourceAction,
+    ResourceAccessPolicy,
+    ResourceAction,
+)
 
 
 class Actions(CustomResourceAction):
@@ -16,50 +21,49 @@ class Other(CustomResourceAction):
 
 
 def test_correct_initialization() -> None:
+    levels = {
+        Actions.INSPECT: AccessLevel.VIEW,
+        Actions.REVISE: AccessLevel.EDIT,
+        Actions.EXPORT: AccessLevel.FULL,
+        Actions.TRANSFER: AccessLevel.OWNER,
+    }
     policy = ResourceAccessPolicy[Actions](
         action_type=Actions,
-        actions={
-            Actions.INSPECT: AccessLevel.VIEW,
-            Actions.REVISE: AccessLevel.EDIT,
-            Actions.EXPORT: AccessLevel.FULL,
-            Actions.TRANSFER: AccessLevel.OWNER,
-        },
+        actions=levels,
     )
-    assert policy
+
+    assert policy.required_level(ResourceAction.VIEW) is AccessLevel.VIEW
+    assert policy.required_level(ResourceAction.UPDATE) is AccessLevel.EDIT
+    assert policy.required_level(ResourceAction.DELETE) is AccessLevel.FULL
+
+    for action, expected in levels.items():
+        assert policy.required_level(action) is expected
 
 
-@pytest.mark.parametrize("actions", [Actions, Other])
-def test_missing_actions(actions) -> None:
-    with pytest.raises(ValueError) as exc:
-        ResourceAccessPolicy[actions](
-            action_type=actions,
-        )
-        exc.from_exc_info().match("Invalid actions")
+@pytest.mark.parametrize("action_type", [Actions, Other])
+def test_missing_actions(
+    action_type: type[CustomResourceAction],
+) -> None:
+    with pytest.raises(ValueError, match="Invalid actions: missing="):
+        ResourceAccessPolicy(action_type=action_type, actions={})
 
 
 def test_override_throws_error() -> None:
     class Override(CustomResourceAction):
-        UPDATE = "update"
-        VIEW = "view"
+        """Attempt to redefine a standard resource action."""
 
-    with pytest.raises(ValueError) as exc:
+        UPDATE = "update"
+
+    with pytest.raises(ValueError, match="Reserved resource action: UPDATE"):
         ResourceAccessPolicy[Override](
-            action=Override,
-            actions={
-                Override.UPDATE: AccessLevel.OWNER,
-                Override.VIEW: AccessLevel.OWNER,
-            },
+            action_type=Override,
+            actions={Override.UPDATE: AccessLevel.OWNER},
         )
-        exc.from_exc_info().match("Reserved resource action")
 
 
 def test_wrong_combination_of_actions() -> None:
-    with pytest.raises(ValueError) as exc:
+    with pytest.raises(ValueError, match="instance of Actions"):
         ResourceAccessPolicy[Actions](
-            action=Actions,
-            actions={
-                Other.WRITE: AccessLevel.OWNER,
-                Other.WRITE: AccessLevel.OWNER,
-            },
+            action_type=Actions,
+            actions={Other.WRITE: AccessLevel.OWNER},
         )
-        exc.from_exc_info().match("Reserved resource action")
