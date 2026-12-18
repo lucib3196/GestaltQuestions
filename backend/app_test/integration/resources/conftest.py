@@ -28,12 +28,12 @@ from backend.resources.repository import ResourceAccessRepository, ResourceRepos
 
 
 class ResourceTestRecord(SQLModel, table=True):
-    __tablename__ = "test_resource_record" # type: ignore
-    metadata: ClassVar[MetaData] = MetaData() # type: ignore
+    __tablename__ = "test_resource_record"  # type: ignore
+    metadata: ClassVar[MetaData] = MetaData()  # type: ignore
     __table_args__ = (CheckConstraint("title <> ''"),)
 
     id: UUID = Field(
-        sa_column=Column(Uuid, ForeignKey(Resource.__table__.c.id), primary_key=True) # type: ignore
+        sa_column=Column(Uuid, ForeignKey(Resource.__table__.c.id), primary_key=True)  # type: ignore
     )
     title: str
 
@@ -60,6 +60,7 @@ class SampleManager(
     """Exercise subtype hooks without managing shared rows."""
 
     cleaned_id: UUID | None = None
+    recovered_id: UUID | None = None
 
     @override
     def _build_record(
@@ -78,9 +79,15 @@ class SampleManager(
     def _prepare_delete(
         self, resource: Resource, record: ResourceTestRecord, recovery: ExitStack
     ) -> Sequence[Resource]:
-        """Record cleanup while leaving both deletions to the manager."""
+        """Register recovery before recording cleanup."""
+        recovery.callback(self._recover_delete, record.id)
         self.cleaned_id = record.id
         return ()
+
+    def _recover_delete(self, resource_id: UUID) -> None:
+        """Undo cleanup and record that recovery ran."""
+        self.cleaned_id = None
+        self.recovered_id = resource_id
 
 
 type MakeManager = Callable[[AccessLevel | None], SampleManager]
@@ -92,7 +99,7 @@ def sample_session(
     test_engine: Engine,
 ) -> Session:
     """Create the sample table and reuse the test's database session."""
-    ResourceTestRecord.__table__.create(test_engine) # type: ignore
+    ResourceTestRecord.__table__.create(test_engine)  # type: ignore
     return db_session
 
 

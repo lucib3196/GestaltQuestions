@@ -1,15 +1,16 @@
 from datetime import UTC, datetime
-from app_test.integration.resources.conftest import (
-    SampleManager,
-    SampleUpdate,
-    ResourceTestRecord,
-    MakeManager,
-)
+
 import pytest
 from sqlalchemy.engine import Engine
 from sqlalchemy.exc import IntegrityError
 from sqlmodel import Session, select
 
+from app_test.integration.resources.conftest import (
+    MakeManager,
+    ResourceTestRecord,
+    SampleManager,
+    SampleUpdate,
+)
 from app_test.support.actors import DeveloperActor
 from backend.developer.model import DeveloperProfile
 from backend.resources import (
@@ -78,6 +79,44 @@ def test_persisted_grants_control_resource_operations(
         manager.get(recipient, resource_id)
 
 
+def test_authorization_sees_ownership_changed_in_another_session(
+    manager: SampleManager,
+    test_engine: Engine,
+    dev_owner: DeveloperActor,
+    dev_other: DeveloperActor,
+) -> None:
+    """Authorization uses current ownership despite previously loaded data."""
+    original_owner = dev_owner.profile
+    new_owner = dev_other.profile
+
+    resource, _ = manager.create(original_owner, "Initial title")
+    resource_id = resource.id
+
+    # Load the resource and confirm the original owner has access.
+    _, record = manager.get(original_owner, resource_id)
+    assert record.id == resource_id
+
+    # Change ownership through a separate database session.
+    with Session(test_engine) as writer:
+        stored = writer.get(Resource, resource_id)
+        assert stored is not None
+        stored.owner_id = new_owner.id
+        writer.commit()
+
+    # The original session still holds the old ownership value.
+    assert resource.owner_id == original_owner.id
+
+    # Authorization must refresh ownership and reject the former owner.
+    with pytest.raises(ResourceAccessDenied, match="Requires view access"):
+        manager.get(original_owner, resource_id)
+
+    # The new owner gains access without needing a direct grant.
+    refreshed, record = manager.get(new_owner, resource_id)
+    assert refreshed.owner_id == new_owner.id
+    assert record.id == resource_id
+    assert record.title == "Initial title"
+
+
 def test_create_commits_shared_id_and_owner(
     make_manager: MakeManager, dev_owner: DeveloperActor, test_engine: Engine
 ) -> None:
@@ -133,6 +172,37 @@ def test_update_uses_policy_and_updates_subtype(
     assert record.title == "Revised title"
 
 
+def test_failed_update_preserves_resource_and_subtype(
+    manager: SampleManager,
+    test_engine: Engine,
+    dev_owner: DeveloperActor,
+) -> None:
+    """A failed update leaves shared and subtype data unchanged."""
+    owner = dev_owner.profile
+    resource, _ = manager.create(owner, "Initial title")
+    resource_id = resource.id
+
+    with pytest.raises(IntegrityError, match="CHECK constraint failed"):
+        manager.update(
+            owner,
+            resource_id,
+            SampleUpdate(title="", status=ResourceStatus.PUBLISHED),
+        )
+
+    with Session(test_engine) as verification:
+        stored_resource = verification.get(Resource, resource_id)
+        stored_record = verification.get(ResourceTestRecord, resource_id)
+
+        assert stored_resource is not None
+        assert stored_resource.status is ResourceStatus.DRAFT
+        assert stored_record is not None
+        assert stored_record.title == "Initial title"
+
+    # The manager's session is usable after the rollback.
+    _, record = manager.get(owner, resource_id)
+    assert record.title == "Initial title"
+
+
 def test_subtype_edit_advances_timestamp_and_preserves_status(
     make_manager: MakeManager, dev_owner: DeveloperActor, db_session: Session
 ) -> None:
@@ -178,8 +248,47 @@ def test_delete_checks_policy_before_cleanup(
     manager.delete(dev_other.profile, resource_id)
 
     assert manager.cleaned_id == resource_id
+    assert manager.recovered_id is None
     assert db_session.get(ResourceTestRecord, resource_id) is None
     assert db_session.get(Resource, resource_id) is None
+
+
+def test_failed_delete_restores_records_and_runs_recovery(
+    manager: SampleManager,
+    test_engine: Engine,
+    dev_owner: DeveloperActor,
+) -> None:
+    """A database deletion failure restores records and cleanup state."""
+    owner = dev_owner.profile
+    resource, _ = manager.create(owner, "Initial title")
+    resource_id = resource.id
+
+    with test_engine.begin() as connection:
+        connection.exec_driver_sql("""
+            CREATE TRIGGER block_resource_delete
+            BEFORE DELETE ON resource
+            BEGIN
+                SELECT RAISE(ABORT, 'blocked resource delete');
+            END
+        """)
+
+    with pytest.raises(IntegrityError, match="blocked resource delete"):
+        manager.delete(owner, resource_id)
+
+    assert manager.cleaned_id is None
+    assert manager.recovered_id == resource_id
+
+    with Session(test_engine) as verification:
+        stored_resource = verification.get(Resource, resource_id)
+        stored_record = verification.get(ResourceTestRecord, resource_id)
+
+        assert stored_resource is not None
+        assert stored_resource.owner_id == owner.id
+        assert stored_record is not None
+        assert stored_record.title == "Initial title"
+
+    _, record = manager.get(owner, resource_id)
+    assert record.title == "Initial title"
 
 
 def test_create_rolls_back_resource_when_subtype_insert_fails(
