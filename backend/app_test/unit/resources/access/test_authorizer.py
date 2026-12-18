@@ -14,7 +14,6 @@ from backend.resources import (
     ResourceAuthorizer,
 )
 from backend.resources.exceptions import ResourceAccessDenied
-from backend.resources.providers.base import AccessLevelProvider
 
 
 class ThresholdAction(CustomResourceAction):
@@ -73,15 +72,14 @@ def test_allows_compares_effective_and_required_levels(
 
 def test_require_action_uses_the_supplied_policy() -> None:
     actor = SimpleNamespace(id=uuid4())
-    authorizer = make_resource_authorizer(AccessLevel.OWNER, FULL_POLICY)
-    other_authorizer = make_resource_authorizer(AccessLevel.EDIT, LEVEL_POLICY)
-
     resource_id = uuid4()
+    default_authorizer = make_resource_authorizer(AccessLevel.FULL, LEVEL_POLICY)
+    restricted_authorizer = make_resource_authorizer(AccessLevel.FULL, FULL_POLICY)
 
-    authorizer.require(actor, resource_id, ResourceAction.DELETE)
+    default_authorizer.require(actor, resource_id, ResourceAction.DELETE)
 
-    with pytest.raises(ResourceAccessDenied, match="Requires full access"):
-        other_authorizer.require(actor, resource_id, ResourceAction.DELETE)
+    with pytest.raises(ResourceAccessDenied, match="Requires owner access"):
+        restricted_authorizer.require(actor, resource_id, ResourceAction.DELETE)
 
 
 def test_missing_actor_is_denied_before_grant_resolution() -> None:
