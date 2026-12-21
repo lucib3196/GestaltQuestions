@@ -1,6 +1,5 @@
 """Expose question-list searches with their declared request and response models."""
 
-
 from fastapi import APIRouter
 
 from backend.api.collections.dependencies import CollectionManagerDep

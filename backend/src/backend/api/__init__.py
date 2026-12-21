@@ -8,7 +8,7 @@ from backend.api.langchain.langchain import router as agent_router
 from backend.api.questions.public import router as public_question_router
 from backend.api.questions.router import router as question_router
 from backend.api.resources.resource_access import router as resource_access_router
-from backend.api.run_question import RUNTIME_ROUTES
+from backend.api.runtime import router as runtime_router
 from backend.api.threads import router as chat_router
 
 ALL_ROUTES = [
@@ -16,7 +16,7 @@ ALL_ROUTES = [
     agent_router,
     chat_router,
     *general_routes,
-    *RUNTIME_ROUTES,
+    runtime_router,
     *health_routes,
     dev_router,
     question_router,

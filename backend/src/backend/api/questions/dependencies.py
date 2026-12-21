@@ -1,3 +1,4 @@
+from collections.abc import Callable
 from typing import Annotated
 from uuid import UUID
 
@@ -5,7 +6,6 @@ from fastapi import Depends, HTTPException
 from starlette import status
 
 """Expose question-list searches with their declared request and response models."""
-
 
 
 from backend.api.dependencies.core import SessionDep
@@ -145,6 +145,28 @@ QuestionImporterDependency = Annotated[
 
 
 # Authorization Specific
+
+
+def require_question_action(
+    action: QuestionAction,
+) -> Callable[..., None]:
+    """Build a dependency that requires the specified question action."""
+
+    def authorize(
+        question_id: UUID,
+        actor: DeveloperActorDep,
+        authorizer: QuestionAuthorizerDep,
+    ) -> None:
+        """Check the actor's access before the endpoint runs."""
+        try:
+            authorizer.require(actor, question_id, action)
+        except ResourceAccessDenied as exc:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Question action denied.",
+            ) from exc
+
+    return authorize
 
 
 def require_question_download(

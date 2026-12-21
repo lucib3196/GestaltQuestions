@@ -170,7 +170,3 @@ class QuestionRunner:
                 status_code=502,
             )
         return response
-
-
-# Keep the existing import available until the HTTP dependency factory is migrated.
-QuestionRuntime = QuestionRunner
