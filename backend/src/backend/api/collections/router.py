@@ -1,48 +1,26 @@
-from collections.abc import Sequence
+"""Expose authenticated collection operations and compose bookmark routes."""
+
 from uuid import UUID
 
 from fastapi import APIRouter, Query
-from pydantic import BaseModel
 
-from backend.api.dependencies.users import (
-    CurrentUser,
-    DeveloperActorDep,
-    DeveloperReaderDep,
-)
+from backend.api.dependencies.users import DeveloperActorDep, DeveloperReaderDep
 from backend.api.questions.dependencies import QuestionManagerDependency
 from backend.collections.models import (
-    Collection,
     QuestionCollectionCreate,
     QuestionCollectionLink,
     QuestionCollectionRead,
     QuestionCollectionUpdate,
 )
-from backend.collections.repository.collections import CollectionRepository
-from backend.resources import Resource
-from backend.utils import convert_uuid
 
-from .dependencies import CollectionBookmarkDep, CollectionManagerDep, CollectionRepoDep
+from .bookmarks import router as bookmarks_router
+from .dependencies import CollectionManagerDep, CollectionRepoDep
 from .http_errors import collection_http_errors
+from .responses import collection_detail
+from .schemas import CollectionQuestionPayload
 
 router = APIRouter(prefix="/collections", tags=["Collections"])
-
-
-class CollectionQuestionPayload(BaseModel):
-    """Identify the question to add to a collection."""
-
-    question_id: UUID
-
-
-def collection_detail(
-    resource: Resource,
-    collection: Collection,
-    repo: CollectionRepository,
-    actor_id: UUID | None,
-) -> QuestionCollectionRead:
-    """Build a collection response with the reader's visible question IDs."""
-    return QuestionCollectionRead.from_collection(
-        resource, collection, repo.list_question_ids(collection.id, actor_id)
-    )
+router.include_router(bookmarks_router)
 
 
 @router.post("/", status_code=201)
@@ -99,39 +77,6 @@ def search_published_collections(
             limit=limit,
         )
     ]
-
-
-@router.get("/bookmarks")
-async def list_collection_bookmarks(
-    current_user: CurrentUser,
-    actor: DeveloperReaderDep,
-    bookmarks: CollectionBookmarkDep,
-) -> Sequence[QuestionCollectionRead]:
-    """List the signed-in user's published collection bookmarks."""
-    with collection_http_errors():
-        return await bookmarks.list_bookmarks(
-            convert_uuid(current_user), actor_id=actor.id if actor else None
-        )
-
-
-@router.put("/{collection_id}/bookmark")
-async def add_collection_bookmark(
-    collection_id: UUID, current_user: CurrentUser, bookmarks: CollectionBookmarkDep
-) -> bool:
-    """Bookmark a published collection for the current user."""
-    with collection_http_errors():
-        return await bookmarks.add_bookmark(convert_uuid(current_user), collection_id)
-
-
-@router.delete("/{collection_id}/bookmark")
-async def remove_collection_bookmark(
-    collection_id: UUID, current_user: CurrentUser, bookmarks: CollectionBookmarkDep
-) -> bool:
-    """Remove the current user's bookmark for a collection."""
-    with collection_http_errors():
-        return await bookmarks.remove_bookmark(
-            convert_uuid(current_user), collection_id
-        )
 
 
 @router.get("/{collection_id}")

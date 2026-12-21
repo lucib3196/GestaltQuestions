@@ -45,9 +45,7 @@ class QuestionSearchParamsBase(BaseModel):
         default=None, description="Filter questions based on AI generation status"
     )
 
-    limit: int = Field(
-        default=1000, description="Maximum number of questions to return"
-    )
+    limit: int = Field(default=25, description="Maximum number of questions to return")
     offset: int = Field(default=0, description="Number of questions to skip")
 
 

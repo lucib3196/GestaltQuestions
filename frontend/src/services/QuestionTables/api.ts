@@ -8,7 +8,7 @@ import type {
 
 export const QUESTION_TABLE_ENDPOINTS = {
   allQuestionsSearch: "/question-tables/search",
-  publishedQuestionsSearch: "/questions/tables/published/search",
+  publishedQuestionsSearch: "/public/questions/search",
   developerQuestionsSearch: "/questions/tables/search",
   developerCollectionQuestionsSearch:
     "/questions/tables/collections/search",
