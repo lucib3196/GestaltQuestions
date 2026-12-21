@@ -6,7 +6,7 @@ import type { QuestionEditorPane } from "../store/types";
 type QuestionEditorPaneContentProps = {
   pane: QuestionEditorPane;
   qid: string;
-  serverMode: QuestionRuntimeLanguage;
+  serverMode: QuestionRuntimeLanguage | null;
 };
 
 export function QuestionEditorPaneContent({

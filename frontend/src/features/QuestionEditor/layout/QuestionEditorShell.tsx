@@ -19,7 +19,8 @@ export function QuestionEditorShell({ qid }: QuestionEditorShellProps) {
   const { questionMetadata, loading: metadataLoading } =
     useQuestionMetadata(qid);
   const metadata = savedMetadata ?? questionMetadata;
-  const { runtimeLanguages } = useGetQuestionRunTimes(qid);
+  const { runtimeLanguages, defaultRuntimeLanguage } =
+    useGetQuestionRunTimes(qid);
   const layoutMode = useQuestionEditorContext((s) => s.layoutMode);
   const selectedRuntimeLanguage = useQuestionEditorContext(
     (s) => s.selectedRuntimeLanguage,
@@ -34,7 +35,11 @@ export function QuestionEditorShell({ qid }: QuestionEditorShellProps) {
   }, [runtimeLanguages, setRuntimeLanguages]);
 
   const serverMode =
-    selectedRuntimeLanguage ?? runtimeLanguages[0] ?? "javascript";
+    metadata?.isAdaptive !== false &&
+    selectedRuntimeLanguage &&
+    runtimeLanguages.includes(selectedRuntimeLanguage)
+      ? selectedRuntimeLanguage
+      : null;
 
   return (
     <div className="flex min-h-0 flex-col overflow-hidden rounded-lg border border-border bg-bg text-text shadow-soft">
@@ -46,7 +51,10 @@ export function QuestionEditorShell({ qid }: QuestionEditorShellProps) {
       />
       <QuestionEditorCollections qid={qid} />
       <QuestionEditorViewControls
-        runtimeLanguages={runtimeLanguages}
+        runtimeLanguages={
+          metadata?.isAdaptive === false ? [] : runtimeLanguages
+        }
+        defaultRuntimeLanguage={defaultRuntimeLanguage}
         visiblePanes={panesToRender}
       />
       <QuestionEditorPaneGroup

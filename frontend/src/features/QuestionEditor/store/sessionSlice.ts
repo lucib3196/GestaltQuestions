@@ -24,7 +24,7 @@ export function createQuestionEditorSessionSlice<
               state.selectedRuntimeLanguage &&
               languages.includes(state.selectedRuntimeLanguage)
                 ? state.selectedRuntimeLanguage
-                : (languages[0] ?? null),
+                : null,
           }) as Partial<Store>,
       ),
 

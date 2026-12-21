@@ -5,7 +5,7 @@ import { useRunQuestion } from "./runtime/useQuestionRunTime";
 
 type QuestionRenderProps = {
   qid: string;
-  serverSettings: QuestionRuntimeLanguage;
+  serverSettings: QuestionRuntimeLanguage | null;
   withProvider?: boolean;
   solutionInDialog?: boolean;
 };

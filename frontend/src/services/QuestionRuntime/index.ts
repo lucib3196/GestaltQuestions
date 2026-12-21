@@ -1,8 +1,8 @@
-export { default as QuestionRuntimeApi } from "./api";
+export { default as QuestionRuntimeApi, QuestionRuntimeApiError } from "./api";
 export type {
   QuestionAnswerMap,
   QuestionRunResponse,
-  QuestionRuntimeCreateRequest,
+  QuestionRuntimeDefinition,
   QuestionRuntimeLanguage,
   QuestionRuntimeResponse,
   QuestionValue,

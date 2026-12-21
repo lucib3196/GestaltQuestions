@@ -2,7 +2,6 @@ import clsx from "clsx";
 import type React from "react";
 import { FaPython } from "react-icons/fa";
 import { IoLogoJavascript } from "react-icons/io5";
-import { MdBolt } from "react-icons/md";
 
 import type { QuestionRuntimeLanguage } from "../../../services/QuestionRuntime";
 
@@ -14,8 +13,6 @@ type RuntimeToggleProps = {
   // eslint-disable-next-line no-unused-vars
   onChange: (next: RuntimeToggleValue) => void;
 };
-
-const fallbackOptions: RuntimeToggleValue[] = ["javascript", "python"];
 
 const runtimeMeta: Record<
   RuntimeToggleValue,
@@ -32,19 +29,14 @@ const runtimeMeta: Record<
     label: "Python",
     icon: <FaPython className="h-4 w-4" />,
   },
-  static: {
-    label: "Static",
-    icon: <MdBolt className="h-4 w-4" />,
-  },
 };
 
 export function RuntimeToggle({
   value,
-  options = fallbackOptions,
+  options = [],
   onChange,
 }: RuntimeToggleProps) {
-  const runtimeOptions = options.length ? options : fallbackOptions;
-  const selectedValue = value ?? runtimeOptions[0];
+  if (!options.length) return null;
 
   return (
     <div className="flex min-w-fit items-center gap-2">
@@ -53,12 +45,9 @@ export function RuntimeToggle({
       </span>
 
       <div className="inline-flex h-9 items-center gap-1 rounded-md bg-surface-muted p-1">
-        {runtimeOptions.map((runtime) => {
-          const active = runtime === selectedValue;
-          const meta = runtimeMeta[runtime] ?? {
-            label: runtime,
-            icon: <MdBolt className="h-4 w-4" />,
-          };
+        {options.map((runtime) => {
+          const active = runtime === value;
+          const meta = runtimeMeta[runtime];
 
           return (
             <button

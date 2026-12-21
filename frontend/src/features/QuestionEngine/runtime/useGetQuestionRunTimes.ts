@@ -1,58 +1,90 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
-import { QuestionRuntimeApi } from "../../../services";
-import type {
-  QuestionRuntimeLanguage,
-  QuestionRuntimeResponse,
-} from "../../../services/QuestionRuntime";
+import { useAuth } from "../../../context/AuthContext";
+import QuestionRuntimeApi from "../../../services/QuestionRuntime/api";
+import type { QuestionRuntimeResponse } from "../../../services/QuestionRuntime/types";
 
+type RuntimeListState = {
+  qid: string;
+  uid: string;
+  runtimes: QuestionRuntimeResponse[];
+  loading: boolean;
+  error: Error | null;
+};
+
+const EMPTY_RUNTIMES: QuestionRuntimeResponse[] = [];
+
+/** Load enabled configurations for the current authenticated question. */
 export function useGetQuestionRunTimes(qid: string) {
-  const [runtimes, setRuntimes] = useState<QuestionRuntimeResponse[]>([]);
-  const [runtimeLanguages, setRuntimeLanguages] = useState<
-    QuestionRuntimeLanguage[]
-  >([]);
-  const [loading, setLoading] = useState<boolean>(false);
-  const [error, setError] = useState<string | null>(null);
+  const { user, loading: authLoading } = useAuth();
+  const [state, setState] = useState<RuntimeListState | null>(null);
+  const current = state?.qid === qid && state?.uid === user?.uid ? state : null;
 
   useEffect(() => {
-    if (!qid) return;
-
+    if (authLoading || !user || !qid) return;
     let cancelled = false;
+    const requestUser = user;
+    const controller = new globalThis.AbortController();
+    const uid = user.uid;
+    setState({ qid, uid, runtimes: [], loading: true, error: null });
 
-    const run = async () => {
-      setLoading(true);
-      setError(null);
-
+    async function load() {
       try {
-        const data = await QuestionRuntimeApi.listRuntimes(qid);
-
+        const token = await requestUser.getIdToken();
+        if (cancelled) return;
+        const runtimes = await QuestionRuntimeApi.listRuntimes(
+          token,
+          qid,
+          false,
+          controller.signal,
+        );
         if (!cancelled) {
-          setRuntimes(data);
-          setRuntimeLanguages(data.map((v) => v.language));
+          setState({ qid, uid, runtimes, loading: false, error: null });
         }
-      } catch (err) {
+      } catch (error) {
         if (!cancelled) {
-          const message = err instanceof Error ? err.message : String(err);
-          setError(message);
-        }
-      } finally {
-        if (!cancelled) {
-          setLoading(false);
+          setState({
+            qid,
+            uid,
+            runtimes: [],
+            loading: false,
+            error: error instanceof Error ? error : new Error(String(error)),
+          });
         }
       }
-    };
+    }
 
-    run();
-
+    void load();
     return () => {
       cancelled = true;
+      controller.abort();
     };
-  }, [qid]);
+  }, [authLoading, qid, user]);
+
+  const runtimes = current?.runtimes ?? EMPTY_RUNTIMES;
+  const runtimeLanguages = useMemo(
+    () =>
+      runtimes
+        .filter((runtime) => runtime.enabled)
+        .map((runtime) => runtime.language),
+    [runtimes],
+  );
+  const defaultRuntimeLanguage =
+    runtimes.find((runtime) => runtime.enabled && runtime.is_default)
+      ?.language ?? null;
+  const error = authLoading
+    ? null
+    : !user && qid
+      ? "Sign in to load question runtimes."
+      : (current?.error?.message ?? null);
 
   return {
     runtimes,
     runtimeLanguages,
-    loading,
+    defaultRuntimeLanguage,
+    loading:
+      authLoading || Boolean(user && qid && (!current || current.loading)),
     error,
+    runtimeError: current?.error ?? null,
   };
 }

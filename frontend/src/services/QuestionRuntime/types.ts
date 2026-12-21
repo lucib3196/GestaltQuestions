@@ -1,6 +1,6 @@
 import type { QuestionRead } from "../Questions";
 
-export type QuestionRuntimeLanguage = "javascript" | "python" | "static";
+export type QuestionRuntimeLanguage = "javascript" | "python";
 
 export type RuntimeConfigSource = "manual" | "config_file" | "inferred";
 
@@ -16,13 +16,12 @@ export type QuizData = {
   logs?: string[];
 };
 
-export type QuestionRuntimeCreateRequest = {
+export type QuestionRuntimeDefinition = {
   language: QuestionRuntimeLanguage;
   entry: string;
   func_name?: string;
   is_default?: boolean;
   enabled?: boolean;
-  source?: RuntimeConfigSource;
 };
 
 export type QuestionRuntimeResponse = {

@@ -10,11 +10,13 @@ import { getAvailableQuestionEditorPanes } from "./questionEditorPaneAccess";
 
 type QuestionEditorViewControlsProps = {
   runtimeLanguages: QuestionRuntimeLanguage[];
+  defaultRuntimeLanguage: QuestionRuntimeLanguage | null;
   visiblePanes: QuestionEditorPane[];
 };
 
 export function QuestionEditorViewControls({
   runtimeLanguages,
+  defaultRuntimeLanguage,
   visiblePanes,
 }: QuestionEditorViewControlsProps) {
   const layoutMode = useQuestionEditorContext((s) => s.layoutMode);
@@ -40,7 +42,12 @@ export function QuestionEditorViewControls({
         <LayoutToggle value={layoutMode} onChange={setLayoutMode} />
       )}
       <RuntimeToggle
-        value={selectedRuntimeLanguage}
+        value={
+          selectedRuntimeLanguage &&
+          runtimeLanguages.includes(selectedRuntimeLanguage)
+            ? selectedRuntimeLanguage
+            : defaultRuntimeLanguage
+        }
         options={runtimeLanguages}
         onChange={setSelectedRuntimeLanguage}
       />

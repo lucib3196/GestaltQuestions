@@ -28,7 +28,7 @@ type QuestionEditorPaneGroupProps = {
   layoutMode: QuestionEditorLayoutMode;
   panes: QuestionEditorPane[];
   qid: string;
-  serverMode: QuestionRuntimeLanguage;
+  serverMode: QuestionRuntimeLanguage | null;
 };
 
 const paneLabels = {

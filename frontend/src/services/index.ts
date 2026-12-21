@@ -5,13 +5,13 @@ export * from "./questionAPI";
 export type {
   QuestionAnswerMap,
   QuestionRunResponse,
-  QuestionRuntimeCreateRequest,
+  QuestionRuntimeDefinition,
   QuestionRuntimeResponse,
   QuestionValue,
   QuizData,
   RuntimeConfigSource,
 } from "./QuestionRuntime";
-export { QuestionRuntimeApi } from "./QuestionRuntime";
+export { QuestionRuntimeApi, QuestionRuntimeApiError } from "./QuestionRuntime";
 export * from "./Questions";
 export * from "./QuestionTables";
 export * from "./Status";

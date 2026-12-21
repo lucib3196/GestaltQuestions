@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useParams } from "react-router-dom";
 
 import type { QuestionRuntimeLanguage } from "../../services";
@@ -18,28 +18,27 @@ export default function Published() {
   );
 }
 
+/** Start a fresh rendering session when the route question changes. */
 export function GeneralQuestionRender() {
   const { qid } = useParams<{ qid: string }>();
-  const { runtimeLanguages, loading, error } = useGetQuestionRunTimes(
-    qid ?? "",
-  );
-  const [serverMode, setServerMode] =
-    useState<QuestionRuntimeLanguage>("javascript");
-
-  useEffect(() => {
-    if (!runtimeLanguages.length) return;
-
-    setServerMode((current) =>
-      runtimeLanguages.includes(current) ? current : runtimeLanguages[0],
-    );
-  }, [runtimeLanguages]);
-
   if (!qid) return <div className="text-text-muted">Missing question id.</div>;
+  return <GeneralQuestionRenderBody key={qid} qid={qid} />;
+}
+
+/** Use the backend default until the user explicitly selects a language. */
+function GeneralQuestionRenderBody({ qid }: { qid: string }) {
+  const { runtimeLanguages, defaultRuntimeLanguage, loading, error } =
+    useGetQuestionRunTimes(qid);
+  const [serverMode, setServerMode] = useState<QuestionRuntimeLanguage | null>(
+    null,
+  );
+  const selectedLanguage =
+    serverMode && runtimeLanguages.includes(serverMode) ? serverMode : null;
 
   return (
     <div className="flex w-full flex-col gap-3">
       <RuntimeToggle
-        value={serverMode}
+        value={selectedLanguage ?? defaultRuntimeLanguage}
         options={runtimeLanguages}
         onChange={setServerMode}
       />
@@ -56,7 +55,7 @@ export function GeneralQuestionRender() {
         </div>
       )}
 
-      <QuestionRender qid={qid} serverSettings={serverMode} />
+      <QuestionRender qid={qid} serverSettings={selectedLanguage} />
     </div>
   );
 }

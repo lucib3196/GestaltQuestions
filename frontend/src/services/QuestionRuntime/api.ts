@@ -1,9 +1,9 @@
-import { isAxiosError } from "axios";
+import { type GenericAbortSignal, isAxiosError } from "axios";
 
 import api from "../client";
 import type {
   QuestionRunResponse,
-  QuestionRuntimeCreateRequest,
+  QuestionRuntimeDefinition,
   QuestionRuntimeLanguage,
   QuestionRuntimeResponse,
 } from "./types";
@@ -51,53 +51,109 @@ function getRuntimeErrorMessage(error: unknown): string {
   return error.message;
 }
 
+/** Preserve HTTP status and backend details for runtime failures. */
+export class QuestionRuntimeApiError extends Error {
+  readonly status: number | undefined;
+  readonly detail: unknown;
+
+  /** Retain the original response while exposing a readable message. */
+  constructor(error: unknown) {
+    super(getRuntimeErrorMessage(error));
+    this.name = "QuestionRuntimeApiError";
+    this.status = isAxiosError(error) ? error.response?.status : undefined;
+    this.detail = isAxiosError(error)
+      ? error.response?.data?.detail
+      : undefined;
+  }
+}
+
+/** Unwrap runtime responses and normalize their failures. */
+async function runtimeRequest<T>(request: Promise<{ data: T }>): Promise<T> {
+  try {
+    return (await request).data;
+  } catch (error) {
+    throw new QuestionRuntimeApiError(error);
+  }
+}
+
+/** Build request-local bearer headers. */
+function authHeaders(token: string) {
+  return { Authorization: `Bearer ${token}` };
+}
+
+/** Execute saved questions and manage runtime configurations. */
 export default class QuestionRuntimeApi {
-  private static readonly questionBase = "/questions";
-
-  private static runtimeBase(qid: string) {
-    return `${this.questionBase}/${encodeURIComponent(qid)}/runtimes`;
-  }
-
+  /** Execute an override or omit language to use the backend default. */
   static async runQuestion(
+    token: string,
     qid: string,
-    language: QuestionRuntimeLanguage | null,
+    language: QuestionRuntimeLanguage | null = null,
+    signal?: GenericAbortSignal,
   ): Promise<QuestionRunResponse> {
-    const url = language
-      ? `${this.runtimeBase(qid)}/run?language=${encodeURIComponent(language)}`
-      : `${this.runtimeBase(qid)}/run`;
-
-    try {
-      const response = await api.post<QuestionRunResponse>(url);
-      return response.data;
-    } catch (error) {
-      throw new Error(getRuntimeErrorMessage(error));
-    }
-  }
-
-  static async listRuntimes(qid: string): Promise<QuestionRuntimeResponse[]> {
-    const response = await api.get<QuestionRuntimeResponse[]>(
-      `${this.runtimeBase(qid)}/`,
+    return runtimeRequest(
+      api.post<QuestionRunResponse>(
+        `${this.runtimeBase(qid)}/execute`,
+        undefined,
+        {
+          headers: authHeaders(token),
+          params: language === null ? undefined : { language },
+          signal,
+        },
+      ),
     );
-    return response.data;
   }
 
-  static async createRuntime(
+  /** List configurations, including disabled definitions unless requested otherwise. */
+  static async listRuntimes(
+    token: string,
     qid: string,
-    payload: QuestionRuntimeCreateRequest,
-  ): Promise<QuestionRuntimeResponse> {
-    const response = await api.post<QuestionRuntimeResponse>(
-      `${this.runtimeBase(qid)}/`,
-      payload,
-    );
-    return response.data;
-  }
-
-  static async syncRuntimesFromFiles(
-    qid: string,
+    includeDisabled = true,
+    signal?: GenericAbortSignal,
   ): Promise<QuestionRuntimeResponse[]> {
-    const response = await api.post<QuestionRuntimeResponse[]>(
-      `${this.runtimeBase(qid)}/sync-from-files`,
+    return runtimeRequest(
+      api.get<QuestionRuntimeResponse[]>(`${this.runtimeBase(qid)}/`, {
+        headers: authHeaders(token),
+        params: { include_disabled: includeDisabled },
+        signal,
+      }),
     );
-    return response.data;
+  }
+
+  /** Replace the entire set; omitted languages are removed and [] clears it. */
+  static async setRuntimes(
+    token: string,
+    qid: string,
+    definitions: QuestionRuntimeDefinition[],
+  ): Promise<QuestionRuntimeResponse[]> {
+    return runtimeRequest(
+      api.put<QuestionRuntimeResponse[]>(
+        `${this.runtimeBase(qid)}/`,
+        definitions,
+        { headers: authHeaders(token) },
+      ),
+    );
+  }
+
+  /** Reconcile saved files, preserving manual definitions by default. */
+  static async syncRuntimesFromFiles(
+    token: string,
+    qid: string,
+    overwriteManual = false,
+  ): Promise<QuestionRuntimeResponse[]> {
+    return runtimeRequest(
+      api.post<QuestionRuntimeResponse[]>(
+        `${this.runtimeBase(qid)}/sync-from-files`,
+        undefined,
+        {
+          headers: authHeaders(token),
+          params: { overwrite_manual: overwriteManual },
+        },
+      ),
+    );
+  }
+
+  /** Build the encoded question runtime path. */
+  private static runtimeBase(qid: string) {
+    return `/questions/${encodeURIComponent(qid)}/runtimes`;
   }
 }
