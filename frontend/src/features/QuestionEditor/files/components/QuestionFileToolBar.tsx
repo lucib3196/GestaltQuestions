@@ -1,15 +1,18 @@
 import type { Dispatch, SetStateAction } from "react";
 import { useCallback, useState } from "react";
 
-import { Button } from "../../../components/Button";
-import { ShowUploadedFiles, UploadFiles } from "../../../components/UploadFile";
+import { Button } from "../../../../components/Button";
+import {
+  ShowUploadedFiles,
+  UploadFiles,
+} from "../../../../components/UploadFile";
 import {
   useCreateFile,
   useDeleteFile,
   useSaveFile,
   useUploadFile,
-} from "../../../hooks/developerQuestions";
-import type { FilePayload } from "../../../types/fileTypes";
+} from "../../../../hooks/developerQuestions";
+import type { FilePayload } from "../../../../types/fileTypes";
 import { extensionToMime } from "../utils";
 
 type QuestionFileToolBarProps = {

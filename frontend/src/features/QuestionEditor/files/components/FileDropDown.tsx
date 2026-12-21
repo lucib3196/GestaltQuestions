@@ -1,5 +1,5 @@
-import { DropDown } from "../../../components/DropDown";
-import type { FilePayload } from "../../../types/fileTypes";
+import { DropDown } from "../../../../components/DropDown";
+import type { FilePayload } from "../../../../types/fileTypes";
 
 type FileDropDownProps = {
   files: FilePayload[];

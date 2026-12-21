@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 
-import type { FilePayload } from "../../../types/fileTypes";
+import type { FilePayload } from "../../../../types/fileTypes";
 
 export function useEditableQuestionFiles(sourceFiles: FilePayload[]) {
   const [files, setFiles] = useState<FilePayload[]>([]);

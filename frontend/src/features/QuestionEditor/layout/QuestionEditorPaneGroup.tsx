@@ -15,7 +15,6 @@ import {
 } from "react-resizable-panels";
 
 import type { QuestionRuntimeLanguage } from "../../../services/QuestionRuntime";
-import { QuestionInstanceProvider } from "../../QuestionEngine/instance";
 import { QuestionEditorPaneContent } from "../panes/QuestionEditorPaneContent";
 import { useQuestionEditorContext } from "../store/context";
 import type {
@@ -121,7 +120,7 @@ export function QuestionEditorPaneGroup({
   }
 
   return (
-    <QuestionInstanceProvider>
+    <>
       <p className="sr-only" role="status" aria-live="polite">
         {announcement}
       </p>
@@ -204,6 +203,6 @@ export function QuestionEditorPaneGroup({
             : [panel];
         })}
       </PanelGroup>
-    </QuestionInstanceProvider>
+    </>
   );
 }

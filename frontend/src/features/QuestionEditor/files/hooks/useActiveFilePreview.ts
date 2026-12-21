@@ -1,7 +1,7 @@
 import { useMemo } from "react";
 
-import type { FilePayload } from "../../../types/fileTypes";
-import { getImageBase64FileData, isImageExt } from "../../../utils";
+import type { FilePayload } from "../../../../types/fileTypes";
+import { getImageBase64FileData, isImageExt } from "../../../../utils";
 
 type ActiveFilePreview =
   | { type: "none" }

@@ -3,10 +3,10 @@ import { useEffect, useState } from "react";
 import { useQuestionMetadata } from "../../../hooks/developerQuestions";
 import type { QuestionRead } from "../../../services/Questions";
 import { useGetQuestionRunTimes } from "../../QuestionEngine";
+import { QuestionEditorCollections } from "../collections/QuestionEditorCollections";
 import { useQuestionEditorPaneSelection } from "../panes/useQuestionEditorPaneSelection";
 import { useQuestionEditorContext } from "../store/context";
 import { QuestionEditorViewControls } from "../view-controls/QuestionEditorViewControls";
-import { QuestionEditorCollections } from "./QuestionEditorCollections";
 import { QuestionEditorHeader } from "./QuestionEditorHeader";
 import { QuestionEditorPaneGroup } from "./QuestionEditorPaneGroup";
 
