@@ -17,7 +17,7 @@ from .model import (
     RuntimeExecutionConfig,
     RuntimePackageConfig,
 )
-from .service.question_runtime import QuestionRunTimeService
+from .service.runtime import QuestionRunner
 
 __all__ = [
     "ConfigurationError",
@@ -30,7 +30,7 @@ __all__ = [
     "PreparedQuestionBase",
     "PreparedStaticQuestion",
     "QuestionFiles",
-    "QuestionRunTimeService",
+    "QuestionRunner",
     "RunTimeConfigBase",
     "RuntimeExecutionConfig",
     "RuntimePackageConfig",
