@@ -33,10 +33,7 @@ function AccessDetailStatus({
 }) {
   return (
     <div
-      className={clsx(
-        "text-sm",
-        warning ? "text-warning" : "text-text-muted",
-      )}
+      className={clsx("text-sm", warning ? "text-warning" : "text-text-muted")}
     >
       {children}
     </div>

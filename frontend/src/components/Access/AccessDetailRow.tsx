@@ -1,10 +1,7 @@
 import clsx from "clsx";
 import { Trash2 } from "lucide-react";
 
-import type {
-  AccessLevel,
-  ShareableAccessLevel,
-} from "../../services/Access";
+import type { AccessLevel, ShareableAccessLevel } from "../../services/Access";
 import { UserAvatar } from "../User";
 import {
   accessDetailContainerStyles,

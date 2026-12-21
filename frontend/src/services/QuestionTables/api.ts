@@ -10,12 +10,10 @@ export const QUESTION_TABLE_ENDPOINTS = {
   allQuestionsSearch: "/question-tables/search",
   publishedQuestionsSearch: "/public/questions/search",
   developerQuestionsSearch: "/questions/tables/search",
-  developerCollectionQuestionsSearch:
-    "/questions/tables/collections/search",
+  developerCollectionQuestionsSearch: "/questions/tables/collections/search",
   developerSharedWithMeQuestionsSearch:
     "/questions/tables/shared-with-me/search",
-  developerSharedByMeQuestionsSearch:
-    "/questions/tables/shared-by-me/search",
+  developerSharedByMeQuestionsSearch: "/questions/tables/shared-by-me/search",
   questionBookmarks: "/questions/bookmarks",
 } as const;
 

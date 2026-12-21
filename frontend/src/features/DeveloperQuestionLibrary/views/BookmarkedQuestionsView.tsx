@@ -19,15 +19,14 @@ type BookmarkedQuestionsSchema = TableSchema<
   QuestionTableSearchParams
 >;
 
-const bookmarkedQuestionsTableConfig: TableConfig<BookmarkedQuestionsSchema> =
-  {
-    id: "developer-bookmarked-questions",
-    persistKey: "developer-bookmarked-question-table-settings",
-    createColumnDefs: createBaseQuestionTableColumns,
-    getRowId: (row) => row.question_id,
-    useRows: (query, refreshKey) =>
-      useBookmarkedQuestionsTableRows(query, refreshKey),
-  };
+const bookmarkedQuestionsTableConfig: TableConfig<BookmarkedQuestionsSchema> = {
+  id: "developer-bookmarked-questions",
+  persistKey: "developer-bookmarked-question-table-settings",
+  createColumnDefs: createBaseQuestionTableColumns,
+  getRowId: (row) => row.question_id,
+  useRows: (query, refreshKey) =>
+    useBookmarkedQuestionsTableRows(query, refreshKey),
+};
 
 export function BookmarkedQuestionsView() {
   const navigate = useNavigate();

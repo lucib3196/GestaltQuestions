@@ -65,8 +65,12 @@ export default function ShareCollection({
 }) {
   const [activeTab, setActiveTab] = useState<"share" | "access">("share");
   const { shareCollectionsWithUsers, loading } = useShareCollectionBatch();
-  const { access, loading: loadingAccess, error, refresh } =
-    useListSharedByMe(collection.id ?? "");
+  const {
+    access,
+    loading: loadingAccess,
+    error,
+    refresh,
+  } = useListSharedByMe(collection.id ?? "");
 
   return (
     <div className="w-full max-w-3xl">

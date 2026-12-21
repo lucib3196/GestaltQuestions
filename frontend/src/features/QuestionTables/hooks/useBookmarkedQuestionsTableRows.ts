@@ -1,9 +1,9 @@
 import { useCallback, useMemo } from "react";
 
 import {
-  QuestionTablesApi,
   type QuestionTableRow,
   type QuestionTableRowBase,
+  QuestionTablesApi,
   type QuestionTableSearchParams,
   type SharedByMeQuestionTableRow,
   type SharedQuestionTableRow,
@@ -60,7 +60,10 @@ export function useBookmarkedQuestionsTableRows(
       QuestionTablesApi.searchPublishedQuestions(searchParams),
       QuestionTablesApi.searchDeveloperQuestions(token, searchParams),
       QuestionTablesApi.searchDeveloperSharedByMeQuestions(token, searchParams),
-      QuestionTablesApi.searchDeveloperSharedWithMeQuestions(token, searchParams),
+      QuestionTablesApi.searchDeveloperSharedWithMeQuestions(
+        token,
+        searchParams,
+      ),
     ]);
 
     const rowsById = new Map<string, QuestionTableRowBase>();

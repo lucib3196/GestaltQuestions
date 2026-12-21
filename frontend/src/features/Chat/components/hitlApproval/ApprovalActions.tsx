@@ -27,7 +27,7 @@ export const approvalActionButtonStyles = {
   reject:
     approvalActionButtonBase +
     " border-warning-border bg-warning-muted text-warning hover:bg-warning hover:text-warning-foreground",
-    
+
   cancel:
     approvalActionButtonBase +
     " border-border bg-button-secondary text-text-muted hover:border-border-strong hover:bg-surface-muted hover:text-text",
