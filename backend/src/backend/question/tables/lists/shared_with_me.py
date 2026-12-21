@@ -10,12 +10,14 @@ from sqlmodel import col
 
 from backend.question.models import Question
 from backend.question.tables.filters import question_conditions
+from backend.question.tables.lists.sharing import (
+    SharedQuestionTableRowBase,
+    share_summary,
+)
 from backend.question.tables.pagination import page_questions
 from backend.question.tables.projection import question_rows_statement
 from backend.question.tables.schemas import QuestionSearchParamsBase, normalize_list
 from backend.resources import ResourceAccess
-
-from .sharing import SharedQuestionTableRowBase, share_summary
 
 
 class SharedWithMeQuestionSearch(QuestionSearchParamsBase):

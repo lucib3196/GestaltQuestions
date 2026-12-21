@@ -1,20 +1,12 @@
 from typing import ClassVar, override
 from uuid import UUID
 
-from sqlalchemy import Nullable, and_, or_
-from sqlalchemy.orm import aliased
-from sqlmodel import Session, col, select
-from sqlmodel.sql.expression import Select
+from sqlmodel import Session, col
 
 from backend.collections.models import QuestionCollectionLink
 from backend.developer.model import DeveloperProfile
-from backend.resources import (
-    AccessLevel,
-    AccessLevelProvider,
-    Resource,
-    ResourceAccess,
-    ResourceType,
-)
+from backend.question.queries.memberships import QuestionCollectionMemberships
+from backend.resources import AccessLevel, AccessLevelProvider
 from backend.resources.access.authorizer import ACCESS_RANK
 
 
@@ -49,7 +41,7 @@ class CollectionQuestionAccessResolver(AccessLevelProvider[DeveloperProfile]):
     ) -> AccessLevel | None:
         """Find the strongest permission across eligible memberships."""
         statement = (
-            self.eligible_memberships(actor.id)
+            QuestionCollectionMemberships.eligible_memberships(actor.id)
             .where(col(QuestionCollectionLink.question_id) == resource_id)
             .distinct()
         )
@@ -61,42 +53,4 @@ class CollectionQuestionAccessResolver(AccessLevelProvider[DeveloperProfile]):
             (level for level in inherited_levels if level is not None),
             key=ACCESS_RANK.__getitem__,
             default=None,
-        )
-
-    @staticmethod
-    def eligible_memberships(
-        actor_id: UUID,
-    ) -> Select[tuple[UUID | None, bool | None, AccessLevel | None]]:
-        """Select owner-contributed questions and the actor's collection rights."""
-        link = QuestionCollectionLink
-        question = aliased(Resource)
-        collection = aliased(Resource)
-
-        owns = col(collection.owner_id) == actor_id
-        grant = col(ResourceAccess.access_level)
-
-        return (
-            select(col(link.question_id), Nullable(owns), Nullable(grant))
-            .select_from(link)
-            .join(
-                question,
-                col(question.id) == col(link.question_id),
-            )
-            .join(
-                collection,
-                col(collection.id) == col(link.collection_id),
-            )
-            .outerjoin(
-                ResourceAccess,
-                and_(
-                    col(ResourceAccess.resource_id) == col(collection.id),
-                    col(ResourceAccess.granted_to_id) == actor_id,
-                ),
-            )
-            .where(
-                col(question.type) == ResourceType.QUESTION,
-                col(collection.type) == ResourceType.COLLECTION,
-                col(link.contributed_by_id) == col(question.owner_id),
-                or_(owns, grant.is_not(None)),
-            )
         )

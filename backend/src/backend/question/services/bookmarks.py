@@ -6,7 +6,7 @@ from sqlmodel import Session, col, select
 
 from backend.question.exceptions import QuestionNotFound, QuestionReadError
 from backend.question.models import Question, QuestionBookmark
-from backend.question.resolvers.visibility import QuestionVisibility
+from backend.question.queries.visibility import QuestionVisibilityQuery
 
 
 class QuestionBookmarkService:
@@ -26,7 +26,7 @@ class QuestionBookmarkService:
                 .where(
                     col(QuestionBookmark.user_id) == user_id,
                     col(QuestionBookmark.question_id).in_(
-                        QuestionVisibility.visible_ids(actor_id)
+                        QuestionVisibilityQuery.visible_ids(actor_id)
                     ),
                 )
                 .order_by(QuestionBookmark.created_at.desc())
@@ -43,7 +43,7 @@ class QuestionBookmarkService:
         """Require current visibility even when a bookmark already exists."""
         stmt = select(col(Question.id)).where(
             col(Question.id) == question_id,
-            col(Question.id).in_(QuestionVisibility.visible_ids(actor_id)),
+            col(Question.id).in_(QuestionVisibilityQuery.visible_ids(actor_id)),
         )
         if self._session.exec(stmt).one_or_none() is None:
             raise QuestionNotFound(question_id)

@@ -4,43 +4,42 @@ from uuid import UUID
 
 from sqlmodel import Session
 
-from backend.tables import Table
-
-from .lists.accessible import (
+from backend.question.tables.lists.accessible import (
     AccessibleQuestionRow,
     AccessibleQuestionSearch,
     accessible_questions_statement,
 )
-from .lists.bookmarked import (
+from backend.question.tables.lists.bookmarked import (
     BookmarkedQuestionRow,
     BookmarkedQuestionSearch,
     bookmarked_questions_statement,
 )
-from .lists.in_collection import (
+from backend.question.tables.lists.in_collection import (
     CollectionQuestionRow,
     CollectionQuestionSearch,
     collection_questions_statement,
 )
-from .lists.owned import (
+from backend.question.tables.lists.owned import (
     OwnedQuestionRow,
     OwnedQuestionSearch,
     owned_questions_statement,
 )
-from .lists.published import (
+from backend.question.tables.lists.published import (
     PublishedQuestionRow,
     PublishedQuestionSearch,
     published_questions_statement,
 )
-from .lists.shared_by_me import (
+from backend.question.tables.lists.shared_by_me import (
     SharedByMeQuestionSearch,
     SharedByMeQuestionTableRow,
     shared_by_me_questions_statement,
 )
-from .lists.shared_with_me import (
+from backend.question.tables.lists.shared_with_me import (
     SharedWithMeQuestionSearch,
     SharedWithMeQuestionTableRow,
     shared_with_me_questions_statement,
 )
+from backend.tables import Table
 
 
 class QuestionTables:

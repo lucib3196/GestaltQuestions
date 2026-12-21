@@ -16,10 +16,9 @@ from backend.question import (
     QuestionType,
     Topic,
 )
+from backend.question.tables.schemas import QuestionSearchParamsBase
 from backend.resources import Resource, ResourceStatus
 from backend.runtime.model import QuestionRunTime, RuntimeLanguage
-
-from .schemas import QuestionSearchParamsBase
 
 
 def question_conditions(params: QuestionSearchParamsBase) -> list[ColumnElement[bool]]:

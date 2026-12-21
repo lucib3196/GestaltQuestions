@@ -9,14 +9,16 @@ from sqlalchemy.sql import Select
 from sqlmodel import col
 
 from backend.question.models import Question
-from backend.question.resolvers.visibility import QuestionVisibility
+from backend.question.queries.visibility import QuestionVisibilityQuery
 from backend.question.tables.filters import question_conditions
+from backend.question.tables.lists.sharing import (
+    SharedQuestionTableRowBase,
+    share_summary,
+)
 from backend.question.tables.pagination import page_questions
 from backend.question.tables.projection import question_rows_statement
 from backend.question.tables.schemas import QuestionSearchParamsBase, normalize_list
 from backend.resources import ResourceAccess
-
-from .sharing import SharedQuestionTableRowBase, share_summary
 
 
 class SharedByMeQuestionSearch(QuestionSearchParamsBase):
@@ -56,7 +58,7 @@ def shared_by_me_questions_statement(
             shares.c.member_ids,
         )
         .where(
-            col(Question.id).in_(QuestionVisibility.visible_ids(actor_id)),
+            col(Question.id).in_(QuestionVisibilityQuery.visible_ids(actor_id)),
             *question_conditions(params),
         )
     )

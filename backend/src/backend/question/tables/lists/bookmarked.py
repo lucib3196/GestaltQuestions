@@ -6,7 +6,7 @@ from sqlalchemy.sql import Select
 from sqlmodel import col
 
 from backend.question.models import Question, QuestionBookmark
-from backend.question.resolvers.visibility import QuestionVisibility
+from backend.question.queries.visibility import QuestionVisibilityQuery
 from backend.question.tables.filters import question_conditions
 from backend.question.tables.projection import question_rows_statement
 from backend.question.tables.schemas import (
@@ -36,7 +36,7 @@ def bookmarked_questions_statement(
         .join(QuestionBookmark, col(QuestionBookmark.question_id) == col(Question.id))
         .where(
             col(QuestionBookmark.user_id) == user_id,
-            col(Question.id).in_(QuestionVisibility.visible_ids(actor_id)),
+            col(Question.id).in_(QuestionVisibilityQuery.visible_ids(actor_id)),
             *question_conditions(params),
         )
         .order_by(col(QuestionBookmark.created_at).desc(), col(Question.id))
