@@ -5,7 +5,6 @@ from sqlmodel import Field, Relationship, SQLModel
 
 if TYPE_CHECKING:
     from backend.accounts import User
-    from backend.question import Question
 
 
 class DeveloperProfile(SQLModel, table=True):
@@ -16,6 +15,3 @@ class DeveloperProfile(SQLModel, table=True):
 
     user: Optional["User"] = Relationship(back_populates="developer_profile")
     storage_path: str | None = None
-    created_questions: list["Question"] = Relationship(
-        back_populates="created_by",
-    )

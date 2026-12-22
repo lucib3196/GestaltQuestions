@@ -1,11 +1,11 @@
 import pytest
-
-from backend.authorization import AccessLevel
-from backend.authorization.profiles import ProfileAccessDenied
 from backend.authorization.resources import (
     ResourceAccessDenied,
     ResourceAccessValidationError,
 )
+
+from backend.authorization import AccessLevel
+from backend.authorization.profiles import ProfileAccessDenied
 
 SHAREABLE_ACCESS_LEVELS = [
     AccessLevel.VIEW,
@@ -57,8 +57,8 @@ async def test_grant_access_allows_requester_to_access_shared(
         owner_user_id, requester_user_id, question.id, level
     )
 
-    assert shared_access.question_id == question.id
-    assert shared_access.developer_id == dev_other.profile.id
+    assert shared_access.resource_id == question.id
+    assert shared_access.granted_to_id == dev_other.profile.id
     assert shared_access.granted_by_id == dev_owner.profile.id
     assert shared_access.access_level == level
 
@@ -100,8 +100,8 @@ async def test_update_access_changes_existing_shared_question_access_level(
         level,
     )
 
-    assert updated_access.question_id == question.id
-    assert updated_access.developer_id == dev_other.profile.id
+    assert updated_access.resource_id == question.id
+    assert updated_access.granted_to_id == dev_other.profile.id
     assert updated_access.granted_by_id == dev_owner.profile.id
     assert updated_access.access_level == level
 
@@ -200,9 +200,9 @@ async def test_list_shared_with_me_includes_shared_question_access(
     )
 
     shared_access = next(
-        access for access in shared_with_requester if access.question_id == question.id
+        access for access in shared_with_requester if access.resource_id == question.id
     )
-    assert shared_access.developer_id == dev_other.profile.id
+    assert shared_access.granted_to_id == dev_other.profile.id
     assert shared_access.granted_by_id == dev_owner.profile.id
     assert shared_access.access_level == level
 

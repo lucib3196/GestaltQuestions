@@ -10,7 +10,7 @@ from backend.accounts import InstitutionDB, UserDB
 from backend.authorization.roles.repository import RoleDB
 from backend.chat.model import Message, Thread  # noqa: F401
 from backend.core.logging import in_test_ctx, logger
-from backend.question.services.qtype import QuestionQTypeDB
+from backend.question.repository import QuestionTypeRepository, seed_question_types
 
 
 @pytest.fixture(scope="function")
@@ -49,7 +49,8 @@ def mark_logs_in_test() -> Generator[None]:
 
 @pytest.fixture
 def seed_qtypes(db_session: Session) -> None:
-    QuestionQTypeDB(db_session).seed_types()
+    seed_question_types(QuestionTypeRepository(db_session))
+    db_session.commit()
 
 
 @pytest.fixture

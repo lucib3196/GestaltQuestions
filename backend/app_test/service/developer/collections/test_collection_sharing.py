@@ -1,23 +1,26 @@
 import pytest
-from sqlmodel import Session
-
-from app_test.factories.question_factory import MakeQuestion
-from app_test.support.developer import DeveloperActor
 from backend.api.developer.collections import (
     CollectionQuestionPayload,
     add_question_to_collection,
 )
-from backend.authorization import AccessLevel
-from backend.authorization.profiles import ProfileAccessDenied
 from backend.authorization.resources import (
     ResourceAccessDenied,
     ResourceAccessValidationError,
 )
 from backend.developer.collections import CollectionSharing, DeveloperCollectionService
+from backend.question.access.services.question_access_service import (
+    QuestionAccessService,
+)
+from backend.question.access.services.question_sharing import QuestionSharing
+from sqlmodel import Session
+
+from app_test.factories.question_factory import MakeQuestion
+from app_test.support.developer import DeveloperActor
+from backend.authorization import AccessLevel
+from backend.authorization.profiles import ProfileAccessDenied
 from backend.developer.profiles import DeveloperProfileService
-from backend.developer.questions.access import QuestionAccessService
-from backend.developer.questions.sharing import QuestionSharing
 from backend.question.manager import QuestionManager
+from backend.resources.models import ResourceAccess
 
 SHAREABLE_ACCESS_LEVELS = [
     AccessLevel.VIEW,
@@ -160,7 +163,8 @@ async def test_editor_adds_question_shared_with_collection_owner(
     )
 
     assert access is not None
-    assert access.developer_id == dev_owner.profile.id
+    assert isinstance(access, ResourceAccess)
+    assert access.granted_to_id == dev_owner.profile.id
     assert access.granted_by_id == dev_other.profile.id
     assert access.access_level == AccessLevel.FULL
 

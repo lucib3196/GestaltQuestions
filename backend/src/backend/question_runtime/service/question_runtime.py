@@ -1,11 +1,11 @@
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
 from uuid import UUID, uuid4
 
 from fastapi import HTTPException
 from pydantic import BaseModel, Field
-
+from backend.question.repository import QuestionRepository
+from backend.question.storage.storage import QuestionStorage
 from backend.core import logger
 from backend.question import QuestionRead
 from backend.question_attempt.schema import QuizData
@@ -15,15 +15,15 @@ from backend.question_runtime.exceptions import (
     RuntimeExecutionError,
 )
 from backend.question_runtime.model import RuntimeLanguage
+from backend.question_runtime.repository import QuestionRuntimeRepository
 from backend.question_runtime.schema import QuestionFiles, RuntimeExecutionConfig
 from backend.sandbox_client import SandboxClient
 from backend.shared import ID
+from backend.utils import convert_uuid
 
-from .runtime_db import QuestionRuntimeDB
+from backend.src.backend.question.repository.question import QuestionRepository
 from .runtime_sync import QuestionRunTimeSyncService
 
-if TYPE_CHECKING:
-    from backend.question.manager import QuestionManager
 
 
 class RenderedQuestionBundle(BaseModel):
@@ -37,20 +37,24 @@ class RenderedQuestionBundle(BaseModel):
 
 class QuestionRunTimeService:
     def __init__(
-        self, qm: QuestionManager, runtime_db: QuestionRuntimeDB, sandbox: SandboxClient
+        self,
+        questions: QuestionRepository,
+        storage: QuestionStorage,
+        runtimes: QuestionRuntimeRepository,
+        sandbox: SandboxClient,
     ) -> None:
-        self._qm = qm
-        self._runtime_db = runtime_db
+        self._questions = questions
+        self._storage = storage,
+        self._runtime_db = runtimes
         self._sandbox = sandbox
         self._sync = QuestionRunTimeSyncService(self._runtime_db)
 
     async def run(
         self, qid: ID, language: RuntimeLanguage | None
     ) -> RenderedQuestionBundle:
-        question = await self._qm.get_question(qid, method="full")
-        if not question:
-            raise ValueError("Question not found")
-        question_files = await self._qm.get_question_filedata(qid)
+        qid = convert_uuid(qid)
+        question = self._qm.get(qid)
+        question_files = await self._qm.storage.read_all_files(qid)
         await self._sync.sync_from_files(qid, question_files)
         # Handle conversion from filedata->dict and packaged model
         question_files = QuestionFiles.from_file_data(question_files)

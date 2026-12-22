@@ -3,12 +3,12 @@ from importlib import import_module
 MODEL_MODULES = (
     "backend.accounts.model",
     "backend.chat.model",
+    "backend.collections.models",
     "backend.developer.model",
     "backend.question.models",
-    "backend.question.access.models",
-    "backend.question.collections.models",
     "backend.question_attempt.model",
     "backend.question_runtime.model",
+    "backend.resources.models",
     "backend.storage.model",
 )
 

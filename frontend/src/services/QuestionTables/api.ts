@@ -8,15 +8,15 @@ import type {
 
 export const QUESTION_TABLE_ENDPOINTS = {
   allQuestionsSearch: "/question-tables/search",
-  publishedQuestionsSearch: "/developer/tables/questions/published/search",
-  developerQuestionsSearch: "/developer/tables/questions/search",
+  publishedQuestionsSearch: "/questions/tables/published/search",
+  developerQuestionsSearch: "/questions/tables/search",
   developerCollectionQuestionsSearch:
-    "/developer/tables/questions/collections/search",
+    "/questions/tables/collections/search",
   developerSharedWithMeQuestionsSearch:
-    "/developer/tables/questions/shared-with-me/search",
+    "/questions/tables/shared-with-me/search",
   developerSharedByMeQuestionsSearch:
-    "/developer/tables/questions/shared-by-me/search",
-  questionBookmarks: "/developer/questions/bookmarks",
+    "/questions/tables/shared-by-me/search",
+  questionBookmarks: "/questions/bookmarks",
 } as const;
 
 export default class QuestionTablesApi {
@@ -57,7 +57,7 @@ export default class QuestionTablesApi {
     questionId: string,
   ): Promise<boolean> {
     const response = await api.put<boolean>(
-      `/developer/questions/${encodeURIComponent(questionId)}/bookmark`,
+      `/questions/${encodeURIComponent(questionId)}/bookmark`,
       {},
       { headers: this.authHeaders(token) },
     );
@@ -69,7 +69,7 @@ export default class QuestionTablesApi {
     questionId: string,
   ): Promise<boolean> {
     const response = await api.delete<boolean>(
-      `/developer/questions/${encodeURIComponent(questionId)}/bookmark`,
+      `/questions/${encodeURIComponent(questionId)}/bookmark`,
       { headers: this.authHeaders(token) },
     );
     return response.data;

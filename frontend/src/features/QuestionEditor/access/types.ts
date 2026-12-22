@@ -1,4 +1,4 @@
-import type { QuestionAccess } from "../../../services/Access";
+import type { CurrentQuestionAccess } from "../../../services/Access";
 import type { ResourceAccessSchema } from "../../../stores/resourceAccess";
 
 export type QuestionEditorAccessAction =
@@ -19,6 +19,6 @@ export type QuestionEditorCapabilities = {
 };
 
 export type QuestionEditorAccessSchema = ResourceAccessSchema<
-  QuestionAccess,
+  CurrentQuestionAccess,
   QuestionEditorAccessAction
 >;

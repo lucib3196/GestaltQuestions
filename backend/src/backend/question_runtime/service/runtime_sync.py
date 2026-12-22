@@ -1,16 +1,16 @@
 from backend.question_runtime.model import QuestionRunTime, RuntimeConfigSource
+from backend.question_runtime.repository import QuestionRuntimeRepository
 from backend.shared import ID
 from backend.storage import FileData
 from backend.utils import normalize_content
 
-from .runtime_db import QuestionRuntimeDB
 from .runtime_resolver import QuestionRunTimeResolver
 
 
 class QuestionRunTimeSyncService:
     def __init__(
         self,
-        runtime_db: QuestionRuntimeDB,
+        runtime_db: QuestionRuntimeRepository,
         resolver: QuestionRunTimeResolver | None = None,
     ) -> None:
         self._runtime_db = runtime_db

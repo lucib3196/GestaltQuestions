@@ -1,8 +1,8 @@
 import pytest
 import pytest_asyncio
+from backend.developer.collections import DeveloperCollectionService
 
 from backend.authorization import AccessLevel
-from backend.developer.collections import DeveloperCollectionService
 
 
 @pytest_asyncio.fixture()
