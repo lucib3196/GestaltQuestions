@@ -5,7 +5,7 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends, Query
 
-from backend.api.questions.dependencies import (
+from backend.api.question.dependencies import (
     QuestionRepositoryDependency,
     QuestionStorageDependency,
     require_question_action,
@@ -18,7 +18,7 @@ from backend.runtime.model import (
     RuntimeLanguage,
 )
 
-from .dependency import QuestionRunnerDep, RuntimeRepositoryDep, RuntimeSyncDep
+from .dependencies import QuestionRunnerDep, RuntimeRepositoryDep, RuntimeSyncDep
 from .http_errors import runtime_http_errors
 
 router = APIRouter(

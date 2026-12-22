@@ -1,46 +1,18 @@
+"""Provide developer profiles, request identities, and role access dependencies."""
+
 from typing import Annotated
 
 from fastapi import Depends, HTTPException
 from starlette import status
 
-from backend.accounts import UserManager
+from backend.api.accounts.dependencies import CurrentUser, UserManagerDependeny
+from backend.api.dependencies import SessionDep
+from backend.api.storage.dependencies import StorageDependency
+from backend.authorization.policies import RoleAccessPolicy
 from backend.authorization.profiles.exceptions import ProfileAccessDenied, ProfileNotSet
+from backend.authorization.roles import UserRoles
 from backend.developer.model import DeveloperProfile
 from backend.developer.profiles import DeveloperProfileService
-
-from .auth import FireBaseToken
-from .core import SessionDep
-from .storage import StorageDependency
-
-
-def get_user_mng(session: SessionDep) -> UserManager:
-    return UserManager(
-        session=session,
-    )
-
-
-def get_current_user_id(
-    token: FireBaseToken,
-) -> str:
-    try:
-        user_id = token.get("user_id", None)
-        if user_id is None:
-            raise HTTPException(
-                detail="Failed to retrieve signed in user",
-                status_code=status.HTTP_400_BAD_REQUEST,
-            )
-        return user_id
-    except HTTPException:
-        raise
-    except Exception as e:
-        raise HTTPException(
-            detail=f"Failed to retrieve signed in user {e}",
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-        ) from e
-
-
-UserManagerDependeny = Annotated[UserManager, Depends(get_user_mng)]
-CurrentUser = Annotated[str, Depends(get_current_user_id)]
 
 
 def get_developer_profile_service(
@@ -84,15 +56,27 @@ def require_developer_actor(reader: DeveloperReaderDep) -> DeveloperProfile:
 
 DeveloperActorDep = Annotated[DeveloperProfile, Depends(require_developer_actor)]
 
+
+def get_developer_role_access(user_manager: UserManagerDependeny) -> RoleAccessPolicy:
+    return RoleAccessPolicy(
+        user_manager=user_manager,
+        allowed_roles=[UserRoles.DEVELOPER],
+        access_name="Developer",
+    )
+
+
+DeveloperRoleAccess = Annotated[
+    RoleAccessPolicy,
+    Depends(get_developer_role_access),
+]
+
 __all__ = [
-    "CurrentUser",
     "DeveloperActorDep",
     "DeveloperProfileDependency",
     "DeveloperReaderDep",
-    "UserManagerDependeny",
-    "get_current_user_id",
+    "DeveloperRoleAccess",
     "get_developer_profile_service",
     "get_developer_reader",
-    "get_user_mng",
+    "get_developer_role_access",
     "require_developer_actor",
 ]

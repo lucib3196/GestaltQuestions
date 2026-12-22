@@ -34,12 +34,10 @@ def api_client(
     raw_storage: Storage,
 ) -> Generator[TestClient]:
     """Exercise API requests with the existing controlled test dependencies."""
-    from backend.api.dependencies.core import get_session
-    from backend.api.dependencies.storage import get_storage_manager, get_storage_type
-    from backend.api.dependencies.users import (
-        get_developer_profile_service,
-        get_user_mng,
-    )
+    from backend.api.accounts.dependencies import get_user_mng
+    from backend.api.dependencies import get_session
+    from backend.api.developer.dependencies import get_developer_profile_service
+    from backend.api.storage.dependencies import get_storage_manager, get_storage_type
     from src.main import get_application
 
     app = get_application()

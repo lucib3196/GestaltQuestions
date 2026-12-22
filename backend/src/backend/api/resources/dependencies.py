@@ -2,7 +2,7 @@ from typing import Annotated
 
 from fastapi import Depends
 
-from backend.api.dependencies.core import SessionDep
+from backend.api.dependencies import SessionDep
 from backend.developer.model import DeveloperProfile
 from backend.resources import ResourceGrantManager
 from backend.resources.repository import ResourceAccessRepository, ResourceRepository

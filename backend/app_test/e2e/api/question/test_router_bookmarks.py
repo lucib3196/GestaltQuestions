@@ -5,7 +5,7 @@ from app_test.factories.question_factory import MakeQuestion
 from app_test.factories.user_factory import MakeUser
 from app_test.support.actors import DeveloperActor
 from backend.accounts import User
-from backend.api.dependencies.users import get_current_user_id
+from backend.api.accounts.dependencies import get_current_user_id
 from backend.resources import ResourceStatus
 
 

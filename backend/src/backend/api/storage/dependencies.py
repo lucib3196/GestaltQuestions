@@ -1,13 +1,14 @@
+"""Provide storage configuration and the cached storage manager."""
+
 from functools import lru_cache
 from typing import Annotated, Literal
 
 from fastapi import Depends
 
+from backend.api.dependencies import SettingDependency
 from backend.core import logger
 from backend.core.config import get_settings
 from backend.storage import STORAGE_TYPE, FbStorage, LocalStorage, Storage
-
-from .core import SettingDependency
 
 
 def get_storage_type(

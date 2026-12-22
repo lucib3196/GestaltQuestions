@@ -6,7 +6,7 @@ from app_test.support.tables import (
     MakeTableCollection,
     make_table_collection as make_table_collection,
 )
-from backend.api.dependencies.users import get_current_user_id
+from backend.api.accounts.dependencies import get_current_user_id
 from backend.resources import ResourceStatus
 
 

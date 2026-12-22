@@ -2,7 +2,11 @@ from fastapi import APIRouter, HTTPException
 from starlette import status
 
 from backend.accounts import UserNotFound, UserRead
-from backend.api.deps import CurrentUser, FireBaseToken, UserManagerDependeny
+from backend.api.accounts.dependencies import (
+    CurrentUser,
+    FireBaseToken,
+    UserManagerDependeny,
+)
 
 router = APIRouter(prefix="/users", tags=["Current User"])
 

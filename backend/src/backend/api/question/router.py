@@ -9,13 +9,10 @@ from fastapi import APIRouter, Depends, HTTPException, Response, UploadFile
 from fastapi.concurrency import run_in_threadpool
 from starlette import status
 
+from backend.api.accounts.dependencies import CurrentUser
 from backend.api.collections.dependencies import CollectionRepoDep
-from backend.api.dependencies.users import (
-    CurrentUser,
-    DeveloperActorDep,
-    DeveloperReaderDep,
-)
-from backend.api.questions.schema import WriteFilePayload
+from backend.api.developer.dependencies import DeveloperActorDep, DeveloperReaderDep
+from backend.api.question.schema import WriteFilePayload
 from backend.collections.models import QuestionCollectionMembership
 from backend.question import (
     QuestionCreate,

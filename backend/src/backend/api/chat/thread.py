@@ -7,7 +7,8 @@ from fastapi.routing import APIRouter
 from langgraph_sdk import get_client
 from starlette import status
 
-from backend.api.deps import CurrentUser, MessageDBDependency, ThreadDBDependency
+from backend.api.accounts.dependencies import CurrentUser
+from backend.api.chat.dependencies import MessageDBDependency, ThreadDBDependency
 from backend.chat.model import Message, Thread
 from backend.chat.schema import MessageCreate
 from backend.core import get_settings

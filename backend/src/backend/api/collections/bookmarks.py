@@ -5,9 +5,10 @@ from uuid import UUID
 
 from fastapi import APIRouter
 
+from backend.api.accounts.dependencies import CurrentUser
 from backend.api.collections.dependencies import CollectionBookmarkDep
 from backend.api.collections.http_errors import collection_http_errors
-from backend.api.dependencies.users import CurrentUser, DeveloperReaderDep
+from backend.api.developer.dependencies import DeveloperReaderDep
 from backend.collections.models import QuestionCollectionRead
 from backend.utils import convert_uuid
 

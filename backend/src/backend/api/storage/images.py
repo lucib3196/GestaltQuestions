@@ -4,7 +4,7 @@ from mimetypes import guess_type
 from fastapi import APIRouter, HTTPException, Query, status
 from fastapi.responses import Response
 
-from backend.api.deps import StorageDependency
+from backend.api.storage.dependencies import StorageDependency
 
 router = APIRouter(prefix="/images", tags=["Images"])
 

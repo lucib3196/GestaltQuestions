@@ -4,10 +4,13 @@ from collections.abc import Callable
 from typing import Annotated
 from uuid import UUID
 
-from backend.api.dependencies.core import SessionDep
-from backend.api.dependencies.storage import StorageDependency
-from backend.api.dependencies.users import DeveloperActorDep
+from fastapi import Depends, HTTPException
+from starlette import status
+
+from backend.api.dependencies import SessionDep
+from backend.api.developer.dependencies import DeveloperActorDep
 from backend.api.resources.dependencies import ResourceAccessRepoDep, ResourceRepoDep
+from backend.api.storage.dependencies import StorageDependency
 from backend.developer.model import DeveloperProfile
 from backend.question.download.download import QuestionDownload
 from backend.question.importer.service import QuestionImportService
@@ -25,8 +28,6 @@ from backend.resources import DirectAccessProvider, ResourceAction, ResourceType
 from backend.resources.exceptions import ResourceAccessDenied
 from backend.resources.providers.public_access import PublicAccessResolver
 from backend.runtime.repository import QuestionRuntimeRepository
-from fastapi import Depends, HTTPException
-from starlette import status
 
 # =============================================================================
 # Persistence and saved question files

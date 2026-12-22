@@ -2,14 +2,11 @@
 
 from fastapi import APIRouter
 
+from backend.api.accounts.dependencies import CurrentUser
 from backend.api.collections.dependencies import CollectionManagerDep
 from backend.api.collections.http_errors import collection_http_errors
-from backend.api.dependencies.users import (
-    CurrentUser,
-    DeveloperActorDep,
-    DeveloperReaderDep,
-)
-from backend.api.questions.dependencies import QuestionTablesDep
+from backend.api.developer.dependencies import DeveloperActorDep, DeveloperReaderDep
+from backend.api.question.dependencies import QuestionTablesDep
 from backend.question.tables.lists.accessible import (
     AccessibleQuestionRow,
     AccessibleQuestionSearch,

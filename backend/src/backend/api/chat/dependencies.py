@@ -1,11 +1,12 @@
+"""Provide thread and message persistence dependencies."""
+
 from typing import Annotated
 
 from fastapi import Depends
 
+from backend.api.dependencies import SessionDep
 from backend.chat.service.thread import MessageDB, ThreadDB
 from backend.core import logger
-
-from .core import SessionDep
 
 
 def get_thread_db(session: SessionDep) -> ThreadDB:

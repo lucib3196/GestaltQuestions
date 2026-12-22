@@ -3,7 +3,7 @@
 from fastapi.testclient import TestClient
 
 from app_test.support.actors import DeveloperActor, DeveloperWithQuestion
-from backend.api.dependencies.users import get_current_user_id
+from backend.api.accounts.dependencies import get_current_user_id
 
 
 def test_grant_changes_reach_the_current_access_provider(

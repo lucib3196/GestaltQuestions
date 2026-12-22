@@ -7,9 +7,9 @@ from fastapi.concurrency import run_in_threadpool
 from sqlmodel import col, select
 
 from backend.accounts import User
-from backend.api.dependencies.core import SessionDep
-from backend.api.dependencies.users import CurrentUser
-from backend.api.developer.dependencies.profiles import DeveloperProfileDependency
+from backend.api.accounts.dependencies import CurrentUser
+from backend.api.dependencies import SessionDep
+from backend.api.developer.dependencies import DeveloperProfileDependency
 from backend.authorization.profiles.exceptions import ProfileAccessDenied, ProfileNotSet
 from backend.developer.model import DeveloperProfile
 from backend.resources import (

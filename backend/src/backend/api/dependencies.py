@@ -1,3 +1,5 @@
+"""Provide the session and settings shared across API domains."""
+
 from typing import Annotated
 
 from fastapi import Depends

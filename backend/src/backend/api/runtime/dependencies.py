@@ -4,8 +4,8 @@ from typing import Annotated
 
 from fastapi import Depends, HTTPException
 
-from backend.api.dependencies.core import SessionDep, SettingDependency
-from backend.api.questions.dependencies import (
+from backend.api.dependencies import SessionDep, SettingDependency
+from backend.api.question.dependencies import (
     QuestionRepositoryDependency,
     QuestionStorageDependency,
 )

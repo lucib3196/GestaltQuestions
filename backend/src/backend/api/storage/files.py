@@ -1,6 +1,6 @@
 from fastapi import APIRouter, HTTPException, UploadFile
 
-from backend.api.deps import StorageDependency
+from backend.api.storage.dependencies import StorageDependency
 from backend.storage import upload_zip_and_extract
 
 router = APIRouter()

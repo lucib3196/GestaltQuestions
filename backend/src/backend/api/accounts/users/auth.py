@@ -4,7 +4,7 @@ from pydantic import BaseModel
 from starlette import status
 
 from backend.accounts import CreateUserFullPayload, UserRead
-from backend.api.deps import UserManagerDependeny
+from backend.api.accounts.dependencies import UserManagerDependeny
 from backend.core import logger
 
 router = APIRouter(prefix="/users", tags=["User Auth"])

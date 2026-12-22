@@ -2,7 +2,7 @@
 
 from fastapi import APIRouter
 
-from backend.api.questions.dependencies import QuestionTablesDep
+from backend.api.question.dependencies import QuestionTablesDep
 from backend.question.tables.lists.published import (
     PublishedQuestionRow,
     PublishedQuestionSearch,

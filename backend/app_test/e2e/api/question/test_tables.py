@@ -12,7 +12,7 @@ from app_test.support.tables import (
     make_table_question as make_table_question,
 )
 from backend.accounts import User
-from backend.api.dependencies.users import get_current_user_id
+from backend.api.accounts.dependencies import get_current_user_id
 from backend.collections.models import QuestionCollectionLink
 from backend.question.models import QuestionBookmark
 from backend.resources import AccessLevel, ResourceAccess, ResourceStatus
