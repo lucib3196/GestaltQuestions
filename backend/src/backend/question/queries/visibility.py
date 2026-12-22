@@ -4,14 +4,12 @@ from sqlalchemy import or_
 from sqlmodel import col, select
 from sqlmodel.sql.expression import SelectOfScalar
 
-from backend.question.resolvers.collection_access import (
-    CollectionQuestionAccessResolver,
-)
+from backend.question.queries.memberships import QuestionCollectionMemberships
 from backend.resources import Resource, ResourceAccess, ResourceStatus, ResourceType
 
 
-class QuestionVisibility:
-    """Build SQL queries for questions a reader may view."""
+class QuestionVisibilityQuery:
+    """Build SQL statements selecting questions a reader may view."""
 
     @classmethod
     def visible_ids(cls, actor_id: UUID | None) -> SelectOfScalar[UUID]:
@@ -42,7 +40,7 @@ class QuestionVisibility:
     @staticmethod
     def _inherited_ids(actor_id: UUID) -> SelectOfScalar[UUID]:
         """Include eligible contributions through any accessible collection."""
-        memberships = CollectionQuestionAccessResolver.eligible_memberships(
+        memberships = QuestionCollectionMemberships.eligible_memberships(
             actor_id
         ).subquery()
         return select(memberships.c.question_id)

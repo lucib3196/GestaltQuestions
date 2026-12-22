@@ -9,7 +9,7 @@ from backend.collections.manager.manager import CollectionManager
 from backend.collections.models import QuestionCollectionCreate
 from backend.developer.model import DeveloperProfile
 from backend.question.manager import QuestionManager
-from backend.question.resolvers.visibility import QuestionVisibility
+from backend.question.queries.visibility import QuestionVisibilityQuery
 from backend.resources import AccessLevel, ResourceGrantManager, ResourceStatus
 from backend.resources.exceptions import ResourceAccessDenied
 
@@ -46,7 +46,7 @@ def test_visible_ids_match_question_detail_authorization(
             except ResourceAccessDenied:
                 continue
             expected.add(question.id)
-        visible = QuestionVisibility.visible_ids(actor.id if actor else None)
+        visible = QuestionVisibilityQuery.visible_ids(actor.id if actor else None)
         assert set(db_session.exec(visible)) == expected
 
 
@@ -71,7 +71,7 @@ def test_visibility_tracks_independent_grants_and_contributions(
     resource_grants.upsert(owner, reader, collection.id, AccessLevel.EDIT)
     resource_grants.upsert(owner, reader, question.id, AccessLevel.VIEW)
     collection_manager.add_question(reader, other.id, question.id)
-    visible = QuestionVisibility.visible_ids(reader.id)
+    visible = QuestionVisibilityQuery.visible_ids(reader.id)
     assert db_session.exec(visible).all() == [question.id]
     resource_grants.revoke(owner, reader, question.id)
     assert db_session.exec(visible).all() == [question.id]

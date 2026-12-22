@@ -15,10 +15,9 @@ from app_test.support.tables import (
 from backend.accounts import ValidInstitutions
 from backend.question.models import QType, QuestionType, Topic
 from backend.question.tables import QuestionTables
-from backend.question.tables.schemas import (
-    PublishedQuestionSearch,
-    QuestionSearchParams,
-)
+from backend.question.tables.lists.in_collection import CollectionQuestionSearch
+from backend.question.tables.lists.owned import OwnedQuestionSearch
+from backend.question.tables.lists.published import PublishedQuestionSearch
 from backend.resources import AccessLevel, ResourceAccess, ResourceStatus, ResourceType
 from backend.runtime.model import QuestionRunTime, RuntimeLanguage
 
@@ -64,7 +63,7 @@ def test_projection_returns_question_and_resource_metadata(
     tables = QuestionTables(db_session)
     rows = tables.owned(owner_id)
     assert {row.question_id for row in rows} == {question.id, no_metadata.id}
-    (row,) = tables.owned(owner_id, QuestionSearchParams(question_id=question.id))
+    (row,) = tables.owned(owner_id, OwnedQuestionSearch(question_id=question.id))
     assert row.title == "Projectile motion"
     assert row.status == ResourceStatus.PUBLISHED
     assert row.created_at is not None and row.created_at.replace(tzinfo=UTC) == created
@@ -75,16 +74,16 @@ def test_projection_returns_question_and_resource_metadata(
     assert set(row.question_type or ()) == {QType.NUM, QType.MC}
     assert row.available_runtimes == [RuntimeLanguage.PYTHON]
     (empty_row,) = tables.owned(
-        owner_id, QuestionSearchParams(question_id=no_metadata.id)
+        owner_id, OwnedQuestionSearch(question_id=no_metadata.id)
     )
     assert (
         not empty_row.topics
         and not empty_row.question_type
         and not empty_row.available_runtimes
     )
-    assert tables.owned(owner_id, QuestionSearchParams(question_id=uuid4())) == []
+    assert tables.owned(owner_id, OwnedQuestionSearch(question_id=uuid4())) == []
 
-    params = QuestionSearchParams(
+    params = OwnedQuestionSearch(
         search="PROJECTILE",
         status=ResourceStatus.PUBLISHED,
         topic=" physics ",
@@ -112,11 +111,11 @@ def test_owned_search_can_intersect_membership_and_paginate(
     collection = make_table_collection(owner_id, older, foreign)
     tables = QuestionTables(db_session)
 
-    page = tables.owned(owner_id, QuestionSearchParams(limit=1))
+    page = tables.owned(owner_id, OwnedQuestionSearch(limit=1))
     assert [row.question_id for row in page] == [newer.id]
-    next_page = tables.owned(owner_id, QuestionSearchParams(limit=1, offset=1))
+    next_page = tables.owned(owner_id, OwnedQuestionSearch(limit=1, offset=1))
     assert [row.question_id for row in next_page] == [older.id]
-    members = tables.owned(owner_id, QuestionSearchParams(collection_id=collection.id))
+    members = tables.owned(owner_id, OwnedQuestionSearch(collection_id=collection.id))
     assert [row.question_id for row in members] == [older.id]
 
 
@@ -140,15 +139,16 @@ def test_collection_visibility_filters_before_pagination(
     collection = make_table_collection(owner_id, older, newer, hidden)
     tables = QuestionTables(db_session)
     for offset, question in enumerate((newer, older)):
-        params = QuestionSearchParams(limit=1, offset=offset)
-        page = tables.in_collection(collection.id, None, params)
+        params = CollectionQuestionSearch(
+            collection_id=collection.id, limit=1, offset=offset
+        )
+        page = tables.in_collection(None, params)
         assert [row.question_id for row in page] == [question.id]
-    params = QuestionSearchParams(question_ids=[hidden.id])
-    assert tables.in_collection(collection.id, None, params) == []
-    assert (
-        tables.in_collection(collection.id, owner_id, params)[0].question_id
-        == hidden.id
+    params = CollectionQuestionSearch(
+        collection_id=collection.id, question_ids=[hidden.id]
     )
+    assert tables.in_collection(None, params) == []
+    assert tables.in_collection(owner_id, params)[0].question_id == hidden.id
 
 
 def test_published_search_returns_available_creator_details_and_filters_them(

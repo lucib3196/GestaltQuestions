@@ -1,5 +1,5 @@
 from sqlalchemy import String, cast, func, select
-from sqlalchemy.sql import ColumnElement, Subquery
+from sqlalchemy.sql import ColumnElement, Select
 from sqlmodel import col
 
 from backend.question.models import (
@@ -23,31 +23,34 @@ def aggregate_values(value: ColumnElement, dialect: str) -> ColumnElement:
     raise ValueError(f"Unsupported question table dialect: {dialect}")
 
 
-def question_projection(dialect: str, table_name: str = "question_rows") -> Subquery:
-    """Return one row per question resource with its grid metadata."""
+def question_rows_statement(dialect: str) -> Select:
+    """Select question fields and metadata, with one row per question."""
     question_id = col(Question.id)
+
+    # Related metadata: each expression returns one list per question.
     topics = (
-        select(aggregate_values(col(Topic.name), dialect))
+        select(aggregate_values(col(Topic.name), dialect))  # type: ignore
         .select_from(QuestionTopicLink)
         .join(Topic, col(Topic.id) == col(QuestionTopicLink.topic_id))
         .where(col(QuestionTopicLink.question_id) == question_id)
         .scalar_subquery()
     )
     question_types = (
-        select(aggregate_values(col(QuestionType.name), dialect))
+        select(aggregate_values(col(QuestionType.name), dialect))  # type: ignore
         .select_from(QuestionQTypeLink)
         .join(QuestionType, col(QuestionType.id) == col(QuestionQTypeLink.qtype_id))
         .where(col(QuestionQTypeLink.question_id) == question_id)
         .scalar_subquery()
     )
-    runtimes = (
-        select(aggregate_values(col(QuestionRunTime.language), dialect))
+    languages = (
+        select(aggregate_values(col(QuestionRunTime.language), dialect))  # type: ignore
         .where(
             col(QuestionRunTime.question_id) == question_id,
             col(QuestionRunTime.enabled),
         )
         .scalar_subquery()
     )
+    # Central definition of the fields returned by the base query.
     return (
         select(
             question_id.label("question_id"),
@@ -60,10 +63,9 @@ def question_projection(dialect: str, table_name: str = "question_rows") -> Subq
             col(Resource.updated_at),
             topics.label("topics"),
             question_types.label("question_type"),
-            runtimes.label("available_runtimes"),
+            languages.label("available_runtimes"),
         )
         .select_from(Question)
         .join(Resource, col(Resource.id) == question_id)
         .where(col(Resource.type) == ResourceType.QUESTION)
-        .subquery(table_name)
     )

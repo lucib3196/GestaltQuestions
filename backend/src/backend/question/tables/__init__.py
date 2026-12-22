@@ -1,5 +1,5 @@
 """Resource-backed question table searches."""
 
-from .queries import QuestionTables
+from backend.question.tables.queries import QuestionTables
 
 __all__ = ["QuestionTables"]
