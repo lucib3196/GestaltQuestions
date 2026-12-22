@@ -15,7 +15,6 @@ from backend.runtime.configuration import (
 )
 from backend.runtime.exceptions import (
     ConfigurationError,
-    InvalidEntryError,
     MissingRuntimeOutputError,
     RuntimeExecutionError,
     RuntimeResolutionError,
@@ -30,6 +29,7 @@ from backend.runtime.execution import (
 )
 from backend.runtime.repository import QuestionRuntimeRepository
 from backend.runtime.service.renderer import TemplateRenderer
+from backend.runtime.service.resolver import RuntimeResolver
 from backend.sandbox_client import SandboxClient
 
 
@@ -181,13 +181,7 @@ class QuestionRunner:
                 f"No enabled runtime found for '{selection or 'default'}'."
             )
 
-        if runtime.entry not in question_files.files:
-            raise InvalidEntryError(
-                f"Runtime entry '{runtime.entry}' was not found in the question files."
-            )
-
-        if not runtime.func_name.strip():
-            raise ConfigurationError("The runtime function name must not be empty.")
+        RuntimeResolver.validate_entry_point(runtime, question_files.files)
 
         return RuntimeExecutionPayload(
             language=runtime.language,

@@ -374,3 +374,13 @@ async def test_override_uses_custom_entry_without_runtime_lookup(
     assert prepared.runtime.func_name == "build"
     setup.runtimes.get_default.assert_not_awaited()
     setup.runtimes.get_for_language.assert_not_awaited()
+
+
+async def test_override_rejects_wrong_language_before_execution(
+    setup: RunnerSetup,
+) -> None:
+    """Reject an existing JavaScript file selected for Python execution."""
+    selection = RuntimeEntryPoint(language=RuntimeLanguage.PYTHON, entry="server.js")
+    with pytest.raises(InvalidEntryError, match="extension"):
+        await setup.runner.run(setup.question.id, selection=selection)
+    setup.client.execute.assert_not_awaited()

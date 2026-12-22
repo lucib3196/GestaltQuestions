@@ -32,8 +32,8 @@ from .execution import (
     RenderedQuestion,
     RuntimeExecutionPayload,
 )
-from .service.discovery import discover_runtimes
 from .service.renderer import TemplateRenderer, TemplateRendererConfig
+from .service.resolver import RuntimeResolver
 from .service.runner import QuestionRunner
 from .service.sync import RuntimeSync
 
@@ -60,9 +60,9 @@ __all__ = [
     "RuntimeLanguage",
     "RuntimePrepareError",
     "RuntimeResolutionError",
+    "RuntimeResolver",
     "RuntimeSelection",
     "RuntimeSync",
     "TemplateRenderer",
     "TemplateRendererConfig",
-    "discover_runtimes",
 ]

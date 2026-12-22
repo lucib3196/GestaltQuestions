@@ -420,6 +420,11 @@ async def test_manual_rejects_duplicate_names(
             "missing.py",
         ),
         (
+            [{"language": "python", "entry": "server.js"}],
+            InvalidEntryError,
+            "extension",
+        ),
+        (
             [
                 {
                     "language": "python",
@@ -435,6 +440,7 @@ async def test_manual_rejects_duplicate_names(
         "duplicate-language",
         "multiple-defaults",
         "missing-entry",
+        "wrong-extension",
         "blank-function",
     ],
 )
