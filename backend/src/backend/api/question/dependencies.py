@@ -27,6 +27,7 @@ from backend.question.tables import QuestionTables
 from backend.resources import DirectAccessProvider, ResourceAction, ResourceType
 from backend.resources.exceptions import ResourceAccessDenied
 from backend.resources.providers.public_access import PublicAccessResolver
+from backend.runtime import RuntimeSync
 from backend.runtime.repository import QuestionRuntimeRepository
 
 # =============================================================================
@@ -141,6 +142,7 @@ def get_question_manager(
         storage=storage,
         repository=repository,
         resources=resources,
+        runtime_sync=RuntimeSync(session, QuestionRuntimeRepository(session)),
         authorizer=authorizer,
     )
 

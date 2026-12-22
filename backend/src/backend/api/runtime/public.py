@@ -51,7 +51,7 @@ async def get_public_runtimes(
     """List only enabled configurations belonging to a published question."""
     with runtime_http_errors():
         questions.to_read(question_id)
-        records = await runtimes.list_for_question(question_id, include_disabled=False)
+        records = runtimes.list_for_question(question_id, include_disabled=False)
         return [
             RuntimeConfigRead.model_validate(record, from_attributes=True)
             for record in records

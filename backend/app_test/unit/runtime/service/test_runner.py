@@ -121,8 +121,8 @@ async def test_static_preparation_and_execution_skip_the_client(
     assert result.solution_html == "{{correct_answers.result}}"
     assert result.logs == []
     assert result.quiz_data is None
-    setup.runtimes.get_default.assert_not_awaited()
-    setup.runtimes.get_for_language.assert_not_awaited()
+    setup.runtimes.get_default.assert_not_called()
+    setup.runtimes.get_for_language.assert_not_called()
     setup.client.execute.assert_not_awaited()
     setup.renderer.render.assert_not_called()
 
@@ -141,7 +141,7 @@ async def test_adaptive_preparation_contains_files_and_runtime_without_execution
     assert PreparedAdaptiveQuestion.model_validate_json(
         prepared.model_dump_json()
     ).model_dump(mode="json") == prepared.model_dump(mode="json")
-    setup.runtimes.get_default.assert_awaited_once_with(setup.question.id)
+    setup.runtimes.get_default.assert_called_once_with(setup.question.id)
     setup.client.execute.assert_not_awaited()
     setup.questions.add.assert_not_called()
     setup.runtimes.add.assert_not_called()
@@ -164,10 +164,10 @@ async def test_explicit_language_selects_the_requested_runtime(
         setup.question.id, selection=RuntimeLanguage.JAVASCRIPT
     )
 
-    setup.runtimes.get_for_language.assert_awaited_once_with(
+    setup.runtimes.get_for_language.assert_called_once_with(
         setup.question.id, RuntimeLanguage.JAVASCRIPT
     )
-    setup.runtimes.get_default.assert_not_awaited()
+    setup.runtimes.get_default.assert_not_called()
     payload = setup.client.execute.call_args.args[0]
     assert payload["language"] == "javascript"
     assert payload["entry"] == "server.js"
@@ -372,8 +372,8 @@ async def test_override_uses_custom_entry_without_runtime_lookup(
     assert isinstance(prepared, PreparedAdaptiveQuestion)
     assert prepared.runtime.entry == "server2.py"
     assert prepared.runtime.func_name == "build"
-    setup.runtimes.get_default.assert_not_awaited()
-    setup.runtimes.get_for_language.assert_not_awaited()
+    setup.runtimes.get_default.assert_not_called()
+    setup.runtimes.get_for_language.assert_not_called()
 
 
 async def test_override_rejects_wrong_language_before_execution(

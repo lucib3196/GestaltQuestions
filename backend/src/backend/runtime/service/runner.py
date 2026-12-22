@@ -165,13 +165,13 @@ class QuestionRunner:
                 runtime = selection
 
             case RuntimeLanguage():
-                runtime = await self._runtimes.get_for_language(
+                runtime = self._runtimes.get_for_language(
                     question_id,
                     selection,
                 )
 
             case None:
-                runtime = await self._runtimes.get_default(question_id)
+                runtime = self._runtimes.get_default(question_id)
 
             case _:
                 raise ConfigurationError("Invalid runtime selection.")

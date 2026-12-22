@@ -5,9 +5,10 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends, Query
 
+from backend.api.developer.dependencies import DeveloperActorDep
 from backend.api.question.dependencies import (
+    QuestionManagerDependency,
     QuestionRepositoryDependency,
-    QuestionStorageDependency,
     require_question_action,
 )
 from backend.question.manager.authorizer import QuestionAction
@@ -18,7 +19,7 @@ from backend.runtime import (
     RuntimeLanguage,
 )
 
-from .dependencies import QuestionRunnerDep, RuntimeRepositoryDep, RuntimeSyncDep
+from .dependencies import QuestionRunnerDep, RuntimeRepositoryDep
 from .http_errors import runtime_http_errors
 
 router = APIRouter(
@@ -56,7 +57,7 @@ async def get_runtimes(
     """List configurations for an existing question, including disabled ones by default."""
     with runtime_http_errors():
         questions.to_read(question_id)
-        records = await runtimes.list_for_question(
+        records = runtimes.list_for_question(
             question_id, include_disabled=include_disabled
         )
         return [
@@ -73,15 +74,14 @@ async def get_runtimes(
 async def set_runtimes(
     question_id: UUID,
     payload: list[RuntimeConfig],
-    questions: QuestionRepositoryDependency,
-    storage: QuestionStorageDependency,
-    sync: RuntimeSyncDep,
+    actor: DeveloperActorDep,
+    manager: QuestionManagerDependency,
 ) -> list[RuntimeConfigRead]:
     """Replace configurations with manual definitions; an empty list clears them."""
     with runtime_http_errors():
-        questions.to_read(question_id)
-        filenames = await storage.list_filenames(question_id) if payload else []
-        records = await sync.replace_configurations(question_id, payload, filenames)
+        records = await manager.replace_runtime_configurations(
+            actor, question_id, payload
+        )
         return [
             RuntimeConfigRead.model_validate(record, from_attributes=True)
             for record in records
@@ -95,17 +95,14 @@ async def set_runtimes(
 )
 async def sync_runtimes(
     question_id: UUID,
-    questions: QuestionRepositoryDependency,
-    storage: QuestionStorageDependency,
-    sync: RuntimeSyncDep,
+    actor: DeveloperActorDep,
+    manager: QuestionManagerDependency,
     overwrite_manual: Annotated[bool, Query()] = False,
 ) -> list[RuntimeConfigRead]:
     """Reconcile stored configurations with saved files and return the result."""
     with runtime_http_errors():
-        questions.to_read(question_id)
-        filenames = await storage.list_filenames(question_id)
-        records = await sync.sync_from_filenames(
-            question_id, filenames, overwrite_manual=overwrite_manual
+        records = await manager.sync_runtimes(
+            actor, question_id, overwrite_manual=overwrite_manual
         )
         return [
             RuntimeConfigRead.model_validate(record, from_attributes=True)
