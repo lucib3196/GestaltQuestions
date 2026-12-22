@@ -22,9 +22,9 @@ from backend.collections.models import (
 from backend.collections.repository.collections import CollectionRepository
 from backend.developer import DeveloperProfile
 from backend.question import Question
+from backend.resources import Resource, ResourceManager, ResourceStatus, ResourceType
 from backend.resources.exceptions import ResourceAccessDenied
-from backend.resources.manager.manager import ResourceManager
-from backend.resources.models import Resource, ResourceStatus, ResourceType, utc_now
+from backend.resources.models import utc_now
 from backend.resources.repository.repositories import ResourceRepository
 
 
@@ -184,5 +184,5 @@ class CollectionManager(
                 else {}
             )
 
-    def _cleanup_record(self, _record: Collection, _recovery: ExitStack) -> None:
+    def _cleanup_record(self, record: Collection, _recovery: ExitStack) -> None:  # type: ignore
         """Leave row deletion to the base manager."""

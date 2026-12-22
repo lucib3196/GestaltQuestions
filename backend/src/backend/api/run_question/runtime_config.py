@@ -11,7 +11,7 @@ from backend.api.questions.dependencies import (
     QuestionManagerDependency,
     QuestionRepositoryDependency,
 )
-from backend.question_runtime.schema import QuestionRuntimeCreate, QuestionRuntimeRead
+from backend.runtime.model import QuestionRuntimeCreate, QuestionRuntimeRead
 from backend.utils import convert_uuid
 
 router = APIRouter(
@@ -51,6 +51,6 @@ async def sync_from_files(
         )
 
     # Get the question files and prepare
-    question_files = await qm.storage.read_all_files(question)
+    question_files = await qm.storage.load_files(question)
     # logger.info("Question Files", question_files)
     return await sync.sync_from_files(qid, question_files)

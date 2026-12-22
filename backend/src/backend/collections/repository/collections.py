@@ -11,7 +11,7 @@ from backend.collections.models import (
 )
 from backend.question import Question
 from backend.repository import SQLModelRepository
-from backend.resources.models import Resource, ResourceStatus, ResourceType
+from backend.resources import Resource, ResourceStatus, ResourceType
 
 
 class CollectionRepository(SQLModelRepository[Collection, QuestionCollectionUpdate]):
@@ -138,6 +138,6 @@ class CollectionRepository(SQLModelRepository[Collection, QuestionCollectionUpda
             parts.append(current.title)
             if current.parent_id is None:
                 break
-            current = self.get_collection(current.parent_id)
+            current = self.get(current.parent_id)
 
         return "->".join(reversed(parts))

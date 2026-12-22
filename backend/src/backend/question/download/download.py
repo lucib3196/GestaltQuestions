@@ -7,8 +7,8 @@ from backend.question import QuestionExportError, QuestionReadError
 from backend.question.models import QuestionInfo
 from backend.question.repository import QuestionRepository
 from backend.question.storage import QuestionStorage
-from backend.question_runtime.repository import QuestionRuntimeRepository
-from backend.storage import FileData
+from backend.runtime.repository import QuestionRuntimeRepository
+from backend.storage import FilePayload
 
 ArchivePayload = dict[str, bytes | bytearray]
 
@@ -39,7 +39,7 @@ class QuestionDownload:
     async def download(self, question_id: UUID) -> QuestionDownloadPayload:
         """Collect the stored files and metadata for an archive."""
         try:
-            files = await self._storage.read_all_files(question_id)
+            files = await self._storage.load_files(question_id)
             runtimes = await self._runtime_db.list_question_runtimes(
                 question_id, include_disabled=True
             )
@@ -70,7 +70,7 @@ class QuestionDownload:
     ) -> bytes | bytearray:
         """Return a matching file's download content or empty bytes."""
         try:
-            files = await self._storage.read_all_files(question_id)
+            files = await self._storage.load_files(question_id)
             matched_file = next(
                 (file for file in files if file.filename == filename), None
             )
@@ -91,7 +91,7 @@ class QuestionDownload:
         return f"UntitledQuestion_{str(question.id)[:5]}"
 
     @staticmethod
-    def normalize_content(file: FileData) -> bytes | bytearray:
+    def normalize_content(file: FilePayload) -> bytes | bytearray:
         """Encode normalized file content for download."""
         content = file.content
 

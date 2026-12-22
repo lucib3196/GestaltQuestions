@@ -1,6 +1,6 @@
 import { useMemo } from "react";
 
-import type { FileData } from "../../../types/fileTypes";
+import type { FilePayload } from "../../../types/fileTypes";
 import { getImageBase64FileData, isImageExt } from "../../../utils";
 
 type ActiveFilePreview =
@@ -9,7 +9,7 @@ type ActiveFilePreview =
   | { type: "pdf"; url: string };
 
 export function useActiveFilePreview(
-  activeFile: FileData | null | undefined,
+  activeFile: FilePayload | null | undefined,
 ): ActiveFilePreview {
   return useMemo(() => {
     if (!activeFile) {

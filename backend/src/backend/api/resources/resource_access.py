@@ -12,12 +12,12 @@ from backend.api.dependencies.users import CurrentUser
 from backend.api.developer.dependencies.profiles import DeveloperProfileDependency
 from backend.authorization.profiles.exceptions import ProfileAccessDenied, ProfileNotSet
 from backend.developer.model import DeveloperProfile
-from backend.resources.authorizer.resolver import DirectResourceAccessResolver
+from backend.resources import AccessLevel, ResourceAccess, ResourceType
 from backend.resources.exceptions import (
     ResourceAccessDenied,
     ResourceAccessValidationError,
 )
-from backend.resources.models import AccessLevel, ResourceAccess, ResourceType
+from backend.resources.resolvers.direct_access import DirectResourceAccessResolver
 
 from .dependencies import ResourceGrantsDep, ResourceRepoDep
 from .schema import (

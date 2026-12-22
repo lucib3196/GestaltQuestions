@@ -9,19 +9,13 @@ from sqlalchemy import JSON, Column, Enum, ForeignKey, UniqueConstraint
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlmodel import Field as SQLField, Relationship, SQLModel
 
-from backend.resources.models import Resource
+from backend.resources import Resource, ResourceStatus
 
 # =============================================================================
 # Enums and shared fields
 # =============================================================================
 
 JSONType = JSON().with_variant(JSONB, "postgresql")
-
-
-class Status(StrEnum):
-    ARCHIVED = "archived"
-    DRAFT = "draft"
-    PUBLISHED = "published"
 
 
 class QType(StrEnum):
@@ -136,6 +130,8 @@ class Question(QuestionBase, table=True):
     storage_type: str = SQLField(default="cloud")
     storage_path: str | None = None
 
+    resource: Resource = Relationship()
+
 
 class QuestionBookmark(SQLModel, table=True):
     __tablename__ = "question_bookmark"  # type: ignore
@@ -201,16 +197,14 @@ class Topic(SQLModel, table=True):
 # =============================================================================
 
 
-class QuestionRelationships(BaseModel):
+class QuestionRelationships(SQLModel):
     topics: Sequence[str] = Field(default_factory=list)
     qType: Sequence[str] = Field(default_factory=list)
 
 
 class QuestionCreate(QuestionBase, QuestionRelationships):
-    model_config = ConfigDict(extra="ignore", from_attributes=False)
-
-    title: str = Field(...)
-    status: Status | None = None
+    title: str = Field(...)  # type: ignore
+    status: ResourceStatus | None = None
 
 
 class QuestionInternalCreate(QuestionCreate):
@@ -225,7 +219,7 @@ class QuestionUpdate(BaseModel):
     isAdaptive: bool | None = None
     topics: Sequence[str] | None = None
     qType: Sequence[str] | None = None
-    status: Status | None = None
+    status: ResourceStatus | None = None
 
     model_config = ConfigDict(extra="forbid")
 
@@ -237,23 +231,21 @@ class UpdateFile(BaseModel):
 
 
 class QuestionRead(QuestionBase, QuestionRelationships):
-    model_config = ConfigDict(from_attributes=True)
-
     id: UUID | str = Field(validation_alias=AliasChoices("id", "uuid"))
     storage_path: str | None = None
     storage_type: str
-    status: Status
+    status: ResourceStatus
     created_by_id: UUID | None = None
     isAdaptive: bool = Field(...)
     ai_generated: bool = Field(...)
 
     @classmethod
-    def from_question(cls, resource: Resource, question: Question) -> "QuestionRead":
+    def from_question(cls, question: Question) -> "QuestionRead":
         """Build a question response from the resource and question rows."""
         return cls(
             **question.model_dump(),
-            status=Status(resource.status.value),
-            created_by_id=resource.owner_id,
+            status=question.resource.status,
+            created_by_id=question.resource.owner_id,
             topics=[topic.name for topic in question.topics],
             qType=[question_type.name for question_type in question.qType],
         )
@@ -261,7 +253,7 @@ class QuestionRead(QuestionBase, QuestionRelationships):
 
 class QuestionFilter(BaseModel):
     title: str
-    status: Status | None = None
+    status: ResourceStatus | None = None
 
 
 class QuestionInfo(BaseModel):

@@ -10,7 +10,7 @@ import {
   useSaveFile,
   useUploadFile,
 } from "../../../hooks/developerQuestions";
-import { type FileData } from "../../../types/fileTypes";
+import { type FilePayload } from "../../../types/fileTypes";
 import {
   getImageBase64FileData,
   isImageExt,
@@ -18,7 +18,7 @@ import {
 
 type EditorPaneProps = {
   qid: string;
-  fileData: FileData[];
+  fileData: FilePayload[];
 };
 
 const extensionToMime: Record<string, string> = {
@@ -46,7 +46,7 @@ const toEditorLanguage = (filename: string) => {
 };
 
 export default function EditorPane({ qid, fileData }: EditorPaneProps) {
-  const [files, setFiles] = useState<FileData[]>(fileData ?? []);
+  const [files, setFiles] = useState<FilePayload[]>(fileData ?? []);
   const [selectedFile, setSelectedFile] = useState<string>("");
   const [showUpload, setShowUpload] = useState<boolean>(false);
   const [userFiles, setUserFiles] = useState<File[]>([]);
@@ -140,7 +140,7 @@ export default function EditorPane({ qid, fileData }: EditorPaneProps) {
 
     const ext = filename.split(".").pop()?.toLowerCase() ?? "";
     const mimeType = extensionToMime[ext] ?? "text/plain";
-    const newFile: FileData = { filename, content: "", mime_type: mimeType };
+    const newFile: FilePayload = { filename, content: "", mime_type: mimeType };
 
     setFiles((prev) => [...prev, newFile]);
     setSelectedFile(filename);

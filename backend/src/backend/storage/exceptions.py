@@ -19,4 +19,4 @@ class FileContentDecodeError(FileConverterError):
 
 
 class UnsupportedFileInputError(FileConverterError):
-    """Raised when input type cannot be converted to FileData."""
+    """Raised when input type cannot be converted to FilePayload."""

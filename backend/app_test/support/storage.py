@@ -3,11 +3,8 @@ from pathlib import Path
 
 import pytest
 
-from app_test.support.firebase import storage_params
 from backend.core import get_settings
 from backend.storage import FbStorage, LocalStorage, Storage
-
-settings = get_settings()
 
 
 class TestLocalStorage(LocalStorage):
@@ -25,17 +22,20 @@ class TestLocalStorage(LocalStorage):
         return self._resolve(target).is_dir()
 
 
-@pytest.fixture(params=storage_params())
+@pytest.fixture(params=["local", pytest.param("cloud", marks=pytest.mark.firebase)])
 def raw_storage(
     request: pytest.FixtureRequest,
     tmp_path: Path,
 ) -> Generator[Storage]:
     if request.param == "cloud":
         request.getfixturevalue("firebase_app_for_tests")
+        settings = get_settings()
         storage = FbStorage(settings.STORAGE_BUCKET)  # type: ignore[arg-type]
         storage._hard_delete()
-        yield storage
-        storage._hard_delete()
+        try:
+            yield storage
+        finally:
+            storage._hard_delete()
         return
 
     yield TestLocalStorage(tmp_path)

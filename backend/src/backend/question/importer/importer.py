@@ -5,7 +5,7 @@ from typing import Any, TypeVar
 from PIL import Image, UnidentifiedImageError
 
 from backend.question.models import QuestionCreate, QuestionInfo
-from backend.storage import FileData
+from backend.storage import FilePayload
 
 from .schema import QuestionPackage
 
@@ -18,7 +18,7 @@ class QuestionImporter[SourceT, SourceFileT](ABC):
     def prepare_question(self, source: SourceT) -> QuestionPackage: ...
 
     @abstractmethod
-    def convert_to_filedata(self, file: SourceFileT) -> FileData: ...
+    def convert_to_filedata(self, file: SourceFileT) -> FilePayload: ...
 
     @abstractmethod
     def load_raw_metadata(self, source: SourceT) -> dict[str, Any]: ...

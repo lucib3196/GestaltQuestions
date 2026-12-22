@@ -13,11 +13,11 @@ from backend.storage.exceptions import (
     UnsupportedFileInputError,
 )
 from backend.storage.filedata import normalize_filedata
-from backend.storage.schema import FILE, FileData
+from backend.storage.schema import FILE, FilePayload
 
 
 class UploadFileDataConverter:
-    """Converts UploadFile/FileData inputs into normalized FileData."""
+    """Converts UploadFile/FilePayload inputs into normalized FilePayload."""
 
     _CONTENT_TYPE_MAPPING: ClassVar[dict[str, str]] = {
         # Text
@@ -70,9 +70,9 @@ class UploadFileDataConverter:
     ) -> None:
         self.max_file_size = max_file_size_mb * 1024 * 1024
 
-    async def convert_to_filedata(self, file: FILE) -> FileData:
+    async def convert_to_filedata(self, file: FILE) -> FilePayload:
         try:
-            if isinstance(file, FileData):
+            if isinstance(file, FilePayload):
                 return file
 
             if isinstance(file, UploadFile) or hasattr(file, "file"):
@@ -114,7 +114,7 @@ class UploadFileDataConverter:
             raise
         except Exception as e:
             raise FileConverterError(
-                "Unexpected error while converting file to FileData"
+                "Unexpected error while converting file to FilePayload"
             ) from e
 
     async def _validate_upload_file_size(self, file: UploadFile) -> UploadFile:
