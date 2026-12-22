@@ -294,3 +294,4 @@ class RenderedQuestionBundle(BaseModel):
     solution_html: str | None = None
     logs: list[str] = Field(default_factory=list)
     quiz_data: QuizData | dict[str, Any] | None = None
+

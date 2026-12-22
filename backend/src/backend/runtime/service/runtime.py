@@ -22,11 +22,15 @@ from backend.runtime.model import (
     QuestionFiles,
     RenderedQuestionBundle,
     RuntimeExecutionConfig,
+    RunTimeConfigBase,
     RuntimeLanguage,
 )
 from backend.runtime.parser import TemplateParser
 from backend.runtime.repository.runtime import QuestionRuntimeRepository
 from backend.sandbox_client import SandboxClient
+from backend.src.backend.runtime.model import QuestionRunTime
+
+RuntimeSelection = RuntimeLanguage | RunTimeConfigBase | None
 
 
 class QuestionRunner:
@@ -48,10 +52,7 @@ class QuestionRunner:
         self._parser = parser
 
     async def prepare(
-        self,
-        question_id: UUID,
-        *,
-        language: RuntimeLanguage | None = None,
+        self, question_id: UUID, *, selection: RuntimeSelection = None
     ) -> PreparedQuestion:
         """Load metadata, templates, and runtime settings without execution."""
         question = self._questions.to_read(question_id)
@@ -61,34 +62,14 @@ class QuestionRunner:
         if not question.isAdaptive:
             return PreparedStaticQuestion(qmeta=question, question_files=question_files)
 
-        runtime = (
-            await self._runtimes.get_for_language(question_id, language)
-            if language is not None
-            else await self._runtimes.get_default(question_id)
+        runtime = await self._build_execution_config(
+            question_id, question_files, selection=selection
         )
-        if runtime is None:
-            detail = (
-                f"No enabled runtime found for language {language}"
-                if language is not None
-                else "No enabled default runtime found"
-            )
-            raise RuntimeResolutionError(detail)
-        if runtime.entry not in question_files.files:
-            raise InvalidEntryError(
-                f"Runtime entry '{runtime.entry}' was not found in the question files."
-            )
-        if not runtime.func_name.strip():
-            raise ConfigurationError("The runtime function name must not be empty.")
 
         return PreparedAdaptiveQuestion(
             qmeta=question,
             question_files=question_files,
-            runtime=RuntimeExecutionConfig(
-                language=runtime.language,
-                entry=runtime.entry,
-                func_name=runtime.func_name,
-                files=question_files.files,
-            ),
+            runtime=runtime,
         )
 
     async def execute(self, prepared: PreparedQuestion) -> RenderedQuestionBundle:
@@ -133,13 +114,10 @@ class QuestionRunner:
         )
 
     async def run(
-        self,
-        question_id: UUID,
-        *,
-        language: RuntimeLanguage | None = None,
+        self, question_id: UUID, *, selection: RuntimeSelection = None
     ) -> RenderedQuestionBundle:
         """Prepare and execute a question in one call."""
-        prepared = await self.prepare(question_id, language=language)
+        prepared = await self.prepare(question_id, selection=selection)
         return await self.execute(prepared)
 
     async def _execute_runtime(
@@ -170,3 +148,51 @@ class QuestionRunner:
                 status_code=502,
             )
         return response
+
+    async def _build_execution_config(
+        self,
+        question_id: UUID,
+        question_files: QuestionFiles,
+        *,
+        selection: RuntimeSelection = None,
+    ) -> RuntimeExecutionConfig:
+        """Resolve the selected runtime and attach execution files."""
+
+        runtime: RunTimeConfigBase | None
+
+        match selection:
+            case RunTimeConfigBase():
+                runtime = selection
+
+            case RuntimeLanguage():
+                runtime = await self._runtimes.get_for_language(
+                    question_id,
+                    selection,
+                )
+
+            case None:
+                runtime = await self._runtimes.get_default(question_id)
+
+            case _:
+                raise ConfigurationError("Invalid runtime selection.")
+
+        if runtime is None:
+            raise RuntimeResolutionError(
+                f"No enabled runtime found for '{selection or 'default'}'."
+            )
+
+        if runtime.entry not in question_files.files:
+            raise InvalidEntryError(
+                f"Runtime entry '{runtime.entry}' was not found "
+                "in the question files."
+            )
+
+        if not runtime.func_name.strip():
+            raise ConfigurationError("The runtime function name must not be empty.")
+
+        return RuntimeExecutionConfig(
+            language=runtime.language,
+            entry=runtime.entry,
+            func_name=runtime.func_name,
+            files=question_files.files,
+        )

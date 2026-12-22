@@ -30,6 +30,7 @@ from backend.resources.exceptions import ResourceNotFound
 from backend.resources.repository import ResourceRepository
 from backend.storage import FilePayload
 from backend.utils import safe_dir_name
+from backend.runtime.service.sync import RuntimeSync
 
 
 class QuestionManager(
