@@ -83,6 +83,36 @@ function authHeaders(token: string) {
 
 /** Execute saved questions and manage runtime configurations. */
 export default class QuestionRuntimeApi {
+  /** Execute a published question without requiring a user token. */
+  static async runPublicQuestion(
+    qid: string,
+    language: QuestionRuntimeLanguage | null = null,
+    signal?: GenericAbortSignal,
+  ): Promise<QuestionRunResponse> {
+    return runtimeRequest(
+      api.post<QuestionRunResponse>(
+        `/public${this.runtimeBase(qid)}/execute`,
+        undefined,
+        {
+          params: language === null ? undefined : { language },
+          signal,
+        },
+      ),
+    );
+  }
+
+  /** List enabled runtimes for a published question without a user token. */
+  static async listPublicRuntimes(
+    qid: string,
+    signal?: GenericAbortSignal,
+  ): Promise<QuestionRuntimeResponse[]> {
+    return runtimeRequest(
+      api.get<QuestionRuntimeResponse[]>(`/public${this.runtimeBase(qid)}/`, {
+        signal,
+      }),
+    );
+  }
+
   /** Execute an override or omit language to use the backend default. */
   static async runQuestion(
     token: string,

@@ -9,6 +9,7 @@ from backend.api.question.public import router as public_question_router
 from backend.api.question.router import router as question_router
 from backend.api.resources.resource_access import router as resource_access_router
 from backend.api.runtime import router as runtime_router
+from backend.api.runtime.public import router as public_runtime_router
 from backend.api.storage import routes as storage_routes
 
 ALL_ROUTES = [
@@ -17,6 +18,7 @@ ALL_ROUTES = [
     chat_router,
     *storage_routes,
     runtime_router,
+    public_runtime_router,
     *health_routes,
     dev_router,
     question_router,

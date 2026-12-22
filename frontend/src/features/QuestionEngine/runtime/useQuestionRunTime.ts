@@ -1,51 +1,43 @@
 import { useEffect, useState } from "react";
 
 import { questionAPIURL } from "../../../config/apiConfig";
-import { useAuth } from "../../../context/AuthContext";
 import QuestionRuntimeApi from "../../../services/QuestionRuntime/api";
 import type { QuestionRuntimeLanguage } from "../../../services/QuestionRuntime/types";
 import { useQuestionInstance } from "../instance";
 
 type ExecutionState = {
   questionID: string;
-  uid: string;
   serverMode: QuestionRuntimeLanguage | null;
   refreshKey: number | undefined;
   loading: boolean;
   error: Error | null;
 };
 
-/** Execute saved files after authentication and ignore superseded results. */
+/** Execute a published question and ignore superseded results. */
 export function useRunQuestion(
   questionID: string,
   serverMode: QuestionRuntimeLanguage | null,
   refreshKey?: number,
 ) {
-  const { user, loading: authLoading } = useAuth();
   const setRunTimeContent = useQuestionInstance((s) => s.setRunTimeContent);
   const [state, setState] = useState<ExecutionState | null>(null);
   const current =
     state?.questionID === questionID &&
-    state?.uid === user?.uid &&
     state?.serverMode === serverMode &&
     state?.refreshKey === refreshKey
       ? state
       : null;
 
   useEffect(() => {
-    if (authLoading || !user || !questionID) return;
+    if (!questionID) return;
     let cancelled = false;
-    const requestUser = user;
     const controller = new globalThis.AbortController();
-    const request = { questionID, uid: user.uid, serverMode, refreshKey };
+    const request = { questionID, serverMode, refreshKey };
     setState({ ...request, loading: true, error: null });
 
     async function run() {
       try {
-        const token = await requestUser.getIdToken();
-        if (cancelled) return;
-        const data = await QuestionRuntimeApi.runQuestion(
-          token,
+        const data = await QuestionRuntimeApi.runPublicQuestion(
           questionID,
           serverMode,
           controller.signal,
@@ -70,28 +62,15 @@ export function useRunQuestion(
       cancelled = true;
       controller.abort();
     };
-  }, [
-    authLoading,
-    user,
-    questionID,
-    serverMode,
-    refreshKey,
-    setRunTimeContent,
-  ]);
+  }, [questionID, serverMode, refreshKey, setRunTimeContent]);
 
-  const error = authLoading
-    ? null
-    : !questionID
-      ? "Missing question id."
-      : !user
-        ? "Sign in to execute this question."
-        : (current?.error?.message ?? null);
+  const error = !questionID
+    ? "Missing question id."
+    : (current?.error?.message ?? null);
 
   return {
     error,
-    loading:
-      authLoading ||
-      Boolean(user && questionID && (!current || current.loading)),
+    loading: Boolean(questionID && (!current || current.loading)),
     runtimeError: current?.error ?? null,
   };
 }
