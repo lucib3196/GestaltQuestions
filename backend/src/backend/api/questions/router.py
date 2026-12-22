@@ -133,11 +133,11 @@ async def get_question(
 ) -> QuestionRead:
     try:
         resource, question = await run_in_threadpool(
-            manager.get, actor, convert_uuid(question_id)
+            manager.get_details, actor, convert_uuid(question_id)
         )
         result = QuestionRead.from_question(question)
         if actor is None or not await run_in_threadpool(
-            authorizer.allows_action, actor, resource.id, QuestionAction.READ_FILE
+            authorizer.allows, actor, resource.id, QuestionAction.READ_FILE
         ):
             result.storage_path = None
         return result
@@ -157,7 +157,7 @@ async def update_question(
 ) -> QuestionRead:
     try:
         _, question = await run_in_threadpool(
-            manager.edit, actor, convert_uuid(question_id), update
+            manager.update, actor, convert_uuid(question_id), update
         )
         return QuestionRead.from_question(question)
     except Exception as e:
@@ -192,7 +192,7 @@ def list_owned_question_collections(
 ) -> list[QuestionCollectionMembership]:
     """List the developer's collections containing a readable question."""
     try:
-        manager.get(actor, question_id)
+        manager.get_details(actor, question_id)
     except (ResourceAccessDenied, ResourceNotFound) as exc:
         raise HTTPException(status_code=404, detail="Question not found") from exc
 

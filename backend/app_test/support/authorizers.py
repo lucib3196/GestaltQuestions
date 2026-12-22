@@ -2,25 +2,31 @@ from dataclasses import dataclass
 from uuid import UUID
 
 from backend.developer.model import DeveloperProfile
-from backend.resources import AccessLevel, ResourceAccessPolicy, ResourceAuthorizer
+from backend.resources import (
+    AccessLevel,
+    AccessLevelProvider,
+    CustomResourceAction,
+    ResourceAccessPolicy,
+    ResourceAuthorizer,
+)
 
 
 @dataclass(frozen=True)
-class FixedAccess:
+class FixedAccess(AccessLevelProvider[DeveloperProfile]):
     """Return a fixed access level for an authorization test."""
 
     level: AccessLevel | None
 
-    def resolve_access_level(
-        self, _actor: DeveloperProfile, _resource_id: UUID
+    def level_for(
+        self, actor: DeveloperProfile, resource_id: UUID
     ) -> AccessLevel | None:
         """Return the configured level."""
         return self.level
 
 
-def make_resource_authorizer[ActionT](
+def make_resource_authorizer[ActionT: CustomResourceAction](
     level: AccessLevel | None,
     policy: ResourceAccessPolicy[ActionT],
 ) -> ResourceAuthorizer[DeveloperProfile, ActionT]:
-    """Bind a fixed access resolver to the supplied policy."""
+    """Bind a fixed access provider to the supplied policy."""
     return ResourceAuthorizer(FixedAccess(level), policy)

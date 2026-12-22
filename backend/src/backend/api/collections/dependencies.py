@@ -3,7 +3,7 @@ from typing import Annotated
 from fastapi import Depends
 
 from backend.api.dependencies.core import SessionDep
-from backend.api.resources.dependencies import ResourceGrantsDep, ResourceRepoDep
+from backend.api.resources.dependencies import ResourceAccessRepoDep, ResourceRepoDep
 from backend.collections.bookmarks import CollectionBookmarkService
 from backend.collections.manager.authorization import CollectionAuthorizer
 from backend.collections.manager.manager import CollectionManager
@@ -32,7 +32,7 @@ def get_collection_manager(
     session: SessionDep,
     resources: ResourceRepoDep,
     repo: CollectionRepoDep,
-    grants: ResourceGrantsDep,
+    grants: ResourceAccessRepoDep,
 ) -> CollectionManager:
     """Build the collection manager with its repositories and authorizer."""
     return CollectionManager(
