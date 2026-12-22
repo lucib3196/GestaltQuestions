@@ -20,7 +20,7 @@ class QuestionRuntimeRepository(
         """Bind persistence to the caller's session."""
         super().__init__(session, QuestionRuntime)
 
-    async def list_for_question(
+    def list_for_question(
         self, question_id: UUID, *, include_disabled: bool = False
     ) -> Sequence[QuestionRuntime]:
         """Return a question's runtimes, limited to enabled ones by default."""
@@ -40,7 +40,7 @@ class QuestionRuntimeRepository(
                 f"Failed to list question runtimes for question {question_id}"
             ) from e
 
-    async def get_for_language(
+    def get_for_language(
         self, question_id: UUID, language: RuntimeLanguage
     ) -> QuestionRuntime | None:
         """Return the enabled runtime for a question and language, if one exists."""
@@ -61,7 +61,7 @@ class QuestionRuntimeRepository(
                 f"Failed to get question runtime for question {question_id} and language {language}. Error {e}"
             ) from e
 
-    async def get_default(self, question_id: UUID) -> QuestionRuntime | None:
+    def get_default(self, question_id: UUID) -> QuestionRuntime | None:
         """Return the enabled default runtime for a question, if one exists."""
         try:
             statement = select(QuestionRuntime).where(
