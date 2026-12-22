@@ -3,9 +3,14 @@ from uuid import UUID
 
 from sqlmodel import Session
 
-from backend.runtime.exceptions import ConfigurationError, InvalidEntryError
+from backend.runtime.exceptions import (
+    ConfigurationError,
+    InvalidEntryError,
+    InvalidFilePayloadError,
+)
 from backend.runtime.model import (
     QuestionRunTime,
+    QuestionRuntimeBase,
     QuestionRuntimeCreate,
     RuntimeConfigSource,
 )
@@ -15,7 +20,7 @@ from backend.storage import FilePayload
 
 
 class RuntimeSync:
-    """Synchronize runtime metadata and commit the supplied session."""
+    """Replace or synchronize runtime metadata and commit the supplied session."""
 
     def __init__(
         self,
@@ -29,6 +34,43 @@ class RuntimeSync:
         self._resolver = resolver
 
     # Public methods
+    async def set_runtimes(
+        self,
+        question_id: UUID,
+        configurations: Sequence[QuestionRuntimeBase],
+        files: Sequence[FilePayload],
+    ) -> list[QuestionRunTime]:
+        """Replace all configurations with manual definitions in one transaction.
+
+        Retained languages preserve their row identities. Omitted languages are
+        removed, so an empty collection clears all runtimes. A sole enabled
+        runtime becomes the default. Commit and rollback affect the supplied
+        session, including any other pending changes.
+        """
+        try:
+            desired = [
+                QuestionRuntimeCreate(
+                    **configuration.model_dump(exclude={"source"}),
+                    source=RuntimeConfigSource.MANUAL,
+                )
+                for configuration in configurations
+            ]
+            self._validate_configurations(desired, files)
+            enabled = [runtime for runtime in desired if runtime.enabled]
+            if len(enabled) == 1:
+                enabled[0].is_default = True
+            existing = await self._runtimes.list_question_runtimes(
+                question_id, include_disabled=True
+            )
+            persisted = await self._persist_configurations(
+                question_id, existing, desired
+            )
+            self._session.commit()
+        except Exception:
+            self._session.rollback()
+            raise
+        return persisted
+
     async def sync_from_files(
         self,
         question_id: UUID,
@@ -44,9 +86,8 @@ class RuntimeSync:
         commit on success and roll back on failure, including other pending
         changes in the supplied session.
         """
-        discovered = self._resolver.discover(files)
-
         try:
+            discovered = self._resolver.discover(files)
             existing = await self._runtimes.list_question_runtimes(
                 question_id, include_disabled=True
             )
@@ -56,21 +97,7 @@ class RuntimeSync:
                 overwrite_manual=overwrite_manual,
             )
 
-            filenames = {file.filename for file in files}
-            for runtime in desired:
-                if not runtime.enabled:
-                    continue
-
-                if runtime.entry not in filenames:
-                    raise InvalidEntryError(
-                        f"Runtime entry '{runtime.entry}' was not found "
-                        "in the question files."
-                    )
-
-                if not runtime.func_name.strip():
-                    raise ConfigurationError(
-                        f"Runtime '{runtime.language}' needs a function name."
-                    )
+            self._validate_configurations(desired, files)
 
             persisted = await self._persist_configurations(
                 question_id,
@@ -86,6 +113,31 @@ class RuntimeSync:
         return persisted
 
     # Private helpers
+
+    def _validate_configurations(
+        self,
+        configurations: Sequence[QuestionRuntimeCreate],
+        files: Sequence[FilePayload],
+    ) -> None:
+        """Validate language uniqueness, enabled defaults, and generator entries."""
+        filenames = {file.filename for file in files}
+        if len(filenames) != len(files):
+            raise InvalidFilePayloadError("Question files contain duplicate filenames.")
+        languages = [runtime.language for runtime in configurations]
+        if len(languages) != len(set(languages)):
+            raise ConfigurationError("Configure at most one runtime per language.")
+        enabled = [runtime for runtime in configurations if runtime.enabled]
+        if sum(runtime.is_default for runtime in enabled) > 1:
+            raise ConfigurationError("Configure at most one enabled default runtime.")
+        for runtime in enabled:
+            if runtime.entry not in filenames:
+                raise InvalidEntryError(
+                    f"Runtime entry '{runtime.entry}' was not found in the question files."
+                )
+            if not runtime.func_name.strip():
+                raise ConfigurationError(
+                    f"Runtime '{runtime.language}' needs a function name."
+                )
 
     def _merge_configurations(
         self,

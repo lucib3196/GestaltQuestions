@@ -254,9 +254,10 @@ class QuestionFiles(BaseModel):
 
 
 class PreparedQuestionBase(BaseModel):
-    """Contain the files shared by both preparation outcomes."""
+    """Carry the metadata and files needed for execution."""
 
     kind: Literal["static", "adaptive"]
+    qmeta: QuestionRead
     question_files: QuestionFiles
 
 

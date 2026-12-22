@@ -1,15 +1,5 @@
 from .auth import FireBaseToken, bearer_scheme, get_firebase_token
 from .core import SessionDep, SettingDependency, get_app_settings, get_session
-from .runtime import (
-    QuestionRuntimeRepositoryDependency,
-    QuestionRuntimeServiceDependency,
-    QuestionRuntimeSyncDependency,
-    SandboxDependency,
-    get_question_runtime_repository,
-    get_question_runtime_service,
-    get_runtime_sync,
-    get_sandbox,
-)
 from .storage import (
     StorageDependency,
     StorageTypeDep,
@@ -28,10 +18,6 @@ __all__ = [
     "CurrentUser",
     "FireBaseToken",
     "MessageDBDependency",
-    "QuestionRuntimeRepositoryDependency",
-    "QuestionRuntimeServiceDependency",
-    "QuestionRuntimeSyncDependency",
-    "SandboxDependency",
     "SessionDep",
     "SettingDependency",
     "StorageDependency",
@@ -43,10 +29,6 @@ __all__ = [
     "get_current_user_id",
     "get_firebase_token",
     "get_message_db",
-    "get_question_runtime_repository",
-    "get_question_runtime_service",
-    "get_runtime_sync",
-    "get_sandbox",
     "get_session",
     "get_storage_manager",
     "get_storage_type",

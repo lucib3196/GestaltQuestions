@@ -18,6 +18,9 @@ class QuestionAction(CustomResourceAction):
     RENAME_FILE = "rename_file"
     UPLOAD_FILES = "upload_files"
     DOWNLOAD = "download"
+    READ_RUNTIMES = "read_runtimes"
+    EXECUTE = "execute"
+    CONFIGURE_RUNTIMES = "configure_runtimes"
 
 
 QuestionPolicy = ResourceAccessPolicy[QuestionAction](
@@ -30,6 +33,9 @@ QuestionPolicy = ResourceAccessPolicy[QuestionAction](
         QuestionAction.RENAME_FILE: AccessLevel.EDIT,
         QuestionAction.UPLOAD_FILES: AccessLevel.EDIT,
         QuestionAction.DOWNLOAD: AccessLevel.VIEW,
+        QuestionAction.READ_RUNTIMES: AccessLevel.VIEW,
+        QuestionAction.EXECUTE: AccessLevel.VIEW,
+        QuestionAction.CONFIGURE_RUNTIMES: AccessLevel.EDIT,
     },
 )
 
