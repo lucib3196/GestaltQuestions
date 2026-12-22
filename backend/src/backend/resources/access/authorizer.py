@@ -34,9 +34,6 @@ class ResourceAuthorizer[ActorT: Actor, ActionT: CustomResourceAction]:
         action: ResourceAction | ActionT,
     ) -> bool:
         """Determine whether the actor can perform the action."""
-        if actor is None:
-            return False
-
         actual = self._access.level_for(actor, resource_id)
         required = self._policy.required_level(action)
 

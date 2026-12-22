@@ -11,7 +11,7 @@ class AccessLevelProvider[ActorT: Actor](ABC):
     @abstractmethod
     def level_for(
         self,
-        actor: ActorT,
+        actor: ActorT|None,
         resource_id: UUID,
     ) -> AccessLevel | None:
         """Return the applicable access level, or None."""
