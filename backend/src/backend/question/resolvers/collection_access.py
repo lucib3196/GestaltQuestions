@@ -1,0 +1,87 @@
+from typing import ClassVar
+from uuid import UUID
+
+from sqlalchemy import and_, or_
+from sqlalchemy.orm import aliased
+from sqlmodel import Session, col, select
+
+from backend.collections.models import QuestionCollectionLink
+from backend.developer.model import DeveloperProfile
+from backend.resources import AccessLevel, Resource, ResourceAccess, ResourceType
+from backend.resources.authorizer.authorizer import ACCESS_RANK
+
+
+class CollectionInheritancePolicy:
+    """Map collection permissions to question permissions."""
+
+    _levels: ClassVar[dict[AccessLevel, AccessLevel]] = {
+        AccessLevel.VIEW: AccessLevel.VIEW,
+        AccessLevel.EDIT: AccessLevel.EDIT,
+        AccessLevel.FULL: AccessLevel.EDIT,
+        AccessLevel.OWNER: AccessLevel.EDIT,
+    }
+
+    @classmethod
+    def resolve(cls, level: AccessLevel) -> AccessLevel | None:
+        """Return the permission delegated by this collection level."""
+        return cls._levels.get(level)
+
+
+class CollectionQuestionAccessResolver:
+    """Resolve access through owner-authorized contributions."""
+
+    def __init__(self, session: Session) -> None:
+        """Bind the resolver to the current session."""
+        self._session = session
+
+    def resolve_access_level(
+        self,
+        actor: DeveloperProfile,
+        resource_id: UUID,
+    ) -> AccessLevel | None:
+        """Find the strongest permission across eligible memberships."""
+        link = QuestionCollectionLink
+        question = aliased(Resource)
+        collection = aliased(Resource)
+
+        owns = col(collection.owner_id) == actor.id
+        grant = col(ResourceAccess.access_level)
+
+        statement = (
+            select(owns, grant)
+            .select_from(link)
+            .join(
+                question,
+                col(question.id) == col(link.question_id),
+            )
+            .join(
+                collection,
+                col(collection.id) == col(link.collection_id),
+            )
+            .outerjoin(
+                ResourceAccess,
+                and_(
+                    col(ResourceAccess.resource_id) == col(collection.id),
+                    col(ResourceAccess.granted_to_id) == actor.id,
+                ),
+            )
+            .where(
+                col(link.question_id) == resource_id,
+                col(question.type) == ResourceType.QUESTION,
+                col(collection.type) == ResourceType.COLLECTION,
+                col(link.contributed_by_id) == col(question.owner_id),
+                or_(owns, grant.is_not(None)),
+            )
+            .distinct()
+        )
+
+        inherited_levels = (
+            CollectionInheritancePolicy.resolve(AccessLevel.OWNER if owner else level)
+            for owner, level in self._session.exec(statement)
+        )
+
+        return max(
+            (level for level in inherited_levels if level is not None),
+            key=ACCESS_RANK.__getitem__,
+            default=None,
+        )

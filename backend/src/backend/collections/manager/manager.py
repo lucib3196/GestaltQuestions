@@ -13,6 +13,7 @@ from backend.collections.manager.authorization import (
     CollectionAction,
     CollectionAuthorizer,
 )
+from backend.collections.manager.contributions import CollectionContributionPolicy
 from backend.collections.models import (
     Collection,
     QuestionCollectionCreate,
@@ -62,13 +63,30 @@ class CollectionManager(
             return self._collections.get_questions_in_collection(collection_id)
 
     def add_question(
-        self, actor: DeveloperProfile, collection_id: UUID, question_id: UUID
+        self,
+        actor: DeveloperProfile,
+        collection_id: UUID,
+        question_id: UUID,
     ) -> QuestionCollectionLink:
-        """Add a question after checking permission to add members."""
+        """Add a question and record owner-authorized contributions."""
         try:
             with self._rollback_on_error():
-                self._load(actor, collection_id, action=CollectionAction.ADD_QUESTION)
-                link = self._collections.add_question(collection_id, question_id)
+                self._load(
+                    actor,
+                    collection_id,
+                    action=CollectionAction.ADD_QUESTION,
+                )
+
+                question = self._resources.get(question_id)
+                contributor_id = CollectionContributionPolicy.contributor_id(
+                    actor, question
+                )
+
+                link = self._collections.add_question(
+                    collection_id,
+                    question_id,
+                    contributed_by_id=contributor_id,
+                )
                 self._session.commit()
                 return link
         except SQLAlchemyError as exc:
@@ -78,10 +96,12 @@ class CollectionManager(
                 is not None
             ):
                 collection = self._collections.get(collection_id)
-                question = self._session.get(Question, question_id)
+                question_record = self._session.get(Question, question_id)
                 raise QuestionAlreadyInCollectionError(
                     collection.title if collection is not None else str(collection_id),
-                    question.title if question and question.title else str(question_id),
+                    question_record.title
+                    if question_record and question_record.title
+                    else str(question_id),
                 ) from exc
             raise QuestionCollectionOperationError(
                 "add question to",
@@ -89,14 +109,27 @@ class CollectionManager(
             ) from exc
 
     def remove_question(
-        self, actor: DeveloperProfile, collection_id: UUID, question_id: UUID
+        self,
+        actor: DeveloperProfile,
+        collection_id: UUID,
+        question_id: UUID,
     ) -> bool:
-        """Remove a question after checking permission to remove members."""
+        """Allow collection editors or original contributors to remove a link."""
         try:
             with self._rollback_on_error():
-                self._load(
-                    actor, collection_id, action=CollectionAction.REMOVE_QUESTION
+                link = self._collections.get_question_link(
+                    collection_id,
+                    question_id,
                 )
+                question = self._resources.get(question_id)
+
+                if not CollectionContributionPolicy.can_withdraw(actor, question, link):
+                    self._load(
+                        actor,
+                        collection_id,
+                        action=CollectionAction.REMOVE_QUESTION,
+                    )
+
                 removed = self._collections.remove_question(collection_id, question_id)
                 if removed:
                     self._session.commit()

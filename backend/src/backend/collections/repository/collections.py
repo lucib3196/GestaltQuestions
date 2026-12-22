@@ -88,12 +88,17 @@ class CollectionRepository(SQLModelRepository[Collection, QuestionCollectionUpda
         )
 
     def add_question(
-        self, collection_id: UUID, question_id: UUID
+        self,
+        collection_id: UUID,
+        question_id: UUID,
+        *,
+        contributed_by_id: UUID | None = None,
     ) -> QuestionCollectionLink:
-        """Stage a question membership for insertion."""
+        """Stage a question membership with its optional contributor."""
         link = QuestionCollectionLink(
             collection_id=collection_id,
             question_id=question_id,
+            contributed_by_id=contributed_by_id,
         )
         self._session.add(link)
         return link
