@@ -3,7 +3,6 @@ import { Link, useParams } from "react-router-dom";
 import { useState, useEffect } from "react";
 import { useFetchCollection } from "../../hooks/collections";
 import { useAuth } from "../../context/AuthContext";
-import { formatDate } from "../../utils/formattingUtils";
 import CollectionsApi from "../../services/Collections/api";
 import type { CollectionQuestionSummary } from "../../services/Collections/types";
 import { CollectionHeroIcon } from "../DeveloperCollection/components/customization/CollectionHeroIcon";
