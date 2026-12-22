@@ -16,7 +16,6 @@ from backend.runtime.model import (
 )
 from backend.runtime.repository.runtime import QuestionRuntimeRepository
 from backend.runtime.service.resolver import RuntimeResolver
-from backend.storage import FilePayload
 
 
 class RuntimeSync:
@@ -38,7 +37,7 @@ class RuntimeSync:
         self,
         question_id: UUID,
         configurations: Sequence[QuestionRuntimeBase],
-        files: Sequence[FilePayload],
+        filenames: Sequence[str],
     ) -> list[QuestionRunTime]:
         """Replace all configurations with manual definitions in one transaction.
 
@@ -55,7 +54,7 @@ class RuntimeSync:
                 )
                 for configuration in configurations
             ]
-            self._validate_configurations(desired, files)
+            self._validate_configurations(desired, filenames)
             enabled = [runtime for runtime in desired if runtime.enabled]
             if len(enabled) == 1:
                 enabled[0].is_default = True
@@ -74,7 +73,7 @@ class RuntimeSync:
     async def sync_from_files(
         self,
         question_id: UUID,
-        files: Sequence[FilePayload],
+        filenames: Sequence[str],
         *,
         overwrite_manual: bool = False,
     ) -> list[QuestionRunTime]:
@@ -87,7 +86,7 @@ class RuntimeSync:
         changes in the supplied session.
         """
         try:
-            discovered = self._resolver.discover(files)
+            discovered = self._resolver.discover(filenames)
             existing = await self._runtimes.list_question_runtimes(
                 question_id, include_disabled=True
             )
@@ -97,7 +96,7 @@ class RuntimeSync:
                 overwrite_manual=overwrite_manual,
             )
 
-            self._validate_configurations(desired, files)
+            self._validate_configurations(desired, filenames)
 
             persisted = await self._persist_configurations(
                 question_id,
@@ -117,11 +116,11 @@ class RuntimeSync:
     def _validate_configurations(
         self,
         configurations: Sequence[QuestionRuntimeCreate],
-        files: Sequence[FilePayload],
+        filenames: Sequence[str],
     ) -> None:
         """Validate language uniqueness, enabled defaults, and generator entries."""
-        filenames = {file.filename for file in files}
-        if len(filenames) != len(files):
+        names = set(filenames)
+        if len(names) != len(filenames):
             raise InvalidFilePayloadError("Question files contain duplicate filenames.")
         languages = [runtime.language for runtime in configurations]
         if len(languages) != len(set(languages)):
@@ -130,7 +129,7 @@ class RuntimeSync:
         if sum(runtime.is_default for runtime in enabled) > 1:
             raise ConfigurationError("Configure at most one enabled default runtime.")
         for runtime in enabled:
-            if runtime.entry not in filenames:
+            if runtime.entry not in names:
                 raise InvalidEntryError(
                     f"Runtime entry '{runtime.entry}' was not found in the question files."
                 )
@@ -150,13 +149,16 @@ class RuntimeSync:
         desired = {runtime.language: runtime.model_copy() for runtime in discovered}
 
         for runtime in existing:
-            if runtime.source != RuntimeConfigSource.MANUAL:
+            if runtime.source == RuntimeConfigSource.INFERRED:
                 continue
             if overwrite_manual and runtime.language in desired:
                 continue
-            desired[runtime.language] = QuestionRuntimeCreate.model_validate(
+            configuration = QuestionRuntimeCreate.model_validate(
                 runtime, from_attributes=True
             )
+            # Preserve legacy config-file settings as manual definitions.
+            configuration.source = RuntimeConfigSource.MANUAL
+            desired[runtime.language] = configuration
 
         enabled = [runtime for runtime in desired.values() if runtime.enabled]
         manual_defaults = [
@@ -169,15 +171,19 @@ class RuntimeSync:
                 "Configure at most one enabled manual default runtime."
             )
 
-        if manual_defaults:
-            default_language = manual_defaults[0].language
-            for runtime in enabled:
-                runtime.is_default = runtime.language == default_language
-        elif sum(runtime.is_default for runtime in enabled) > 1:
-            raise ConfigurationError("Configure at most one enabled default runtime.")
-
         if len(enabled) == 1:
             enabled[0].is_default = True
+        elif len(enabled) > 1:
+            default_language = (
+                manual_defaults[0].language
+                if manual_defaults
+                else next(
+                    (row.language for row in existing if row.enabled and row.is_default),
+                    None,
+                )
+            )
+            for runtime in enabled:
+                runtime.is_default = runtime.language == default_language
 
         return list(desired.values())
 

@@ -15,7 +15,6 @@ from .model import (
     QuestionFiles,
     RunTimeConfigBase,
     RuntimeExecutionConfig,
-    RuntimePackageConfig,
 )
 from .service.runtime import QuestionRunner
 
@@ -33,7 +32,6 @@ __all__ = [
     "QuestionRunner",
     "RunTimeConfigBase",
     "RuntimeExecutionConfig",
-    "RuntimePackageConfig",
     "RuntimePrepareError",
     "RuntimeResolutionError",
 ]

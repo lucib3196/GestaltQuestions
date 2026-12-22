@@ -37,7 +37,7 @@ async def execute_public_question(
 ) -> RenderedQuestionBundle:
     """Execute a published question using an explicit language or its default."""
     with runtime_http_errors():
-        return await runner.run(question_id, language=language)
+        return await runner.run(question_id, selection=language)
 
 
 @router.get(

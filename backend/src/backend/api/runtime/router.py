@@ -39,7 +39,7 @@ async def execute_question(
 ) -> RenderedQuestionBundle:
     """Execute an explicit language or the default runtime without saving a variant."""
     with runtime_http_errors():
-        return await runner.run(question_id, language=language)
+        return await runner.run(question_id, selection=language)
 
 
 @router.get(
@@ -80,8 +80,8 @@ async def set_runtimes(
     """Replace configurations with manual definitions; an empty list clears them."""
     with runtime_http_errors():
         questions.to_read(question_id)
-        files = await storage.load_files(question_id) if payload else []
-        records = await sync.set_runtimes(question_id, payload, files)
+        filenames = await storage.list_filenames(question_id) if payload else []
+        records = await sync.set_runtimes(question_id, payload, filenames)
         return [
             QuestionRuntimeRead.model_validate(record, from_attributes=True)
             for record in records
@@ -103,7 +103,7 @@ async def sync_runtimes(
     """Reconcile stored configurations with saved files and return the result."""
     with runtime_http_errors():
         questions.to_read(question_id)
-        files = await storage.load_files(question_id)
+        filenames = await storage.list_filenames(question_id)
         records = await sync.sync_from_files(
             question_id, files, overwrite_manual=overwrite_manual
         )

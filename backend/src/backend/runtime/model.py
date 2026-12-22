@@ -49,7 +49,7 @@ class RuntimeConfigSource(StrEnum):
     """Identify where a runtime configuration originated."""
 
     MANUAL = "manual"
-    CONFIG_FILE = "config_file"
+    CONFIG_FILE = "config_file"  # Legacy database records
     INFERRED = "inferred"
 
 
@@ -138,7 +138,7 @@ class QuestionInstance(SQLModel, table=True):
     )
     created_at: datetime = SQLField(
         default_factory=utc_now,
-        sa_type=DateTime(timezone=True),
+        sa_type=DateTime(timezone=True), # type: ignore
     )
 
     question_snapshot: dict[str, Any] = SQLField(
@@ -193,21 +193,8 @@ class QuestionRuntimeRead(QuestionRuntimeBase):
 
 
 # =============================================================================
-# Uploaded package configuration and sandbox execution payloads
+# Sandbox execution payload
 # =============================================================================
-
-
-class RunTimeConfig(BaseModel):
-    """Describe the array-based configuration consumed by the resolver."""
-
-    runtimes: list[QuestionRuntimeBase]
-
-
-class RuntimePackageConfig(BaseModel):
-    """Describe the existing language-keyed package configuration."""
-
-    default_language: RuntimeLanguage | None = None
-    runtimes: dict[RuntimeLanguage, RunTimeConfigBase]
 
 
 class RuntimeExecutionConfig(RunTimeConfigBase):
@@ -264,13 +251,13 @@ class PreparedQuestionBase(BaseModel):
 class PreparedStaticQuestion(PreparedQuestionBase):
     """Represent a question ready for static rendering."""
 
-    kind: Literal["static"] = "static"
+    kind: Literal["static"] = "static" # type: ignore
 
 
 class PreparedAdaptiveQuestion(PreparedQuestionBase):
     """Represent a question with a selected executable runtime."""
 
-    kind: Literal["adaptive"] = "adaptive"
+    kind: Literal["adaptive"] = "adaptive" # type: ignore
     runtime: RuntimeExecutionConfig
 
 
