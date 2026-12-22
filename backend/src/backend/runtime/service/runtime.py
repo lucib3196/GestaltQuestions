@@ -21,14 +21,13 @@ from backend.runtime.model import (
     PreparedStaticQuestion,
     QuestionFiles,
     RenderedQuestionBundle,
-    RuntimeExecutionConfig,
     RunTimeConfigBase,
+    RuntimeExecutionConfig,
     RuntimeLanguage,
 )
 from backend.runtime.parser import TemplateParser
 from backend.runtime.repository.runtime import QuestionRuntimeRepository
 from backend.sandbox_client import SandboxClient
-from backend.src.backend.runtime.model import QuestionRunTime
 
 RuntimeSelection = RuntimeLanguage | RunTimeConfigBase | None
 

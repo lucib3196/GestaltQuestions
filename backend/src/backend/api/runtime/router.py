@@ -105,7 +105,7 @@ async def sync_runtimes(
         questions.to_read(question_id)
         filenames = await storage.list_filenames(question_id)
         records = await sync.sync_from_files(
-            question_id, files, overwrite_manual=overwrite_manual
+            question_id, filenames, overwrite_manual=overwrite_manual
         )
         return [
             QuestionRuntimeRead.model_validate(record, from_attributes=True)

@@ -1,4 +1,3 @@
-import json
 from uuid import UUID
 
 import pytest
@@ -6,11 +5,20 @@ from sqlalchemy.engine import Engine
 from sqlmodel import Session, select
 
 from app_test.factories.question_factory import MakeQuestion
-from backend.runtime.model import QuestionRunTime, RuntimeConfigSource, RuntimeLanguage
+from backend.runtime.exceptions import (
+    ConfigurationError,
+    InvalidEntryError,
+    InvalidFilePayloadError,
+)
+from backend.runtime.model import (
+    QuestionRunTime,
+    QuestionRuntimeBase,
+    RuntimeConfigSource,
+    RuntimeLanguage,
+)
 from backend.runtime.repository.runtime import QuestionRuntimeRepository
 from backend.runtime.service.resolver import RuntimeResolver
 from backend.runtime.service.sync import RuntimeSync
-from backend.storage import FilePayload
 
 pytestmark = pytest.mark.asyncio
 
@@ -31,23 +39,9 @@ def runtime_sync(db_session: Session) -> RuntimeSync:
     )
 
 
-def _question_files(
-    *entries: str,
-    runtimes: list[dict[str, object]] | None = None,
-) -> list[FilePayload]:
-    """Build a complete package with optional runtime configuration."""
-    files = [
-        FilePayload(filename="question.html", content="<p>Question</p>"),
-        *[FilePayload(filename=entry, content="") for entry in entries],
-    ]
-    if runtimes is not None:
-        files.append(
-            FilePayload(
-                filename="config.json",
-                content=json.dumps({"runtimes": runtimes}),
-            )
-        )
-    return files
+def _question_files(*entries: str) -> list[str]:
+    """Return filenames for a question with the supplied entries."""
+    return ["question.html", *entries]
 
 
 def _stored_runtimes(
@@ -123,18 +117,16 @@ async def test_sync_updates_configuration_in_place(
     )
     original_id = _stored_runtimes(test_engine, question_id)[RuntimeLanguage.PYTHON].id
 
-    await runtime_sync.sync_from_files(
+    await runtime_sync.set_runtimes(
         question_id,
-        _question_files(
-            "generators/problem.py",
-            runtimes=[
-                {
-                    "language": "python",
-                    "entry": "generators/problem.py",
-                    "func_name": "build_question",
-                }
-            ],
-        ),
+        [
+            QuestionRuntimeBase(
+                language=RuntimeLanguage.PYTHON,
+                entry="server2.py",
+                func_name="build_question",
+            )
+        ],
+        _question_files("server2.py"),
     )
 
     stored = _stored_runtimes(test_engine, question_id)
@@ -142,9 +134,9 @@ async def test_sync_updates_configuration_in_place(
 
     runtime = stored[RuntimeLanguage.PYTHON]
     assert runtime.id == original_id
-    assert runtime.entry == "generators/problem.py"
+    assert runtime.entry == "server2.py"
     assert runtime.func_name == "build_question"
-    assert runtime.source == RuntimeConfigSource.CONFIG_FILE
+    assert runtime.source == RuntimeConfigSource.MANUAL
 
 
 @pytest.mark.parametrize(
@@ -178,6 +170,9 @@ async def test_sync_removes_obsolete_file_derived_runtime(
         assert stored[RuntimeLanguage.JAVASCRIPT].is_default is True
 
 
+@pytest.mark.parametrize(
+    "source", [RuntimeConfigSource.MANUAL, RuntimeConfigSource.CONFIG_FILE]
+)
 @pytest.mark.parametrize("enabled", [True, False])
 @pytest.mark.parametrize("overwrite_manual", [False, True])
 async def test_sync_respects_manual_configuration_policy(
@@ -185,6 +180,7 @@ async def test_sync_respects_manual_configuration_policy(
     db_session: Session,
     test_engine: Engine,
     question_id: UUID,
+    source: RuntimeConfigSource,
     enabled: bool,
     overwrite_manual: bool,
 ) -> None:
@@ -194,7 +190,7 @@ async def test_sync_respects_manual_configuration_policy(
         language=RuntimeLanguage.PYTHON,
         entry="custom.py",
         func_name="build_question",
-        source=RuntimeConfigSource.MANUAL,
+        source=source,
         enabled=enabled,
         is_default=enabled,
     )
@@ -295,19 +291,17 @@ async def test_sync_switches_default_between_existing_rows(
     db_session.commit()
     original = _stored_runtimes(test_engine, question_id)
 
-    await runtime_sync.sync_from_files(
+    await runtime_sync.set_runtimes(
         question_id,
-        _question_files(
-            *entries.values(),
-            runtimes=[
-                {
-                    "language": language.value,
-                    "entry": entry,
-                    "is_default": language == new_default,
-                }
-                for language, entry in entries.items()
-            ],
-        ),
+        [
+            QuestionRuntimeBase(
+                language=language,
+                entry=entry,
+                is_default=language == new_default,
+            )
+            for language, entry in entries.items()
+        ],
+        _question_files(*entries.values()),
     )
 
     stored = _stored_runtimes(test_engine, question_id)
@@ -360,3 +354,98 @@ async def test_sync_rolls_back_when_commit_fails(
         select(QuestionRunTime).where(QuestionRunTime.question_id == question_id)
     ).one()
     assert restored.id == original_id
+
+
+@pytest.mark.parametrize("entry", ["server.py", "server.js"])
+async def test_sync_preserves_inferred_default(
+    runtime_sync: RuntimeSync, question_id: UUID, test_engine: Engine, entry: str
+) -> None:
+    """Adding another language keeps the previously selected generator."""
+    await runtime_sync.sync_from_files(question_id, [entry])
+    await runtime_sync.sync_from_files(question_id, ["server.py", "server.js"])
+    stored = _stored_runtimes(test_engine, question_id)
+    assert len(stored) == 2
+    assert [row.entry for row in stored.values() if row.is_default] == [entry]
+
+
+async def test_sync_does_not_guess_initial_default(
+    runtime_sync: RuntimeSync, question_id: UUID
+) -> None:
+    """Two initial generators require an explicit choice."""
+    rows = await runtime_sync.sync_from_files(question_id, ["server.py", "server.js"])
+    assert len(rows) == 2
+    assert not any(row.is_default for row in rows)
+
+
+async def test_manual_rejects_duplicate_names(
+    runtime_sync: RuntimeSync, question_id: UUID
+) -> None:
+    """Manual configuration also validates filename uniqueness."""
+    with pytest.raises(InvalidFilePayloadError, match="duplicate filenames"):
+        await runtime_sync.set_runtimes(question_id, [], ["server.py", "server.py"])
+
+
+@pytest.mark.parametrize(
+    ("runtimes", "error_type", "message"),
+    [
+        (
+            [
+                {"language": "python", "entry": "server.py"},
+                {"language": "python", "entry": "another.py"},
+            ],
+            ConfigurationError,
+            "at most one runtime per language",
+        ),
+        (
+            [
+                {
+                    "language": "python",
+                    "entry": "server.py",
+                    "is_default": True,
+                },
+                {
+                    "language": "javascript",
+                    "entry": "server.js",
+                    "is_default": True,
+                },
+            ],
+            ConfigurationError,
+            "at most one enabled default",
+        ),
+        (
+            [{"language": "python", "entry": "missing.py"}],
+            InvalidEntryError,
+            "missing.py",
+        ),
+        (
+            [
+                {
+                    "language": "python",
+                    "entry": "server.py",
+                    "func_name": " ",
+                },
+            ],
+            ConfigurationError,
+            "function name",
+        ),
+    ],
+    ids=[
+        "duplicate-language",
+        "multiple-defaults",
+        "missing-entry",
+        "blank-function",
+    ],
+)
+async def test_manual_rejects_invalid_runtime_definitions(
+    runtime_sync: RuntimeSync,
+    question_id: UUID,
+    runtimes: list[dict[str, object]],
+    error_type: type[Exception],
+    message: str,
+) -> None:
+    """Validate user-supplied definitions before storing them."""
+    definitions = [QuestionRuntimeBase.model_validate(row) for row in runtimes]
+    with pytest.raises(error_type, match=message):
+        await runtime_sync.set_runtimes(
+            question_id, definitions, ["server.py", "server.js"]
+        )

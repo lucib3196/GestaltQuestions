@@ -1,4 +1,5 @@
 from collections.abc import Sequence
+from typing import ClassVar
 
 from backend.runtime.exceptions import InvalidFilePayloadError, RuntimeResolutionError
 from backend.runtime.model import (
@@ -11,7 +12,7 @@ from backend.runtime.model import (
 class RuntimeResolver:
     """Discover conventional question runtimes from filenames."""
 
-    CONVENTIONS = {
+    CONVENTIONS: ClassVar[dict[RuntimeLanguage, str]] = {
         RuntimeLanguage.PYTHON: "server.py",
         RuntimeLanguage.JAVASCRIPT: "server.js",
     }

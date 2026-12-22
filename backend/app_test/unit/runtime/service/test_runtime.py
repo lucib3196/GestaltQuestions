@@ -24,6 +24,7 @@ from backend.runtime.model import (
     PreparedAdaptiveQuestion,
     PreparedStaticQuestion,
     QuestionRuntimeRead,
+    RunTimeConfigBase,
     RuntimeConfigSource,
     RuntimeLanguage,
 )
@@ -159,7 +160,7 @@ async def test_explicit_language_selects_the_requested_runtime(
     )
 
     result = await setup.runner.run(
-        setup.question.id, language=RuntimeLanguage.JAVASCRIPT
+        setup.question.id, selection=RuntimeLanguage.JAVASCRIPT
     )
 
     setup.runtimes.get_for_language.assert_awaited_once_with(
@@ -244,7 +245,7 @@ async def test_missing_runtime_fails_before_execution(
     setup.runtimes.get_for_language.return_value = None
 
     with pytest.raises(RuntimeResolutionError, match="No enabled"):
-        await setup.runner.run(setup.question.id, language=language)
+        await setup.runner.run(setup.question.id, selection=language)
 
     setup.client.execute.assert_not_awaited()
 
@@ -352,3 +353,23 @@ async def test_malformed_client_responses_are_rejected(
 
     assert caught.value.status_code == 502
     setup.parser.render.assert_not_called()
+
+
+async def test_override_uses_custom_entry_without_runtime_lookup(
+    setup: RunnerSetup,
+) -> None:
+    """A preview may select a file that discovery ignores."""
+    setup.storage.load_files.return_value.append(
+        FilePayload(filename="server2.py", content="def build(): return {}")
+    )
+    prepared = await setup.runner.prepare(
+        setup.question.id,
+        selection=RunTimeConfigBase(
+            language=RuntimeLanguage.PYTHON, entry="server2.py", func_name="build"
+        ),
+    )
+    assert isinstance(prepared, PreparedAdaptiveQuestion)
+    assert prepared.runtime.entry == "server2.py"
+    assert prepared.runtime.func_name == "build"
+    setup.runtimes.get_default.assert_not_awaited()
+    setup.runtimes.get_for_language.assert_not_awaited()
