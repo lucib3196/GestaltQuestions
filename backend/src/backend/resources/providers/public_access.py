@@ -2,7 +2,7 @@ from typing import override
 from uuid import UUID
 
 from backend.resources.models import AccessLevel, ResourceType
-from backend.resources.repository import ResourceAccessRepository, ResourceRepository
+from backend.resources.repository import ResourceRepository
 from backend.resources.types import Actor
 
 from .base import AccessLevelProvider
