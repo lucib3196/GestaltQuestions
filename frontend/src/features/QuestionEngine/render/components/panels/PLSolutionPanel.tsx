@@ -1,7 +1,6 @@
 import { MathJax } from "better-react-mathjax";
 import clsx from "clsx";
 import React, { useMemo, useState } from "react";
-import { useEffect } from "react";
 
 import { Button } from "../../../../../components/Button";
 import {
@@ -83,10 +82,6 @@ const PLSolutionPanel: React.FC<PLSolutionPanelProps> = ({
   const [visibleLevel, setVisibleLevel] = useState<number>(
     () => stepLevels[0] ?? 1,
   );
-
-  useEffect(() => {
-    setVisibleLevel(stepLevels[0] ?? 1);
-  }, [stepLevels]);
 
   const maxLevel = stepLevels.at(-1) ?? visibleLevel;
   const canShowNext = visibleLevel < maxLevel;

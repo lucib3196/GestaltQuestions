@@ -3,13 +3,27 @@ import React, { useEffect, useMemo } from "react";
 
 import type { QuestionValue } from "../../../../../services";
 import { useQuestionInstance } from "../../../instance";
-import PLAnswer, { getPLAnswerValue, type PLAnswerProps } from "./PLAnswer";
+import PLAnswer, { type PLAnswerProps } from "./PLAnswer";
 
 const variantStyles: Record<string, string> = {
   default:
     "bg-[var(--color-surface)] border border-[var(--color-border-strong)]",
   minimal: "bg-[var(--color-surface-muted)] border border-transparent",
 };
+
+function answerText(children: React.ReactNode): string {
+  return React.Children.toArray(children)
+    .map((child) => {
+      if (React.isValidElement<{ children?: React.ReactNode }>(child))
+        return answerText(child.props.children);
+      return String(child);
+    })
+    .join("");
+}
+
+function getPLAnswerValue(answer: React.ReactElement<PLAnswerProps>) {
+  return answer.props.value ?? answerText(answer.props.children).trim();
+}
 
 function getAnswerIdentity(
   answer: React.ReactElement<PLAnswerProps>,
@@ -112,17 +126,27 @@ export const PLMultipleChoice: React.FC<PLMultipleChoiceProps> = ({
   }, [userAnswer]);
 
   const correctValue = useMemo<QuestionValue>(() => {
-    const correctAnswers = answers
+    const correctAnswers = parsedAnswers
       .filter((answer) => answer.props.correct === "true")
       .map(getPLAnswerValue);
 
     return multiple ? correctAnswers : (correctAnswers[0] ?? null);
-  }, [answers, multiple]);
+  }, [parsedAnswers, multiple]);
 
   useEffect(() => {
-    if (correctValue == null) return;
+    if (
+      correctValue == null ||
+      (Array.isArray(correctValue) && !correctValue.length)
+    )
+      return;
     setCorrectAnswer(answersName, correctValue);
   }, [answersName, correctValue, setCorrectAnswer]);
+
+  if (
+    new Set(parsedAnswers.map(getPLAnswerValue)).size !== parsedAnswers.length
+  ) {
+    throw new Error("Each choice needs a distinct value.");
+  }
 
   const handleChange = (answer: string) => {
     if (multiple) {
@@ -130,11 +154,11 @@ export const PLMultipleChoice: React.FC<PLMultipleChoiceProps> = ({
         ? selected.filter((value) => value !== answer)
         : [...selected, answer];
 
-      setUserAnswers(answersName, nextSelected);
+      setUserAnswers(answersName, nextSelected, "unordered");
       return;
     }
 
-    setUserAnswers(answersName, answer);
+    setUserAnswers(answersName, answer, "choice");
   };
 
   return (
@@ -164,6 +188,7 @@ export const PLMultipleChoice: React.FC<PLMultipleChoiceProps> = ({
             <PLAnswer
               key={`${answersName}-${answerKey}`}
               {...answer.props}
+              value={answerValue}
               name={answersName}
               multiple={multiple}
               disabled={isSubmitted || answer.props.disabled}

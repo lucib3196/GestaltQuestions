@@ -1,11 +1,8 @@
 import clsx from "clsx";
-import { parse, symbolicEqual } from "mathjs";
 
-import type {
-  QuestionAnswerMap,
-  QuestionValue,
-} from "../../../services/QuestionRuntime/types";
-
+import type { QuestionValue } from "../../../services/QuestionRuntime/types";
+import { buildAnswerComparisonRows } from "../answers/comparison";
+import { useQuestionInstance } from "../instance";
 type AnswerTableVariant = "default" | "compact" | "emphasis" | "minimal";
 
 const variantClasses: Record<AnswerTableVariant, string> = {
@@ -23,76 +20,21 @@ const tableCellClasses = {
   compactBody: "px-2 py-1.5 align-top text-xs text-text",
 };
 
-type AnswerComparisonRow = {
-  key: string;
-  correct: QuestionValue;
-  submitted: QuestionValue;
-  isMatch: boolean;
-};
-
 function formatQuestionValue(value: QuestionValue): string {
   if (Array.isArray(value)) return value.join(", ");
   if (value === null) return "—";
   return String(value);
 }
 
-function areQuestionValuesEquivalent(
-  submittedValue: QuestionValue,
-  correctValue: QuestionValue,
-): boolean {
-  const submittedText = formatQuestionValue(submittedValue);
-  const correctText = formatQuestionValue(correctValue);
-
-  if (submittedText === correctText) {
-    return true;
-  }
-
-  if (
-    typeof submittedValue !== "string" ||
-    typeof correctValue !== "string" ||
-    !submittedValue.trim() ||
-    !correctValue.trim()
-  ) {
-    return false;
-  }
-
-  try {
-    return symbolicEqual(parse(submittedValue), parse(correctValue));
-  } catch {
-    return false;
-  }
-}
-
-function buildAnswerComparisonRows(
-  correctAnswers: QuestionAnswerMap,
-  submitted: QuestionAnswerMap | null,
-): AnswerComparisonRow[] {
-  return Object.entries(correctAnswers).map(([key, correctValue]) => {
-    const submittedValue =
-      submitted && key in submitted ? submitted[key] : null;
-
-    return {
-      key,
-      correct: correctValue,
-      submitted: submittedValue,
-      isMatch: areQuestionValuesEquivalent(submittedValue, correctValue),
-    };
-  });
-}
-
-type DisplayAnswerProps = {
-  correctAnswers: QuestionAnswerMap;
-  submittedAnswer?: QuestionAnswerMap | null; // Backward-compatible prop
-  variant?: AnswerTableVariant;
-};
-
-export default function DisplayAnswers({
-  correctAnswers,
-  submittedAnswer,
+export default function QuestionFeedback({
   variant = "default",
-}: DisplayAnswerProps) {
-  const effectiveResponses = submittedAnswer ?? null;
-  const rows = buildAnswerComparisonRows(correctAnswers, effectiveResponses);
+}: {
+  variant?: AnswerTableVariant;
+}) {
+  const correct = useQuestionInstance((s) => s.correctAnswers);
+  const submitted = useQuestionInstance((s) => s.userAnswers);
+  const kinds = useQuestionInstance((s) => s.answerKinds);
+  const rows = buildAnswerComparisonRows(correct, submitted, kinds);
   const isCompact = variant === "compact";
 
   if (!rows.length) {

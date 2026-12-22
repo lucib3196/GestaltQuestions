@@ -4,7 +4,7 @@ import type { IconType } from "react-icons";
 import { FiFileText, FiTarget } from "react-icons/fi";
 
 import type { QuestionRead } from "../../../services/Questions";
-import type { QuestionBodyVariant } from "../question/QuestionBody";
+import type { QuestionBodyVariant } from "./QuestionBody";
 
 type QuestionHeaderProps = {
   qdata: QuestionRead | null | undefined;

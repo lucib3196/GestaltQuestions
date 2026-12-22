@@ -1,6 +1,6 @@
 import { useState } from "react";
 
-import { useQuestionInstance } from "../../QuestionEngine/instance/context";
+import { useQuestionInstance } from "../../QuestionEngine/instance";
 
 type QuestionLogsPanelProps = {
   logs?: string[];
@@ -39,8 +39,12 @@ function QuestionLogsPanel({ logs = EMPTY_LOGS }: QuestionLogsPanelProps) {
 /** Display the latest generated runtime logs. */
 export function RuntimeOutput() {
   const [showLogs, setShowLogs] = useState(false);
+  const status = useQuestionInstance((s) => s.status);
+  const error = useQuestionInstance((s) => s.executionError);
   const logs = useQuestionInstance((s) => s.runtime?.logs ?? EMPTY_LOGS);
 
+  if (status === "loading") return <p role="status">Running saved question…</p>;
+  if (status === "error") return <p role="alert">Execution failed. {error}</p>;
   return (
     <div className="flex flex-col gap-3">
       <button

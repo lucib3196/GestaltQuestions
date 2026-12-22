@@ -4,7 +4,7 @@ import { FiEye, FiEyeOff, FiRefreshCw, FiSend } from "react-icons/fi";
 
 import { Button } from "../../../components/Button";
 import { useQuestionInstance } from "../instance";
-import { SolutionGuideDialog } from "../layout/SolutionGuideDialog";
+import { SolutionGuideDialog } from "./layout/SolutionGuideDialog";
 
 function QuestionActionButton({
   className,
@@ -28,21 +28,12 @@ export default function QuestionActions({
   const [guideOpen, setGuideOpen] = useState(false);
   const solutionHtml = useQuestionInstance((s) => s.runtime?.solution_html);
   const resetAnswers = useQuestionInstance((s) => s.resetAnswers);
-  const setRefreshKey = useQuestionInstance((s) => s.setRefreshKey);
+  const requestRun = useQuestionInstance((s) => s.requestRun);
+  const local = useQuestionInstance((s) => s.status === "local");
   const setShowSolution = useQuestionInstance((s) => s.setShowSolution);
   const showSolution = useQuestionInstance((s) => s.showSolution);
   const submitAnswers = useQuestionInstance((s) => s.submitAnswers);
-  const resetSubmission = useQuestionInstance((s) => s.resetSubmissions);
   const hasSubmitted = useQuestionInstance((s) => s.hasSubmitted);
-
-  const handleGenerateVariant = () => {
-    resetSubmission();
-    resetAnswers();
-    setRefreshKey();
-  };
-  const handleSubmit = () => {
-    submitAnswers();
-  };
   const showingSideSolution = !solutionInDialog && showSolution;
   return (
     <div className="flex flex-wrap gap-3">
@@ -50,14 +41,14 @@ export default function QuestionActions({
         type="button"
         name="Submit"
         icon={FiSend}
-        onClick={handleSubmit}
+        onClick={submitAnswers}
         disabled={hasSubmitted}
         className="border-transparent bg-blue-500 text-white hover:bg-blue-600"
       />
       <QuestionActionButton
         type="button"
-        onClick={handleGenerateVariant}
-        name="New Variant"
+        onClick={local ? resetAnswers : requestRun}
+        name={local ? "Reset" : "New Variant"}
         icon={FiRefreshCw}
       />
       {solutionHtml && (

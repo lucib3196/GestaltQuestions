@@ -14,7 +14,6 @@ import {
   PanelResizeHandle,
 } from "react-resizable-panels";
 
-import type { QuestionRuntimeLanguage } from "../../../services/QuestionRuntime";
 import { QuestionEditorPaneContent } from "../panes/QuestionEditorPaneContent";
 import { useQuestionEditorContext } from "../store/context";
 import type {
@@ -27,7 +26,6 @@ type QuestionEditorPaneGroupProps = {
   layoutMode: QuestionEditorLayoutMode;
   panes: QuestionEditorPane[];
   qid: string;
-  serverMode: QuestionRuntimeLanguage | null;
 };
 
 const paneLabels = {
@@ -39,7 +37,6 @@ export function QuestionEditorPaneGroup({
   layoutMode,
   panes,
   qid,
-  serverMode,
 }: QuestionEditorPaneGroupProps) {
   const setSplitPaneOrder = useQuestionEditorContext(
     (s) => s.setSplitPaneOrder,
@@ -176,11 +173,7 @@ export function QuestionEditorPaneGroup({
                   )
                 }
               >
-                <QuestionEditorPaneContent
-                  pane={pane}
-                  qid={qid}
-                  serverMode={serverMode}
-                />
+                <QuestionEditorPaneContent pane={pane} qid={qid} />
               </QuestionEditorPaneFrame>
               {highlighted && (
                 <div className="pointer-events-none absolute inset-0 z-10 flex items-start justify-center rounded-md bg-accent/10 p-4">

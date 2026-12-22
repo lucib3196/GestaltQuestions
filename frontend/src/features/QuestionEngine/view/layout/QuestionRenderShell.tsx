@@ -1,8 +1,8 @@
 import { Panel, PanelGroup, PanelResizeHandle } from "react-resizable-panels";
 
-import { useQuestionInstance } from "../instance";
-import QuestionBody from "../question/QuestionBody";
-import QuestionHTMLToReact from "../render/QuestionHtmlToReact";
+import { useQuestionInstance } from "../../instance";
+import QuestionHTMLToReact from "../../render/QuestionHtmlToReact";
+import QuestionBody from "../QuestionBody";
 import SolutionPanel from "./SolutionPanel";
 
 export default function QuestionRenderShell({

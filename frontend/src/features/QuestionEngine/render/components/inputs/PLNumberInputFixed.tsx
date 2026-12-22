@@ -45,7 +45,7 @@ const PLNumberInputFixed: React.FC<PLNumberInputFixedProps> = ({
       submitted={submitted}
       value={inputValue}
       variant={variant}
-      onChange={(value) => setAnswer(answerName, value)}
+      onChange={(value) => setAnswer(answerName, value, "number")}
     />
   );
 };

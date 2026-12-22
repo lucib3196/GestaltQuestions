@@ -30,26 +30,9 @@ import {
   type PLSolutionPanelProps,
   PLSymbolicInput,
   type PLSymbolicInputProps,
-} from "../render/components";
+} from "./components";
 
-// The currently available tags that are processed, this is the mapping
-// These in html look like EX: <pl-question-panel>Hello world</pl-question-panel
-export type ValidComponents =
-  | "pl-question-panel"
-  | "pl-number-input"
-  | "pl-number-input-fixed"
-  | "pl-symbolic-input"
-  | "pl-figure"
-  | "pl-solution-panel"
-  | "pl-hint"
-  | "pl-derivation-container"
-  | "pl-derivation-step"
-  | "pl-multiple-choice"
-  | "pl-checkbox"
-  | "pl-match"
-  | "pl-parsons-sequential"
-  | "pl-item"
-  | "pl-answer";
+export type ValidComponents = keyof TagRegistry;
 
 export type TagRegistry = {
   "pl-question-panel": PLQuestionPanelProps;
@@ -69,10 +52,7 @@ export type TagRegistry = {
   "pl-answer": PLAnswerProps;
 };
 
-export const ComponentMap: Record<
-  ValidComponents | string,
-  FC<any> | undefined
-> = {
+export const ComponentMap: { [K in ValidComponents]: FC<TagRegistry[K]> } = {
   "pl-question-panel": PLQuestionPanel,
   "pl-number-input": PLNumberInput,
   "pl-number-input-fixed": PLNumberInputFixed,
@@ -90,7 +70,6 @@ export const ComponentMap: Record<
   "pl-answer": PLAnswer,
 };
 
-// These are the raw attributes for instance <pl-number-input answer-name='c' />
 type RawAttributes = Record<string, string>;
 
 function mapSvgContrast(
@@ -109,9 +88,21 @@ function mapNumberInputVariant(
   return undefined;
 }
 
-// This essentially maps the raw attributes and changes them and process them
-// Into more react viable components, the raw attributes are a mapping to the react
-// props that the input element expects,
+function flag(value: string | undefined, fallback = false): boolean {
+  if (value === undefined) return fallback;
+  return ["", "true", "t", "1"].includes(value.trim().toLowerCase());
+}
+
+function choiceProps(attrs: RawAttributes): PLMultipleChoiceProps {
+  return {
+    answersName: attrs["answers-name"],
+    inline: flag(attrs.inline),
+    randomize: flag(attrs.randomize, true),
+    style: attrs.style,
+    multiple: flag(attrs.multiple),
+  };
+}
+
 export const TagAttributeMapping: {
   // eslint-disable-next-line no-unused-vars
   [K in keyof TagRegistry]: (...args: [RawAttributes]) => TagRegistry[K];
@@ -125,7 +116,7 @@ export const TagAttributeMapping: {
     className: attrs["classname"] || attrs["class"],
     size: attrs["size"],
     variant: attrs["variant"],
-    autoShowAll: Boolean(attrs["show-all"]),
+    autoShowAll: flag(attrs["show-all"]),
     title: attrs["title"],
     subtitle: attrs["subtitle"],
   }),
@@ -156,12 +147,13 @@ export const TagAttributeMapping: {
   }),
   "pl-figure": (attrs) => ({
     src: attrs["src"],
+    alt: attrs["alt"],
     filename: attrs["filename"] || attrs["file-name"],
     className: attrs["classname"] || attrs["class"],
     size: attrs["size"],
     variant: attrs["variant"],
     svgContrast: mapSvgContrast(attrs["svg-contrast"] || attrs["svgcontrast"]),
-    useClientFilesDir: attrs["legacy"] ? true : false,
+    useClientFilesDir: flag(attrs["legacy"]),
   }),
   "pl-hint": (attrs) => ({
     level: attrs["level"],
@@ -175,30 +167,19 @@ export const TagAttributeMapping: {
     title: attrs["title"],
     subtitle: attrs["subtitle"],
     reference: attrs["reference"],
+    autoShowAll: flag(attrs["show-all"]),
     className: attrs["class"] || attrs["classname"],
     size: attrs["size"],
     variant: attrs["variant"],
   }),
   "pl-answer": (attrs) => ({
-    correct: attrs["correct"] === "true" ? "true" : "false",
+    correct: flag(attrs["correct"]) ? "true" : "false",
     value: attrs["value"],
     answerKey: attrs["answer-key"] || attrs["key"],
-    disabled: attrs["disabled"] === "true",
+    disabled: flag(attrs["disabled"]),
   }),
-  "pl-multiple-choice": (attrs) => ({
-    answersName: attrs["answers-name"],
-    inline: attrs["inline"] === "true",
-    randomize: attrs["randomize"] !== "false",
-    style: attrs["style"],
-    multiple: attrs["multiple"] === "true",
-  }),
-  "pl-checkbox": (attrs) => ({
-    answersName: attrs["answers-name"],
-    inline: attrs["inline"] === "true",
-    randomize: attrs["randomize"] !== "false",
-    style: attrs["style"],
-    multiple: attrs["multiple"] === "true",
-  }),
+  "pl-multiple-choice": choiceProps,
+  "pl-checkbox": choiceProps,
   "pl-match": (attrs) => ({
     answersName: attrs["answers-name"],
     type: attrs["type"] ?? "match",
@@ -210,7 +191,7 @@ export const TagAttributeMapping: {
     left: attrs["left"] ?? "",
     right: attrs["right"] ?? "",
     seq: attrs["seq"] ?? "",
-    dist: attrs["dist"] ?? "f",
+    dist: flag(attrs["dist"]) ? "t" : "f",
     comment: attrs["comment"] ?? "",
   }),
   "pl-parsons-sequential": (attrs) => ({

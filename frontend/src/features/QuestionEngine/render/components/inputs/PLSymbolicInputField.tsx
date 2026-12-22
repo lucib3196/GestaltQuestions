@@ -1,5 +1,6 @@
 import { MathJax } from "better-react-mathjax";
 import clsx from "clsx";
+import type { Dispatch } from "react";
 
 import type { PLNumberInputVariant } from "./PLNumberInputField";
 
@@ -12,7 +13,7 @@ type PLSymbolicInputFieldProps = {
   submitted?: boolean;
   className?: string;
   variant?: PLNumberInputVariant;
-  onChange: (value: string) => void;
+  onChange: Dispatch<string>;
 };
 
 const variantStyles: Record<PLNumberInputVariant, string> = {

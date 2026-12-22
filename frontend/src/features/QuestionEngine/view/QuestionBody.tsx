@@ -1,12 +1,13 @@
 import clsx from "clsx";
-import { useRef } from "react";
-import { useEffect } from "react";
+import { lazy, Suspense, useEffect, useRef } from "react";
 
 import { useQuestionInstance } from "../instance";
 import QuestionHTMLToReact from "../render/QuestionHtmlToReact";
-import DisplayAnswers from "../ui/QuestionFeedback";
-import QuestionHeader from "../ui/QuestionHeader";
+import RenderErrorBoundary from "../render/RenderErrorBoundary";
 import QuestionActions from "./QuestionActions";
+import QuestionHeader from "./QuestionHeader";
+const QuestionFeedback = lazy(() => import("./QuestionFeedback"));
+
 type QuestionBodyVariant = "default" | "compact" | "flush" | "centered";
 
 type QuestionBodyProps = {
@@ -29,15 +30,11 @@ export default function QuestionBody({
 }: QuestionBodyProps) {
   const runtime = useQuestionInstance((s) => s.runtime);
   const hasSubmitted = useQuestionInstance((s) => s.hasSubmitted);
-  const userAnswers = useQuestionInstance((s) => s.userAnswers);
-  const correctAnswers = useQuestionInstance((s) => s.correctAnswers);
-
-  // UI stuff
-  const feedbackRef = useRef<HTMLDivElement | null>(null);
+  const feedbackRef = useRef<globalThis.HTMLDivElement | null>(null);
 
   useEffect(() => {
     if (!hasSubmitted) return;
-    feedbackRef.current?.scrollIntoView({
+    feedbackRef.current?.scrollIntoView?.({
       behavior: "smooth",
       block: "start",
     });
@@ -64,11 +61,13 @@ export default function QuestionBody({
 
         {hasSubmitted && (
           <div ref={feedbackRef}>
-            <DisplayAnswers
-              correctAnswers={correctAnswers}
-              submittedAnswer={userAnswers}
-              variant={variant === "compact" ? "compact" : "default"}
-            />
+            <RenderErrorBoundary>
+              <Suspense fallback={<p role="status">Checking answers…</p>}>
+                <QuestionFeedback
+                  variant={variant === "compact" ? "compact" : "default"}
+                />
+              </Suspense>
+            </RenderErrorBoundary>
           </div>
         )}
       </div>

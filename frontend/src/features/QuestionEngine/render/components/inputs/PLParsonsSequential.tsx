@@ -44,24 +44,6 @@ function moveItem<T>(items: T[], fromIndex: number, toIndex: number): T[] {
   return next;
 }
 
-function orderToAnswer(items: ParsonsItem[]): string[] {
-  return items.filter((item) => !item.dist).map((item) => item.id);
-}
-
-function moveItemById(
-  sourceItems: ParsonsItem[],
-  targetItems: ParsonsItem[],
-  itemId: string,
-) {
-  const item = sourceItems.find((candidate) => candidate.id === itemId);
-  if (!item) return { sourceItems, targetItems };
-
-  return {
-    sourceItems: sourceItems.filter((candidate) => candidate.id !== itemId),
-    targetItems: [...targetItems, item],
-  };
-}
-
 function DragHandle() {
   return (
     <span
@@ -97,7 +79,7 @@ export default function PLParsonsSequential({
         const label = getTextContent(child.props.children);
         const seq = child.props.seq?.trim() ?? "";
         const dist = normalizeBool(child.props.dist);
-        const id = seq ? `seq-${seq}` : `dist-${index}-${label}`;
+        const id = seq && !dist ? `seq-${seq}` : `dist-${index}-${label}`;
 
         return {
           id,
@@ -109,14 +91,17 @@ export default function PLParsonsSequential({
       });
   }, [children]);
 
-  const initialAvailableItems = useMemo(() => {
-    return [...parsedItems].sort((a, b) => a.id.localeCompare(b.id));
-  }, [parsedItems]);
-
-  const [availableItems, setAvailableItems] = useState<ParsonsItem[]>(
-    initialAvailableItems,
-  );
-  const [answerItems, setAnswerItems] = useState<ParsonsItem[]>([]);
+  const response = useQuestionInstance((s) => s.userAnswers[answersName]);
+  // The instance owns the order so rerenders and pane switches keep the same answer.
+  const ids = Array.isArray(response) ? response : [];
+  const byId = new Map(parsedItems.map((item) => [item.id, item]));
+  if (byId.size !== parsedItems.length)
+    throw new Error("Duplicate Parsons sequence number.");
+  const answerItems = ids.flatMap((id) => byId.get(id) ?? []);
+  const chosen = new Set(ids);
+  const availableItems = parsedItems
+    .filter((item) => !chosen.has(item.id))
+    .sort((a, b) => a.id.localeCompare(b.id));
 
   const correctAnswer = useMemo<QuestionValue>(() => {
     return parsedItems
@@ -129,92 +114,43 @@ export default function PLParsonsSequential({
     setCorrectAnswer(answersName, correctAnswer);
   }, [answersName, correctAnswer, setCorrectAnswer]);
 
-  useEffect(() => {
-    setAvailableItems(initialAvailableItems);
-    setAnswerItems([]);
-    setUserAnswers(answersName, []);
-  }, [answersName, initialAvailableItems, setUserAnswers]);
-
-  function syncAnswer(items: ParsonsItem[]) {
-    setUserAnswers(answersName, orderToAnswer(items));
+  function syncAnswer(next: string[]) {
+    if (!submitted) setUserAnswers(answersName, next, "ordered");
   }
 
-  function addToAnswer(itemId: string) {
-    if (submitted) return;
-
-    const next = moveItemById(availableItems, answerItems, itemId);
-    setAvailableItems(next.sourceItems);
-    setAnswerItems(next.targetItems);
-    syncAnswer(next.targetItems);
+  function addToAnswer(itemId: string, targetId?: string) {
+    if (chosen.has(itemId) || !byId.has(itemId)) return;
+    const next = [...ids];
+    const index = targetId ? next.indexOf(targetId) : -1;
+    next.splice(index < 0 ? next.length : index, 0, itemId);
+    syncAnswer(next);
   }
 
   function removeFromAnswer(itemId: string) {
-    if (submitted) return;
-
-    const next = moveItemById(answerItems, availableItems, itemId);
-    setAnswerItems(next.sourceItems);
-    setAvailableItems(next.targetItems);
-    syncAnswer(next.sourceItems);
+    syncAnswer(ids.filter((id) => id !== itemId));
   }
 
   function moveAnswer(fromIndex: number, toIndex: number) {
     if (
-      submitted ||
       fromIndex < 0 ||
       toIndex < 0 ||
-      fromIndex >= answerItems.length ||
-      toIndex >= answerItems.length
-    ) {
+      fromIndex >= ids.length ||
+      toIndex >= ids.length
+    )
       return;
-    }
-
-    const nextItems = moveItem(answerItems, fromIndex, toIndex);
-    setAnswerItems(nextItems);
-    syncAnswer(nextItems);
-  }
-
-  function resetParsons() {
-    if (submitted) return;
-
-    setAvailableItems(initialAvailableItems);
-    setAnswerItems([]);
-    setUserAnswers(answersName, []);
+    syncAnswer(moveItem(ids, fromIndex, toIndex));
   }
 
   function handleAnswerDrop(targetId?: string) {
     if (!draggedId || submitted) return;
-
-    if (dragSource === "available") {
-      const next = moveItemById(availableItems, answerItems, draggedId);
-      const targetIndex = targetId
-        ? next.targetItems.findIndex((item) => item.id === targetId)
-        : next.targetItems.length - 1;
-      const addedIndex = next.targetItems.findIndex(
-        (item) => item.id === draggedId,
+    if (dragSource === "available") addToAnswer(draggedId, targetId);
+    if (dragSource === "answer") {
+      moveAnswer(
+        ids.indexOf(draggedId),
+        targetId ? ids.indexOf(targetId) : ids.length - 1,
       );
-      const reordered =
-        targetIndex >= 0 && addedIndex >= 0
-          ? moveItem(next.targetItems, addedIndex, targetIndex)
-          : next.targetItems;
-
-      setAvailableItems(next.sourceItems);
-      setAnswerItems(reordered);
-      syncAnswer(reordered);
     }
-
-    if (dragSource === "answer" && targetId && draggedId !== targetId) {
-      const fromIndex = answerItems.findIndex((item) => item.id === draggedId);
-      const toIndex = answerItems.findIndex((item) => item.id === targetId);
-
-      if (fromIndex >= 0 && toIndex >= 0) {
-        const nextItems = moveItem(answerItems, fromIndex, toIndex);
-        setAnswerItems(nextItems);
-        syncAnswer(nextItems);
-      }
-    }
-
-    setDraggedId(null);
-    setDragSource(null);
+    handleDragEnd();
   }
 
   function handleDragEnd() {
@@ -368,7 +304,6 @@ export default function PLParsonsSequential({
 
             <div
               onDragOver={(event) => event.preventDefault()}
-              onDrop={() => handleAnswerDrop()}
               className={clsx(
                 "flex min-h-14 items-center justify-center gap-2 rounded-md border border-dashed border-border-strong px-3 text-sm font-semibold text-text-muted transition",
                 draggedId && "border-accent text-accent",
@@ -382,7 +317,7 @@ export default function PLParsonsSequential({
           <button
             type="button"
             disabled={submitted || answerItems.length === 0}
-            onClick={resetParsons}
+            onClick={() => syncAnswer([])}
             className="mt-4 text-sm font-semibold text-text-muted transition hover:text-text disabled:cursor-not-allowed disabled:opacity-50"
           >
             Reset

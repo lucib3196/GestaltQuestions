@@ -1,10 +1,12 @@
+import type { Dispatch } from "react";
+
 import { DropDown } from "../../../../components/DropDown";
 import type { FilePayload } from "../../../../types/fileTypes";
 
 type FileDropDownProps = {
   files: FilePayload[];
   activeFile: FilePayload;
-  setActive: (file: FilePayload) => void;
+  setActive: Dispatch<FilePayload>;
 };
 
 export default function FileDropDown({

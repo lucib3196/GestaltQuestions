@@ -1,4 +1,3 @@
-import type { Dispatch, SetStateAction } from "react";
 import { useCallback, useState } from "react";
 
 import { Button } from "../../../../components/Button";
@@ -13,85 +12,81 @@ import {
   useUploadFile,
 } from "../../../../hooks/developerQuestions";
 import type { FilePayload } from "../../../../types/fileTypes";
-import { extensionToMime } from "../utils";
+import { useQuestionEditorContext } from "../../store/context";
 
 type QuestionFileToolBarProps = {
   qid: string;
   files: FilePayload[];
   activeFile: FilePayload;
-  setFiles: Dispatch<SetStateAction<FilePayload[]>>;
-  setActiveFile: Dispatch<SetStateAction<FilePayload | null>>;
-  onRefresh: () => void;
 };
 
 export default function QuestionFileToolBar({
   qid,
   files,
   activeFile,
-  setFiles,
-  setActiveFile,
-  onRefresh,
 }: QuestionFileToolBarProps) {
+  const refresh = useQuestionEditorContext((s) => s.refreshSource);
+  const selectFile = useQuestionEditorContext((s) => s.selectFile);
+  const discardDraft = useQuestionEditorContext((s) => s.discardDraft);
   const [showUpload, setShowUpload] = useState(false);
-  const [userFiles, setUserFiles] = useState<File[]>([]);
+  const [userFiles, setUserFiles] = useState<globalThis.File[]>([]);
 
   const {
     saveFile,
     loading: isSaving,
     error: saveError,
-  } = useSaveFile(onRefresh);
-  const { createFile, loading: isCreating } = useCreateFile();
-  const { deleteFile, loading: isDeleting } = useDeleteFile();
-  const { uploadFile, loading: isUploading } = useUploadFile();
-
+  } = useSaveFile(refresh);
+  const {
+    createFile,
+    loading: isCreating,
+    error: createError,
+  } = useCreateFile();
+  const {
+    deleteFile,
+    loading: isDeleting,
+    error: deleteError,
+  } = useDeleteFile(() => {
+    discardDraft(activeFile.filename);
+    refresh();
+  });
+  const {
+    uploadFile,
+    loading: isUploading,
+    error: uploadError,
+  } = useUploadFile(() => {
+    refresh();
+    setShowUpload(false);
+    setUserFiles([]);
+  });
+  const busy = isSaving || isCreating || isDeleting || isUploading;
   const handleSave = useCallback(async () => {
     await saveFile(qid, activeFile.filename, activeFile.content);
   }, [activeFile, qid, saveFile]);
 
   const handleCreateFile = useCallback(async () => {
-    const rawName = window.prompt("New filename (e.g. helper.py):", "");
+    const rawName = globalThis.prompt("New filename (e.g. helper.py):", "");
     const filename = rawName?.trim();
     if (!filename) return;
 
     if (files.some((file) => file.filename === filename)) {
-      window.alert(`File "${filename}" already exists.`);
+      globalThis.alert(`File "${filename}" already exists.`);
       return;
     }
 
-    const ext = filename.split(".").pop()?.toLowerCase() ?? "";
-    const mimeType = extensionToMime[ext] ?? "text/plain";
-    const newFile: FilePayload = { filename, content: "", mime_type: mimeType };
-
-    setFiles((prev) => [...prev, newFile]);
-    setActiveFile(newFile);
-
-    await createFile(qid, filename, "");
-    onRefresh();
-  }, [createFile, files, onRefresh, qid, setActiveFile, setFiles]);
+    if (await createFile(qid, filename, "")) {
+      selectFile(filename);
+      refresh();
+    }
+  }, [createFile, files, qid, refresh, selectFile]);
 
   const handleDeleteFile = useCallback(async () => {
-    const confirmed = window.confirm(`Delete "${activeFile.filename}"?`);
-    if (!confirmed) return;
-
-    const filenameToDelete = activeFile.filename;
-
-    setFiles((prev) =>
-      prev.filter((file) => file.filename !== filenameToDelete),
-    );
-    setActiveFile(null);
-
-    await deleteFile(qid, filenameToDelete);
-    onRefresh();
-  }, [activeFile, deleteFile, onRefresh, qid, setActiveFile, setFiles]);
+    if (globalThis.confirm('Delete "' + activeFile.filename + '"?'))
+      await deleteFile(qid, activeFile.filename);
+  }, [activeFile.filename, deleteFile, qid]);
 
   const handleFileSubmit = useCallback(async () => {
-    if (!userFiles.length) return;
-
-    await uploadFile(qid, userFiles);
-    onRefresh();
-    setShowUpload(false);
-    setUserFiles([]);
-  }, [onRefresh, qid, uploadFile, userFiles]);
+    if (userFiles.length && !busy) await uploadFile(qid, userFiles);
+  }, [busy, qid, uploadFile, userFiles]);
 
   const handleRemoveQueuedFile = useCallback((index: number) => {
     setUserFiles((prev) => prev.filter((_, i) => i !== index));
@@ -104,32 +99,39 @@ export default function QuestionFileToolBar({
           <Button
             name={isSaving ? "Saving..." : "Save & refresh preview"}
             onClick={handleSave}
-            disabled={isSaving}
+            disabled={busy}
             color="editorAction"
           />
           <Button
             name={isCreating ? "Creating..." : "New File"}
             onClick={handleCreateFile}
-            disabled={isCreating}
+            disabled={busy}
             color="editorAction"
           />
           <Button
             name={isDeleting ? "Deleting..." : "Delete"}
             onClick={handleDeleteFile}
-            disabled={isDeleting}
+            disabled={busy}
             color="editorDanger"
           />
           <Button
             name="Upload Files"
             onClick={() => setShowUpload((prev) => !prev)}
-            disabled={isUploading}
+            disabled={busy}
             color="editorAction"
           />
         </div>
-        {saveError && (
-          <p role="alert" className="w-full text-sm text-warning">
-            {saveError}
-          </p>
+        {[saveError, createError, deleteError, uploadError].map(
+          (error, index) =>
+            error && (
+              <p
+                key={index}
+                role="alert"
+                className="w-full text-sm text-warning"
+              >
+                {error}
+              </p>
+            ),
         )}
       </div>
 

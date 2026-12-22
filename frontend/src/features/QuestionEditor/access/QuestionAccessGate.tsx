@@ -2,10 +2,7 @@ import type { ReactNode } from "react";
 import { useEffect } from "react";
 
 import { useRetrieveAccess } from "../../../hooks/questionAccess";
-import {
-  useQuestionEditorContext,
-  useQuestionEditorStoreContext,
-} from "../store/context";
+import { useQuestionEditorStoreContext } from "../store/context";
 import type { QuestionEditorStore } from "../store/types";
 import { buildQuestionCapabilities } from "./capabilities";
 import type { QuestionEditorAccessSchema } from "./types";
@@ -28,7 +25,6 @@ export function QuestionAccessGate({ qid, children }: QuestionAccessGateProps) {
     QuestionEditorAccessSchema,
     QuestionEditorStore<QuestionEditorAccessSchema>["clearAccess"]
   >((s) => s.clearAccess);
-  const setQId = useQuestionEditorContext((s) => s.setQuestionId);
 
   useEffect(() => {
     if (!access) {
@@ -38,12 +34,11 @@ export function QuestionAccessGate({ qid, children }: QuestionAccessGateProps) {
 
     setAccess(access);
     setCapabilities(buildQuestionCapabilities(access.access_level));
-    setQId(qid);
 
     return () => {
       clearAccess();
     };
-  }, [access, clearAccess, setAccess, setCapabilities, qid]);
+  }, [access, clearAccess, setAccess, setCapabilities]);
 
   if (loading) {
     return (

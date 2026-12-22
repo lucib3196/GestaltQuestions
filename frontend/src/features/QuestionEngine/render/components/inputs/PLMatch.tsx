@@ -5,7 +5,7 @@ import type { QuestionValue } from "../../../../../services";
 import { useQuestionInstance } from "../../../instance";
 import type { PLMatchItemProps } from "./PLMatchItem";
 
-type MatchSelection = Record<string, string>;
+type MatchSelection = Map<string, string>;
 
 export type PLMatchProps = {
   answersName: string;
@@ -20,29 +20,26 @@ function normalizeText(value: string | undefined): string {
   return value?.trim() ?? "";
 }
 
+// Escape the separator in a prompt so labels like "A: load" round-trip.
 function makePair(left: string, right: string): string {
-  return `${left}:${right}`;
+  const key = left.replaceAll("%", "%25").replaceAll(":", "%3A");
+  return key + ":" + right;
 }
 
 function parseStoredSelection(value: QuestionValue): MatchSelection {
-  if (!Array.isArray(value)) return {};
-
-  return value.reduce<MatchSelection>((selection, pair) => {
-    const [left, ...rightParts] = String(pair).split(":");
-    const right = rightParts.join(":");
-
-    if (left) {
-      selection[left] = right;
+  const selection = new Map<string, string>();
+  if (Array.isArray(value)) {
+    for (const pair of value) {
+      const separator = pair.indexOf(":");
+      if (separator < 1) continue;
+      const left = pair
+        .slice(0, separator)
+        .replaceAll("%3A", ":")
+        .replaceAll("%25", "%");
+      selection.set(left, pair.slice(separator + 1));
     }
-
-    return selection;
-  }, {});
-}
-
-function selectionToAnswer(selection: MatchSelection): string[] {
-  return Object.entries(selection)
-    .filter(([, right]) => right)
-    .map(([left, right]) => makePair(left, right));
+  }
+  return selection;
 }
 
 export default function PLMatch({
@@ -93,13 +90,17 @@ export default function PLMatch({
     setCorrectAnswer(answersName, correctAnswer);
   }, [answersName, correctAnswer, setCorrectAnswer]);
 
-  function handleSelect(left: string, right: string) {
-    const nextSelection = {
-      ...selectedByLeft,
-      [left]: right,
-    };
+  if (new Set(rows.map((row) => row.left)).size !== rows.length)
+    throw new Error("Matching prompts must be unique.");
 
-    setUserAnswers(answersName, selectionToAnswer(nextSelection));
+  function handleSelect(left: string, right: string) {
+    const next = new Map(selectedByLeft);
+    if (right) next.set(left, right);
+    else next.delete(left);
+    const pairs = Array.from(next, ([prompt, answer]) =>
+      makePair(prompt, answer),
+    );
+    setUserAnswers(answersName, pairs, "unordered");
   }
 
   return (
@@ -133,7 +134,7 @@ export default function PLMatch({
               <div className="border-l border-border px-3 py-2">
                 <select
                   disabled={submitted}
-                  value={selectedByLeft[item.left] ?? ""}
+                  value={selectedByLeft.get(item.left) ?? ""}
                   onChange={(event) =>
                     handleSelect(item.left, event.target.value)
                   }

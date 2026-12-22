@@ -12,15 +12,9 @@ export type PLAnswerProps = {
   multiple?: boolean;
   name?: string;
   showCorrectness?: boolean;
-  onSelect?: (value: string) => void;
+  onSelect?: React.Dispatch<string>;
   children?: React.ReactNode;
 };
-
-export function getPLAnswerValue(
-  answer: React.ReactElement<PLAnswerProps>,
-): string {
-  return String(answer.props.value ?? answer.props.children ?? "");
-}
 
 const PLAnswer: React.FC<PLAnswerProps> = ({
   children,
@@ -33,7 +27,7 @@ const PLAnswer: React.FC<PLAnswerProps> = ({
   value,
   onSelect,
 }) => {
-  const answerValue = String(value ?? children ?? "");
+  const answerValue = value ?? "";
   const isCorrect = correct === "true";
 
   if (!name || !onSelect) {

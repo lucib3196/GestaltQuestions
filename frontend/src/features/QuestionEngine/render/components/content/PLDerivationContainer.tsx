@@ -34,7 +34,9 @@ export function PLDerivation({
   autoShowAll = false,
 }: PLDerivationProps) {
   const [stepIndex, setStepIndex] = useState<number>(0);
-  const steps = React.Children.toArray(children);
+  const steps = React.Children.toArray(children).filter(
+    (child) => typeof child !== "string" || child.trim(),
+  );
   const handleShowNext = () => {
     setStepIndex((prev) => Math.min(prev + 1, steps.length));
   };
@@ -76,7 +78,7 @@ export function PLDerivation({
         </div>
 
         <div className="mt-auto mb-4 flex justify-center gap-3">
-          {!autoShowAll && stepIndex < steps.length - 1 ? (
+          {!autoShowAll && stepIndex < steps.length ? (
             <Button name="Show Next Step" onClick={handleShowNext} />
           ) : (
             <Button name="Reset" color="secondary" onClick={handleReset} />

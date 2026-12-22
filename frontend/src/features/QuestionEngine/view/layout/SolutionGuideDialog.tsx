@@ -7,7 +7,7 @@ import {
   DialogTitle,
 } from "@headlessui/react";
 
-import QuestionHTMLToReact from "../render/QuestionHtmlToReact";
+import QuestionHTMLToReact from "../../render/QuestionHtmlToReact";
 
 type SolutionGuideDialogProps = {
   open: boolean;

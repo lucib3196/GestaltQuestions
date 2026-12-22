@@ -1,23 +1,26 @@
 import type { Dispatch } from "react";
 
-import type { QuestionRuntimeLanguage } from "../../../services/QuestionRuntime";
 import type {
   AnyResourceSchema,
   ResourceAccessStore,
 } from "../../../stores/resourceAccess";
+import type { FilePayload } from "../../../types/fileTypes";
 
 export type QuestionEditorPane = "livePreview" | "editor";
 export type QuestionEditorLayoutMode = "single" | "split";
 
 export type QuestionEditorSessionState = {
-  questionId: string | null;
-  selectedRuntimeLanguage: QuestionRuntimeLanguage | null;
-  runtimeLanguages: QuestionRuntimeLanguage[];
+  sourceRevision: number;
+  activeFilename: string | null;
+  drafts: ReadonlyMap<string, string>;
 };
+
 export type QuestionEditorSessionActions = {
-  setQuestionId: (qid: string) => void;
-  setRuntimeLanguages: (languages: QuestionRuntimeLanguage[]) => void;
-  setSelectedRuntimeLanguage: (language: QuestionRuntimeLanguage) => void;
+  refreshSource: () => void;
+  selectFile: Dispatch<string | null>;
+  editFile: Dispatch<FilePayload>;
+  discardDraft: Dispatch<string>;
+  reconcileDrafts: Dispatch<FilePayload[]>;
 };
 
 export type QuestionEditorSettingsState = {
@@ -27,11 +30,11 @@ export type QuestionEditorSettingsState = {
 };
 
 export type QuestionEditorSettingsActions = {
-  setLayoutMode: (mode: QuestionEditorLayoutMode) => void;
-  setActivePanes: (panes: QuestionEditorPane[]) => void;
+  setLayoutMode: Dispatch<QuestionEditorLayoutMode>;
+  setActivePanes: Dispatch<QuestionEditorPane[]>;
   setSplitPaneOrder: Dispatch<QuestionEditorPane[]>;
-  togglePane: (pane: QuestionEditorPane) => void;
-  showSinglePane: (pane: QuestionEditorPane) => void;
+  togglePane: Dispatch<QuestionEditorPane>;
+  showSinglePane: Dispatch<QuestionEditorPane>;
 };
 
 export type QuestionEditorSettingsStore = QuestionEditorSettingsState &

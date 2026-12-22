@@ -1,5 +1,6 @@
 import { MathJax } from "better-react-mathjax";
 import clsx from "clsx";
+import type { Dispatch } from "react";
 
 export type PLNumberInputVariant = "default" | "minimal" | "emphasis";
 
@@ -11,7 +12,7 @@ type PLNumberInputFieldProps = {
   submitted?: boolean;
   className?: string;
   variant?: PLNumberInputVariant;
-  onChange: (value: string) => void;
+  onChange: Dispatch<string>;
 };
 
 const variantStyles: Record<PLNumberInputVariant, string> = {

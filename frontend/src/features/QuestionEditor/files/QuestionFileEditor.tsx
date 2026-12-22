@@ -1,40 +1,21 @@
 import type React from "react";
-import { useCallback, useState } from "react";
 
 import { CodeEditor } from "../../../components/CodeEditor";
-import { useQuestionFileData } from "../../../hooks/developerQuestions";
-import { useQuestionInstance } from "../../QuestionEngine/instance";
 import { RuntimeOutput } from "../preview/RuntimeOutput";
+import { useQuestionEditorContext } from "../store/context";
 import FileDropDown from "./components/FileDropDown";
 import QuestionFileToolBar from "./components/QuestionFileToolBar";
-import {
-  useActiveFilePreview,
-  useActiveQuestionFile,
-  useEditableQuestionFiles,
-} from "./hooks";
+import { useActiveFilePreview, useEditableQuestionFiles } from "./hooks";
 import { toEditorLanguage } from "./utils";
 
-type QuestionFileEditorBaseProps = {
-  qid: string;
-};
-
-function QuestionFileEditorBase({ qid }: QuestionFileEditorBaseProps) {
-  const [refreshKey, setRefreshKey] = useState(0);
-  const refreshQuestions = useQuestionInstance((s) => s.setRefreshKey);
-  const refreshFiles = useCallback(() => {
-    setRefreshKey((key) => key + 1);
-    refreshQuestions();
-  }, [refreshQuestions]);
-  const { fileData } = useQuestionFileData(qid, refreshKey);
-
-  const { files, setFiles, updateFileContent } =
-    useEditableQuestionFiles(fileData);
-  const { activeFile, setActiveFile, loading } = useActiveQuestionFile(files);
+export default function QuestionFileEditor({ qid }: { qid: string }) {
+  const { files, activeFile, loading, error } = useEditableQuestionFiles(qid);
+  const selectFile = useQuestionEditorContext((s) => s.selectFile);
+  const editFile = useQuestionEditorContext((s) => s.editFile);
   const preview = useActiveFilePreview(activeFile);
 
-  if (loading) return <div>Loading</div>;
-
-  if (!activeFile) return <div>No active file</div>;
+  if (!activeFile)
+    return <div>{error ?? (loading ? "Loading" : "No active file")}</div>;
 
   let editorContent: React.ReactNode;
 
@@ -60,7 +41,7 @@ function QuestionFileEditorBase({ qid }: QuestionFileEditorBaseProps) {
     editorContent = (
       <CodeEditor
         value={activeFile.content}
-        setValue={(content) => updateFileContent(activeFile.filename, content)}
+        setValue={(content) => editFile({ ...activeFile, content })}
         language={toEditorLanguage(activeFile.filename)}
       />
     );
@@ -73,18 +54,12 @@ function QuestionFileEditorBase({ qid }: QuestionFileEditorBaseProps) {
         <FileDropDown
           files={files}
           activeFile={activeFile}
-          setActive={setActiveFile}
+          setActive={(file) => selectFile(file.filename)}
         />
       </div>
 
-      <QuestionFileToolBar
-        qid={qid}
-        files={files}
-        activeFile={activeFile}
-        setFiles={setFiles}
-        setActiveFile={setActiveFile}
-        onRefresh={refreshFiles}
-      />
+      {error && <p role="alert">{error}</p>}
+      <QuestionFileToolBar qid={qid} files={files} activeFile={activeFile} />
 
       <div className="min-h-0 flex-1 overflow-hidden rounded-lg border border-border-strong bg-code">
         {editorContent}
@@ -93,12 +68,4 @@ function QuestionFileEditorBase({ qid }: QuestionFileEditorBaseProps) {
       <RuntimeOutput />
     </div>
   );
-}
-
-type QuestionFileEditorProps = {
-  qid: string;
-};
-
-export default function QuestionFileEditor({ qid }: QuestionFileEditorProps) {
-  return <QuestionFileEditorBase qid={qid} />;
 }

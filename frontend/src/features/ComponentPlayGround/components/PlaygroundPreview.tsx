@@ -3,12 +3,11 @@ import { useMemo } from "react";
 import { FiMonitor, FiRefreshCw, FiSend, FiSquare } from "react-icons/fi";
 
 import { Button } from "../../../components/Button";
-import { QuestionHTMLToReact } from "../../QuestionEngine";
+import { QuestionHTMLToReact, QuestionView } from "../../QuestionEngine";
 import {
   QuestionInstanceProvider,
   useQuestionInstance,
 } from "../../QuestionEngine/instance";
-import QuestionRenderShell from "../../QuestionEngine/layout/QuestionRenderShell";
 import type { PlaygroundComponentDoc } from "../componentPlaygroundRegistry";
 import {
   type PlaygroundPreviewMode,
@@ -96,9 +95,6 @@ function RuntimeStateSummary() {
 function ComponentPreviewActions() {
   const submitAnswers = useQuestionInstance((state) => state.submitAnswers);
   const resetAnswers = useQuestionInstance((state) => state.resetAnswers);
-  const resetSubmissions = useQuestionInstance(
-    (state) => state.resetSubmissions,
-  );
   const hasSubmitted = useQuestionInstance((state) => state.hasSubmitted);
 
   return (
@@ -118,10 +114,7 @@ function ComponentPreviewActions() {
         color="paneMuted"
         size="sm"
         icon={FiRefreshCw}
-        onClick={() => {
-          resetSubmissions();
-          resetAnswers();
-        }}
+        onClick={resetAnswers}
       />
     </div>
   );
@@ -137,7 +130,7 @@ function PreviewBody({
   if (previewMode === "question") {
     return (
       <div className="h-full overflow-auto p-4">
-        <QuestionRenderShell />
+        <QuestionView />
       </div>
     );
   }
@@ -172,7 +165,6 @@ export default function PlaygroundPreview({
       key={runtime.instance}
       initialState={{
         runtime,
-        correctAnswers: runtime.quiz_data?.correct_answers ?? {},
       }}
     >
       <section className="flex h-full min-h-0 flex-col bg-bg">

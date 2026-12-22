@@ -1,9 +1,11 @@
 import clsx from "clsx";
+import type React from "react";
 import { FaPython } from "react-icons/fa";
 import { IoLogoJavascript } from "react-icons/io5";
 
 import { Container } from "../../../components/Container";
 import { QuestionHTMLToReact } from "../../QuestionEngine";
+import { QuestionInstanceProvider } from "../../QuestionEngine/instance";
 
 type ServerSettings = "static" | "javascript" | "python";
 
@@ -71,7 +73,9 @@ export default function LivePreview({
       </div>
 
       <div className="rounded-md border border-border bg-surface-strong p-4 text-text">
-        <QuestionHTMLToReact html={html ?? "No Preview Available"} />
+        <QuestionInstanceProvider key={html}>
+          <QuestionHTMLToReact html={html ?? "No Preview Available"} />
+        </QuestionInstanceProvider>
       </div>
     </Container>
   );

@@ -1,13 +1,14 @@
 import clsx from "clsx";
 import { twMerge } from "tailwind-merge";
 
+import { useQuestionFigure } from "../../../assets/useQuestionFigure";
 import { useQuestionInstance } from "../../../instance";
-import { useQuestionFigure } from "../../../runtime/useQuestionRunTime";
 export type ImageSize = "sm" | "md" | "lg";
 export type SvgContrastMode = "auto" | "none";
 
 export interface PLFigureProps {
   src?: string;
+  alt?: string;
   filename?: string;
   className?: string;
   size?: ImageSize | string;
@@ -51,11 +52,12 @@ function shouldApplySvgContrast(
   image: string,
   mode: SvgContrastMode,
 ): boolean {
-  return mode === "auto" || isSvgSource(resolvedName) || isSvgDataUrl(image);
+  return mode === "auto" && (isSvgSource(resolvedName) || isSvgDataUrl(image));
 }
 
 export default function PLFigure({
   src,
+  alt,
   filename,
   className = "",
   size = "md",
@@ -67,7 +69,14 @@ export default function PLFigure({
     getStoragePath(s.runtime?.qmeta?.storage_path),
   );
 
-  const { image } = useQuestionFigure(resolvedName, path);
+  const { image, error } = useQuestionFigure(resolvedName, path);
+  if (error)
+    return (
+      <span role="alert">
+        {resolvedName} — {error}
+      </span>
+    );
+  if (!image) return <span role="status">Loading {resolvedName}…</span>;
 
   return (
     <div
@@ -81,7 +90,7 @@ export default function PLFigure({
     >
       <img
         src={image}
-        alt={resolvedName}
+        alt={alt ?? resolvedName}
         className={clsx(
           "h-auto w-full object-contain transition-[filter,transform] duration-(--duration-base) hover:scale-[1.02]",
           sizeStyles[size as ImageSize],

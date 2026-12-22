@@ -1,9 +1,9 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 
 import { useQuestionMetadata } from "../../../hooks/developerQuestions";
 import type { QuestionRead } from "../../../services/Questions";
-import { useGetQuestionRunTimes } from "../../QuestionEngine";
 import { QuestionEditorCollections } from "../collections/QuestionEditorCollections";
+import { useEditorQuestionController } from "../controllers/useEditorQuestionController";
 import { useQuestionEditorPaneSelection } from "../panes/useQuestionEditorPaneSelection";
 import { useQuestionEditorContext } from "../store/context";
 import { QuestionEditorViewControls } from "../view-controls/QuestionEditorViewControls";
@@ -19,27 +19,13 @@ export function QuestionEditorShell({ qid }: QuestionEditorShellProps) {
   const { questionMetadata, loading: metadataLoading } =
     useQuestionMetadata(qid);
   const metadata = savedMetadata ?? questionMetadata;
-  const { runtimeLanguages, defaultRuntimeLanguage } =
-    useGetQuestionRunTimes(qid);
+  const { toggle, runtimeListError } = useEditorQuestionController(
+    qid,
+    metadata?.isAdaptive !== false,
+  );
+  const refreshSource = useQuestionEditorContext((s) => s.refreshSource);
   const layoutMode = useQuestionEditorContext((s) => s.layoutMode);
-  const selectedRuntimeLanguage = useQuestionEditorContext(
-    (s) => s.selectedRuntimeLanguage,
-  );
-  const setRuntimeLanguages = useQuestionEditorContext(
-    (s) => s.setRuntimeLanguages,
-  );
   const panesToRender = useQuestionEditorPaneSelection();
-
-  useEffect(() => {
-    setRuntimeLanguages(runtimeLanguages);
-  }, [runtimeLanguages, setRuntimeLanguages]);
-
-  const serverMode =
-    metadata?.isAdaptive !== false &&
-    selectedRuntimeLanguage &&
-    runtimeLanguages.includes(selectedRuntimeLanguage)
-      ? selectedRuntimeLanguage
-      : null;
 
   return (
     <div className="flex min-h-0 flex-col overflow-hidden rounded-lg border border-border bg-bg text-text shadow-soft">
@@ -47,21 +33,23 @@ export function QuestionEditorShell({ qid }: QuestionEditorShellProps) {
         qid={qid}
         metadata={metadata}
         metadataLoading={metadataLoading}
-        onMetadataSaved={setSavedMetadata}
+        onMetadataSaved={(updated) => {
+          setSavedMetadata(updated);
+          refreshSource();
+        }}
       />
       <QuestionEditorCollections qid={qid} />
       <QuestionEditorViewControls
-        runtimeLanguages={
-          metadata?.isAdaptive === false ? [] : runtimeLanguages
-        }
-        defaultRuntimeLanguage={defaultRuntimeLanguage}
+        runtimeToggle={toggle}
         visiblePanes={panesToRender}
       />
+      {runtimeListError && (
+        <p role="alert">Could not load runtimes. {runtimeListError}</p>
+      )}
       <QuestionEditorPaneGroup
         layoutMode={layoutMode}
         panes={panesToRender}
         qid={qid}
-        serverMode={serverMode}
       />
     </div>
   );

@@ -39,7 +39,7 @@ const PLSymbolicInput: React.FC<PLSymbolicInputProps> = ({
       submitted={submitted}
       value={inputValue}
       variant={variant}
-      onChange={(value) => setAnswer(answerName, value)}
+      onChange={(value) => setAnswer(answerName, value, "symbolic")}
     />
   );
 };

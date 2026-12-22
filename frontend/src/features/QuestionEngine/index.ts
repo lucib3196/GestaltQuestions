@@ -1,6 +1,4 @@
-export * from "./mappings";
-export { default as QuestionRender } from "./QuestionRender";
-export * from "./render/components";
 export { default as QuestionHTMLToReact } from "./render/QuestionHtmlToReact";
-export { RuntimeToggle } from "./runtime/RuntimeToggle";
-export { useGetQuestionRunTimes } from "./runtime/useGetQuestionRunTimes";
+export type { ValidComponents } from "./render/registry";
+export { default as QuestionView } from "./view/QuestionView";
+export { RuntimeToggle } from "./view/RuntimeToggle";

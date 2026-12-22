@@ -1,140 +1,115 @@
 import { MathJax } from "better-react-mathjax";
+import DOMPurify from "dompurify";
 import parse, { type DOMNode, domToReact } from "html-react-parser";
-import React from "react";
+import { createElement, memo, type ReactElement, type ReactNode } from "react";
 
 import {
   ComponentMap,
   TagAttributeMapping,
-  type TagRegistry,
   type ValidComponents,
-} from "../mappings";
+} from "./registry";
+import RenderErrorBoundary from "./RenderErrorBoundary";
 
-class SafeRenderer extends React.Component<
-  { children: React.ReactNode },
-  { hasError: boolean; errorMessage?: string }
-> {
-  constructor(props: { children: React.ReactNode }) {
-    super(props);
-    this.state = { hasError: false, errorMessage: "" };
-  }
-
-  static getDerivedStateFromError(error: unknown) {
-    const message = error instanceof Error ? error.message : String(error);
-    return { hasError: true, errorMessage: message };
-  }
-
-  componentDidCatch(error: any, info: any) {
-    console.error("Render failed:", error, info);
-  }
-
-  render() {
-    if (this.state.hasError) {
-      return <div>⚠️ Failed to render content {this.state.errorMessage} </div>;
-    }
-    return this.props.children;
-  }
+function isQuestionTag(name: string): name is ValidComponents {
+  return Object.hasOwn(ComponentMap, name);
 }
 
-type TransformTagType<K extends ValidComponents> = {
-  tagName: K;
-  Tag: (typeof ComponentMap)[K];
-  transformedProps: TagRegistry[K];
-};
-
-function TransformTag<K extends ValidComponents>(
-  node: DOMNode,
-): TransformTagType<K> | undefined {
-  const isValidTagName = (val: string): val is keyof TagRegistry => {
-    return val in TagAttributeMapping;
-  };
-  try {
-    if (node.type === "tag") {
-      const tagName = node.name.toLowerCase();
-
-      if (isValidTagName(tagName)) {
-        const Tag = ComponentMap[tagName];
-        const transform = TagAttributeMapping[tagName];
-        const transformedProps = transform(node.attribs);
-        return {
-          tagName,
-          Tag,
-          transformedProps,
-        } as TransformTagType<K>;
-      }
-    }
-  } catch (error) {
-    console.log("Error transforming tag", error);
+function renderTag<K extends ValidComponents>(
+  name: K,
+  attributes: Record<string, string>,
+  children: ReactNode,
+  answerNames: Set<string>,
+) {
+  const props = TagAttributeMapping[name](attributes);
+  if ("answerName" in props || "answersName" in props) {
+    const key = "answerName" in props ? props.answerName : props.answersName;
+    if (!key?.trim()) throw new Error("<" + name + "> requires answers-name.");
+    if (
+      "correctAnswerFixed" in props &&
+      !String(props.correctAnswerFixed).trim()
+    )
+      throw new Error("<" + name + "> requires correct-answer-fixed.");
+    if (answerNames.has(key)) throw new Error("Duplicate answers-name: " + key);
+    answerNames.add(key);
   }
+  return createElement(ComponentMap[name], props, children);
 }
 
-export const HandleTags = (node: DOMNode) => {
-  try {
-    if (node.type !== "tag") return null;
-
-    const result = TransformTag(node);
-    if (!result) return null;
-
-    const { Tag, transformedProps } = result;
-    if (!Tag) return null;
-
-    let children: React.ReactNode = null;
-
-    if (node.childNodes?.length) {
-      try {
-        children = domToReact(node.children as DOMNode[], {
-          replace: (child: any) => {
-            try {
-              if (child.type === "tag") {
-                const childResult = TransformTag(child);
-                if (!childResult) return null;
-
-                const { Tag: ChildTag, transformedProps: ChildAttrs } =
-                  childResult;
-                if (!ChildTag) return null;
-
-                return (
-                  <ChildTag {...ChildAttrs}>
-                    {domToReact(child.children)}
-                  </ChildTag>
-                );
-              }
-            } catch (err) {
-              console.error("Error transforming child tag:", err, child);
-              return null;
-            }
-          },
-        });
-      } catch (err) {
-        console.error("Error parsing child nodes:", err, node);
-      }
-    }
-
-    return <Tag {...transformedProps}>{children}</Tag>;
-  } catch (err) {
-    console.error("Error handling tag:", err, node);
-    return (
-      <span style={{ color: "red", fontStyle: "italic" }}>
-        [Render error: invalid tag]
-      </span>
-    );
-  }
-};
-
-export default function QuestionHTMLToReact({ html }: { html: string | null }) {
-  if (!html) return;
-  let parsed;
-  try {
-    parsed = parse(html, { replace: (node) => HandleTags(node) });
-  } catch (error) {
-    console.log(error);
-    parsed = html;
+function ParsedQuestion({ html }: { html: string }) {
+  const answerNames = new Set<string>();
+  function replace(node: DOMNode): ReactElement | undefined {
+    if (node.type !== "tag" || !isQuestionTag(node.name)) return;
+    const children = domToReact(node.children as DOMNode[], { replace });
+    return renderTag(node.name, node.attribs, children, answerNames);
   }
 
+  // HTML parsers otherwise nest following siblings inside self-closing custom elements.
+  const expanded = html.replace(
+    /<(pl-[\w-]+)\b((?:[^"'<>]|"[^"]*"|'[^']*')*)\/>/gi,
+    "<$1$2></$1>",
+  );
+  const clean = DOMPurify.sanitize(expanded, {
+    ADD_TAGS: Object.keys(ComponentMap),
+    ADD_ATTR: [
+      "answers-name",
+      "correct-answer-fixed",
+      "digits",
+      "comparison",
+      "variant",
+      "classname",
+      "filename",
+      "file-name",
+      "svg-contrast",
+      "svgcontrast",
+      "legacy",
+      "show-all",
+      "subtitle",
+      "reference",
+      "level",
+      "correct",
+      "answer-key",
+      "key",
+      "inline",
+      "randomize",
+      "left-title",
+      "right-title",
+      "left",
+      "right",
+      "seq",
+      "dist",
+      "comment",
+    ],
+    // Textual metadata can contain colons. URL-bearing attributes keep normal filtering.
+    ADD_URI_SAFE_ATTR: [
+      "left",
+      "right",
+      "label",
+      "comment",
+      "left-title",
+      "right-title",
+      "subtitle",
+      "answers-name",
+      "answer-key",
+    ],
+    FORBID_TAGS: ["style", "form"],
+  });
   return (
-    <SafeRenderer>
-      <MathJax>
-        <div className="flex flex-col gap-5">{parsed}</div>
-      </MathJax>
-    </SafeRenderer>
+    <MathJax>
+      <div className="flex flex-col gap-5">{parse(clean, { replace })}</div>
+    </MathJax>
   );
 }
+
+const QuestionHTMLToReact = memo(function QuestionHTMLToReact({
+  html,
+}: {
+  html: string | null;
+}) {
+  if (!html) return null;
+  return (
+    <RenderErrorBoundary key={html}>
+      <ParsedQuestion html={html} />
+    </RenderErrorBoundary>
+  );
+});
+export default QuestionHTMLToReact;

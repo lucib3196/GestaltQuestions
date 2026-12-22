@@ -28,6 +28,7 @@ export function useCreateFile(onRefresh?: () => void) {
           initialContent,
         );
         onRefresh?.();
+        return true;
       } catch (err) {
         setError(err instanceof Error ? err.message : "Failed to create file");
       } finally {
