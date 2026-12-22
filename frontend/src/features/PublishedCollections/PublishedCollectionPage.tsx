@@ -1,13 +1,14 @@
 import { ArrowLeft } from "lucide-react";
 import { Link, useParams } from "react-router-dom";
-
+import { useState, useEffect } from "react";
 import { useFetchCollection } from "../../hooks/collections";
-import { useAuth } from "../../services/Auth";
+import { useAuth } from "../../context/AuthContext";
+import { formatDate } from "../../utils/formattingUtils";
 import CollectionsApi from "../../services/Collections/api";
 import type { CollectionQuestionSummary } from "../../services/Collections/types";
 import { CollectionHeroIcon } from "../DeveloperCollection/components/customization/CollectionHeroIcon";
 import { PublishedCollectionQuestions } from "./PublishedCollectionQuestions";
-
+import { ListChecks } from "lucide-react";
 export default function PublishedCollectionPage() {
   const { collectionId } = useParams<{ collectionId: string }>();
   return (
@@ -25,6 +26,7 @@ function PublishedCollectionDetail({
   const [questionsLoading, setQuestionsLoading] = useState(false);
   const [questionsError, setQuestionsError] = useState<string | null>(null);
   const questionCount = collection?.question_ids.length ?? 0;
+  const {user} = useAuth()
 
   useEffect(() => {
     let active = true;
@@ -105,8 +107,6 @@ function PublishedCollectionDetail({
     );
   }
 
-  const createdDate = formatDate(collection.created_at);
-  const updatedDate = formatDate(collection.updated_at);
 
   return (
     <section className="flex min-h-0 min-w-0 flex-1 flex-col gap-5">
@@ -160,7 +160,7 @@ function PublishedCollectionDetail({
             </ul>
           )}
         </div>
-      </header>
+      </article>
 
       <PublishedCollectionQuestions
         collectionId={collectionId}
