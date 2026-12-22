@@ -4,6 +4,10 @@ from uuid import UUID
 from fastapi import Depends, HTTPException
 from starlette import status
 
+"""Expose question-list searches with their declared request and response models."""
+
+
+
 from backend.api.dependencies.core import SessionDep
 from backend.api.dependencies.storage import StorageDependency
 from backend.api.dependencies.users import DeveloperActorDep, DeveloperProfileDependency
@@ -19,6 +23,7 @@ from backend.question.resolvers.collection_access import (
 from backend.question.resolvers.question_access import QuestionAccessResolver
 from backend.question.services import QuestionBookmarkService
 from backend.question.storage import QuestionStorage
+from backend.question.tables import QuestionTables
 from backend.resources import DirectAccessProvider, ResourceType
 from backend.resources.exceptions import ResourceAccessDenied
 from backend.runtime.repository import QuestionRuntimeRepository
@@ -131,7 +136,7 @@ def get_question_importer(
     manager: QuestionManagerDependency,
     profiles: DeveloperProfileDependency,
 ) -> QuestionImportService:
-    return QuestionImportService(session, manager, profiles)
+    return QuestionImportService(session, manager)
 
 
 QuestionImporterDependency = Annotated[
@@ -155,3 +160,11 @@ def require_question_download(
             status_code=status.HTTP_403_FORBIDDEN, detail="Question download denied"
         ) from exc
     return question_id
+
+
+def get_question_tables(session: SessionDep) -> QuestionTables:
+    """Configure the validated question-list executors for this request."""
+    return QuestionTables(session)
+
+
+QuestionTablesDep = Annotated[QuestionTables, Depends(get_question_tables)]

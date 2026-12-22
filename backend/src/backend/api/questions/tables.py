@@ -1,18 +1,16 @@
 """Expose question-list searches with their declared request and response models."""
 
-from typing import Annotated
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter
 
 from backend.api.collections.dependencies import CollectionManagerDep
 from backend.api.collections.http_errors import collection_http_errors
-from backend.api.dependencies.core import SessionDep
 from backend.api.dependencies.users import (
     CurrentUser,
     DeveloperActorDep,
     DeveloperReaderDep,
 )
-from backend.question.tables import QuestionTables
+from backend.api.questions.dependencies import QuestionTablesDep
 from backend.question.tables.lists.accessible import (
     AccessibleQuestionRow,
     AccessibleQuestionSearch,
@@ -41,14 +39,6 @@ from backend.question.tables.lists.shared_with_me import (
 from backend.utils import convert_uuid
 
 router = APIRouter(prefix="/tables", tags=["Question Tables"])
-
-
-def get_question_tables(session: SessionDep) -> QuestionTables:
-    """Configure the validated question-list executors for this request."""
-    return QuestionTables(session)
-
-
-QuestionTablesDep = Annotated[QuestionTables, Depends(get_question_tables)]
 
 
 @router.post("/search", response_model=list[OwnedQuestionRow])

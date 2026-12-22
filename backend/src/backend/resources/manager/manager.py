@@ -145,7 +145,7 @@ class ResourceManager[
 
         statement = (
             select(model)
-            .join(Resource, col(Resource.id) == col(model.id))
+            .join(Resource, col(Resource.id) == col(model.id)) # type: ignore
             .where(
                 col(Resource.owner_id) == actor.id,
                 col(Resource.type) == self._resource_type,
