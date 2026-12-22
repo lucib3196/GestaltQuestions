@@ -1,7 +1,7 @@
 import type { User } from "firebase/auth";
 import { onAuthStateChanged } from "firebase/auth";
 import { useEffect, useState } from "react";
-import { createContext, useContext } from "react";
+import { AuthContext } from "./AuthContext";
 
 import { auth } from "../../../config/firebaseClient";
 import { UserAPI } from "../api";
@@ -53,17 +53,6 @@ function useStateAuth() {
   return { user, userData, loading, canAuthor, profileError };
 }
 
-type AuthContextType = {
-  user: User | null;
-  userData: UserRead | null;
-  loading: boolean;
-  canAuthor: boolean;
-  profileError: boolean;
-  logout: () => Promise<void>;
-};
-
-const AuthContext = createContext<AuthContextType | undefined>(undefined);
-
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const session = useStateAuth();
 
@@ -78,10 +67,3 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   );
 }
 
-export function useAuth() {
-  const context = useContext(AuthContext);
-  if (context === undefined) {
-    throw new Error("useAuth must be used within an AuthProvider");
-  }
-  return context;
-}

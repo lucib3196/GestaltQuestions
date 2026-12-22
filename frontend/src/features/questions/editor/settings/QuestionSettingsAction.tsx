@@ -13,7 +13,7 @@ import { Settings, X } from "lucide-react";
 import { type Dispatch, useState } from "react";
 
 import { AccessBadge } from "../../../access/components";
-import { UserLookupProvider } from "../../../users/instance/context";
+import { UserLookupProvider } from "../../../users/instance/UserLookupProvider";
 import type { QuestionRead } from "../../api";
 import { QuestionMetadataEditorPanel } from "../../metadata";
 import { getStatusLabel } from "../../metadata/utils";

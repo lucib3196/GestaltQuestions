@@ -1,5 +1,6 @@
 export { UserAPI } from "./api";
-export { AuthProvider, useAuth } from "./context/AuthContext";
+export { AuthProvider } from "./context/AuthProvider";
+export { useAuth } from "./context/AuthContext";
 export { default as RequireAuth } from "./RequireAuth";
 export { default as RequireWorkspace } from "./RequireWorkspace";
 export type {

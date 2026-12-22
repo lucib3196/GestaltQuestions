@@ -17,7 +17,7 @@ const toolbarActionsClassByVariant: Record<
   toolbar: "flex flex-wrap items-center gap-2 ",
 };
 
-export function toolbarButtonClass(variant: "default" | "danger" = "default") {
+function toolbarButtonClass(variant: "default" | "danger" = "default") {
   const base =
     "inline-flex min-h-9 items-center justify-center gap-2 whitespace-nowrap rounded-md border px-3 py-2 text-xs font-semibold shadow-sm transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/30 disabled:cursor-not-allowed disabled:opacity-45";
 

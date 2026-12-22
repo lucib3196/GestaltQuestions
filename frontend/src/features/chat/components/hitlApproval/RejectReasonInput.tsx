@@ -3,7 +3,7 @@ import { useState } from "react";
 import {
   approvalActionButtonStyles,
   approvalActionGroupClassName,
-} from "./ApprovalActions";
+} from "./approvalStyles";
 export function RejectReasonInput({
   isProcessing,
   onReject,

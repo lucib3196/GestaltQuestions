@@ -1,7 +1,7 @@
 import type { TableConfig } from "../../../shared/table/config/types";
 import type { QuestionTableRowBase } from "./api";
 import {
-  createBaseQuestionTableColumns,
+  createQuestionTableColumns,
   createPublishedQuestionTableColumns,
   createSharedByMeQuestionTableColumns,
   createSharedWithMeQuestionTableColumns,
@@ -23,7 +23,7 @@ const getRowId = (row: QuestionTableRowBase) => row.question_id;
 
 export const ownedQuestions: TableConfig<OwnedQuestionTableSchema> = {
   persistKey: "personal-question-table-settings",
-  createColumnDefs: createBaseQuestionTableColumns,
+  createColumnDefs: () => createQuestionTableColumns(),
   getRowId,
   useRows: useOwnedQuestionRows,
 };
@@ -52,7 +52,7 @@ export const sharedByMe: TableConfig<SharedByMeQuestionTableSchema> = {
 export const bookmarkedQuestions: TableConfig<QuestionTableBaseSchema> = {
   // Keep saved table preferences from before the workspace rename.
   persistKey: "developer-bookmarked-question-table-settings",
-  createColumnDefs: createBaseQuestionTableColumns,
+  createColumnDefs: () => createQuestionTableColumns(),
   getRowId,
   useRows: useBookmarkedQuestionsTableRows,
 };

@@ -5,7 +5,6 @@ import {
   QuestionSharedAtCell,
 } from "../components/cells";
 import {
-  BASE_QUESTION_COLUMN_IDS,
   createQuestionTableColumns,
 } from "./baseQuestionColumns";
 import type { QuestionTableColumn, SharedQuestionTableSchema } from "./types";
@@ -36,9 +35,7 @@ const sharedWithMeQuestionColumnRegistry = {
 
 export function createSharedWithMeQuestionTableColumns(): QuestionTableColumn<SharedQuestionTableSchema>[] {
   return [
-    ...createQuestionTableColumns<SharedQuestionTableSchema>(
-      BASE_QUESTION_COLUMN_IDS,
-    ),
+    ...createQuestionTableColumns<SharedQuestionTableSchema>(),
     sharedWithMeQuestionColumnRegistry.access_levels,
     sharedWithMeQuestionColumnRegistry.granted_to_emails,
     sharedWithMeQuestionColumnRegistry.granted_by_email,

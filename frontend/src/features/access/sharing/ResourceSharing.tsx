@@ -2,7 +2,7 @@ import { type ReactNode, useState } from "react";
 
 import { UserLookupCombobox } from "../../users/components";
 import { useUserLookupStore } from "../../users/instance/context";
-import { UserLookupProvider } from "../../users/instance/context";
+import { UserLookupProvider } from "../../users/instance/UserLookupProvider";
 import type { ShareableAccessLevel } from "..";
 import { ShareLevelPicker } from "../components";
 import { useShareResources } from "../hooks";

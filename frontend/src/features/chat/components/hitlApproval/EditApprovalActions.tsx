@@ -1,7 +1,7 @@
 import {
   approvalActionButtonStyles,
   approvalActionFooterClassName,
-} from "./ApprovalActions";
+} from "./approvalStyles";
 
 export function EditApprovalActions({
   isProcessing,

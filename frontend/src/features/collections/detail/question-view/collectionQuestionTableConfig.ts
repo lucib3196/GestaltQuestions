@@ -1,7 +1,7 @@
 import type { TableSchema } from "../../../../shared/table";
 import type { TableConfig } from "../../../../shared/table/config/types";
 import {
-  createBaseQuestionTableColumns,
+  createQuestionTableColumns,
   useCollectionQuestionRows,
 } from "../../../questions/tables";
 import type {
@@ -18,7 +18,7 @@ export type CollectionQuestionSchema = TableSchema<
 export const collectionQuestionTableConfig: TableConfig<CollectionQuestionSchema> =
   {
     persistKey: "collection-questions:v1",
-    createColumnDefs: createBaseQuestionTableColumns,
+    createColumnDefs: () => createQuestionTableColumns(),
     getRowId: (row) => row.question_id,
     useRows: useCollectionQuestionRows,
   };

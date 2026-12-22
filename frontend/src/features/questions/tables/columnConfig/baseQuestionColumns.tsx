@@ -20,7 +20,7 @@ import { RUNTIME_OPTIONS, RUNTIME_VALUES } from "./filterOptions";
 import { selectedOptions } from "./filterUtils";
 import type { QuestionTableBaseSchema, QuestionTableColumn } from "./types";
 
-export const BASE_QUESTION_COLUMN_IDS = [
+const BASE_QUESTION_COLUMN_IDS = [
   "select",
   "title",
   "isAdaptive",
@@ -33,7 +33,7 @@ export const BASE_QUESTION_COLUMN_IDS = [
   "updated_at",
 ] as const;
 
-export const questionTableColumnRegistry = {
+const questionTableColumnRegistry = {
   select: {
     key: "select",
     label: "Select",
@@ -166,15 +166,11 @@ type QuestionTableColumnOverrides = Partial<
 export function createQuestionTableColumns<
   Schema extends QuestionTableBaseSchema = QuestionTableBaseSchema,
 >(
-  columnIds: readonly QuestionTableColumnId[],
+  columnIds: readonly QuestionTableColumnId[] = BASE_QUESTION_COLUMN_IDS,
   overrides: QuestionTableColumnOverrides = {},
 ): QuestionTableColumn<Schema>[] {
   return columnIds.map((columnId) => ({
     ...questionTableColumnRegistry[columnId],
     ...overrides[columnId],
   })) as QuestionTableColumn<Schema>[];
-}
-
-export function createBaseQuestionTableColumns(): QuestionTableColumn[] {
-  return createQuestionTableColumns(BASE_QUESTION_COLUMN_IDS);
 }

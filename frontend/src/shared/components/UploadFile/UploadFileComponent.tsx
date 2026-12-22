@@ -6,7 +6,7 @@ import { MdDriveFolderUpload } from "react-icons/md";
 import { acceptMap, filterAcceptedFiles, type UploadAccept } from "./types";
 
 // Some styles
-export const uploadFilesBase =
+const uploadFilesBase =
   "w-full mx-auto cursor-pointer transition-colors p-8 flex flex-col items-center justify-center text-center focus-within:outline-none focus-within:ring-2";
 
 export type UploadFilesStyle =
@@ -15,7 +15,7 @@ export type UploadFilesStyle =
   | "ghost"
   | "editor"
   | "editorDropzone";
-export const UploadFilesStyles: Record<UploadFilesStyle, string> = {
+const UploadFilesStyles: Record<UploadFilesStyle, string> = {
   outline:
     "rounded-lg border-2 border-dashed border-blue-400 bg-blue-50 " +
     "dark:bg-gray-800 dark:border-blue-600 hover:bg-blue-100 dark:hover:bg-gray-700 " +
@@ -35,7 +35,7 @@ export const UploadFilesStyles: Record<UploadFilesStyle, string> = {
 
 export type UploadFileSize = "sm" | "md" | "lg" | "full";
 
-export const UploadFilesSize: Record<UploadFileSize, string> = {
+const UploadFilesSize: Record<UploadFileSize, string> = {
   sm: "max-w-sm",
   md: "max-w-md",
   lg: "max-w-lg",

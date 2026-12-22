@@ -66,11 +66,15 @@ export function CollectionGrid({
     collectionRefreshKey,
     activeView,
   );
+  const needsBookmarks =
+    activeView !== "bookmarkedCollections" &&
+    collections.some((collection) => collection.status === "published");
+
   useEffect(() => {
     let cancelled = false;
 
     async function fetchBookmarks() {
-      if (!user || activeView !== "publicCollections") {
+      if (!user || !needsBookmarks) {
         setBookmarkedCollectionIds(new Set());
         setBookmarkError(null);
         return;
@@ -104,7 +108,7 @@ export function CollectionGrid({
     return () => {
       cancelled = true;
     };
-  }, [activeView, user]);
+  }, [needsBookmarks, user]);
 
   async function toggleBookmark(collection: (typeof collections)[number]) {
     const collectionId = collection.id;
@@ -222,13 +226,7 @@ export function CollectionGrid({
                 bookmarkedCollectionIds.has(collection.id ?? "")
               }
               bookmarkDisabled={bookmarkingCollectionId === collection.id}
-              onToggleBookmark={
-                user &&
-                (activeView === "publicCollections" ||
-                  activeView === "bookmarkedCollections")
-                  ? toggleBookmark
-                  : undefined
-              }
+              onToggleBookmark={user ? toggleBookmark : undefined}
               onOpen={(selectedCollection) => {
                 if (collectionBasePath && selectedCollection.id) {
                   navigate(
