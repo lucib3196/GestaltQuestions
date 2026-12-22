@@ -10,6 +10,7 @@ export default tseslint.config(
   { ignores: ["dist", "node_modules", "build"] },
   {
     files: ["**/*.{js,jsx,ts,tsx}"],
+    settings: { react: { version: "detect" } },
     languageOptions: {
       ecmaVersion: "latest",
       sourceType: "module",
@@ -26,7 +27,6 @@ export default tseslint.config(
     },
     rules: {
       ...js.configs.recommended.rules,
-      ...tseslint.configs.recommended[0].rules,
       ...react.configs.recommended.rules,
       ...react.configs["jsx-runtime"].rules,
       ...reactHooks.configs.recommended.rules,
@@ -37,6 +37,15 @@ export default tseslint.config(
       "react/prop-types": "off", // Completely safe to turn off since you have TypeScript
       "simple-import-sort/imports": "error",
       "simple-import-sort/exports": "error",
+    },
+  },
+  tseslint.configs.eslintRecommended,
+  {
+    files: ["**/*.{ts,tsx}"],
+    plugins: { "@typescript-eslint": tseslint.plugin },
+    rules: {
+      "no-unused-vars": "off",
+      "@typescript-eslint/no-unused-vars": "error",
     },
   },
   prettier,

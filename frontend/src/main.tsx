@@ -5,8 +5,8 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { ToastContainer } from "react-toastify";
 
-import App from "./App.tsx";
-import { AuthProvider } from "./services/Auth";
+import App from "./app/App.tsx";
+import { AuthProvider } from "./features/auth";
 
 /* =========================
    MathJax Config
