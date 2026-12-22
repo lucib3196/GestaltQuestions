@@ -24,4 +24,3 @@ export const approvalActionButtonStyles = {
     approvalActionButtonBase +
     " border-border bg-button-secondary text-text-muted hover:border-border-strong hover:bg-surface-muted hover:text-text",
 } satisfies Record<ApprovalActionButtonVariant, string>;
-

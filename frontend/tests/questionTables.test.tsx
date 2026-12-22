@@ -5,6 +5,7 @@ import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
 import { useSearchCollections } from "../src/features/collections/hooks/useSearchCollections";
+import { CollectionGrid } from "../src/features/collections/library/components/CollectionGrid";
 import PublishedCollectionPage from "../src/features/collections/published/PublishedCollectionPage";
 import { QuestionTablesApi } from "../src/features/questions/tables/api";
 import api from "../src/shared/api/client";
@@ -134,5 +135,34 @@ test("shared collections use resource IDs and filter the loaded details locally"
   expect(get).toHaveBeenLastCalledWith("/collections/c", expect.anything());
   await act(async () => root.render(<Results title="chemistry" />));
   expect(host.textContent).toBe("");
+  expect(get).toHaveBeenCalledTimes(2);
+});
+
+test("published items in My collections show the current bookmark state", async () => {
+  useAuth.mockReturnValue({ user: { getIdToken: async () => "token" } });
+  const collection = {
+    id: "c",
+    title: "Physics",
+    status: "published",
+    question_ids: [],
+  };
+  const get = vi.spyOn(api, "get").mockResolvedValue({ data: [collection] });
+  const remove = vi.spyOn(api, "delete").mockResolvedValue({ data: true });
+  await act(async () =>
+    root.render(
+      <MemoryRouter>
+        <CollectionGrid activeView="myCollections" refreshKey={0} />
+      </MemoryRouter>,
+    ),
+  );
+  const button = host.querySelector<HTMLButtonElement>(
+    'button[aria-label="Remove bookmark from Physics"]',
+  );
+  expect(button?.getAttribute("aria-pressed")).toBe("true");
+  await act(async () => button?.click());
+  expect(remove).toHaveBeenCalledExactlyOnceWith("/collections/c/bookmark", {
+    headers: { Authorization: "Bearer token" },
+  });
+  expect(button?.getAttribute("aria-pressed")).toBe("false");
   expect(get).toHaveBeenCalledTimes(2);
 });

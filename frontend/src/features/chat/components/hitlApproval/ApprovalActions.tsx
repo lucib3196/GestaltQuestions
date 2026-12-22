@@ -1,5 +1,9 @@
 import type { ReviewConfig } from "langchain";
-import {approvalActionButtonStyles, approvalActionFooterClassName} from "./approvalStyles";
+
+import {
+  approvalActionButtonStyles,
+  approvalActionFooterClassName,
+} from "./approvalStyles";
 
 type AllowedDecisions = NonNullable<ReviewConfig["allowedDecisions"]>;
 

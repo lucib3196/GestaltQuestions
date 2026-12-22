@@ -1,6 +1,7 @@
 import type { ToolMessage } from "langchain";
 import { toast } from "react-toastify";
-import {type QuestionCreate, QuestionsApi} from "../../questions/api";
+
+import { type QuestionCreate, QuestionsApi } from "../../questions/api";
 import type { ToolExecute, UnknownRecord } from "../instance/types";
 import { extractToolPayload } from "../utils/parsingUtils";
 
@@ -86,4 +87,3 @@ export const submitFinalQuestionPayload: ToolExecute<
     toast.error("Created question failed");
   }
 };
-

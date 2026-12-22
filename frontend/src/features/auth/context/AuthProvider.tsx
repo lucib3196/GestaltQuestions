@@ -1,11 +1,11 @@
 import type { User } from "firebase/auth";
 import { onAuthStateChanged } from "firebase/auth";
 import { useEffect, useState } from "react";
-import { AuthContext } from "./AuthContext";
 
 import { auth } from "../../../config/firebaseClient";
 import { UserAPI } from "../api";
 import { type UserRead } from "../types";
+import { AuthContext } from "./AuthContext";
 
 function useStateAuth() {
   const [user, setUser] = useState<User | null>(null);
@@ -66,4 +66,3 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     </AuthContext.Provider>
   );
 }
-

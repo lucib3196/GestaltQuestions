@@ -4,9 +4,7 @@ import {
   QuestionGrantedToEmailsCell,
   QuestionSharedAtCell,
 } from "../components/cells";
-import {
-  createQuestionTableColumns,
-} from "./baseQuestionColumns";
+import { createQuestionTableColumns } from "./baseQuestionColumns";
 import type {
   QuestionTableColumn,
   SharedByMeQuestionTableSchema,

@@ -1,5 +1,6 @@
 import type { User } from "firebase/auth";
 import { createContext, useContext } from "react";
+
 import type { UserRead } from "../types";
 
 type AuthContextType = {
@@ -11,7 +12,9 @@ type AuthContextType = {
   logout: () => Promise<void>;
 };
 
-export const AuthContext = createContext<AuthContextType | undefined>(undefined);
+export const AuthContext = createContext<AuthContextType | undefined>(
+  undefined,
+);
 
 export function useAuth() {
   const context = useContext(AuthContext);

@@ -1,8 +1,8 @@
 import type { TableConfig } from "../../../shared/table/config/types";
 import type { QuestionTableRowBase } from "./api";
 import {
-  createQuestionTableColumns,
   createPublishedQuestionTableColumns,
+  createQuestionTableColumns,
   createSharedByMeQuestionTableColumns,
   createSharedWithMeQuestionTableColumns,
   type OwnedQuestionTableSchema,

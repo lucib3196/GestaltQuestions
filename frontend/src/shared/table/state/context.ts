@@ -1,5 +1,6 @@
-import {createContext, useContext} from "react";
+import { createContext, useContext } from "react";
 import { type StoreApi, useStore } from "zustand";
+
 import type { AnyTableSchema } from "../types";
 import type { TableStore } from "./types";
 

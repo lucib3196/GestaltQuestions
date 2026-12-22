@@ -1,8 +1,9 @@
-import {type ReactNode, useState} from "react";
-import type {AnyTableSchema} from "../types";
-import {type AnyTableStoreApi, TableBaseContext} from "./context";
-import {createTableStore} from "./store";
-import type {TableStore} from "./types";
+import { type ReactNode, useState } from "react";
+
+import type { AnyTableSchema } from "../types";
+import { type AnyTableStoreApi, TableBaseContext } from "./context";
+import { createTableStore } from "./store";
+import type { TableStore } from "./types";
 
 type TableBaseProviderProps<Schema extends AnyTableSchema = AnyTableSchema> = {
   children: ReactNode;

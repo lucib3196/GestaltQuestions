@@ -1,5 +1,5 @@
 export { useTableBaseContext } from "./context";
-export {TableBaseProvider} from "./TableBaseProvider";
 export * from "./selection";
 export * from "./store";
+export { TableBaseProvider } from "./TableBaseProvider";
 export * from "./types";

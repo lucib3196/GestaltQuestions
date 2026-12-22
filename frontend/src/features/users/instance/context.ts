@@ -1,9 +1,12 @@
-import {createContext, useContext} from "react";
-import {useStore} from "zustand";
-import type {createUserLookupStore, UserLookupStore} from "./store";
+import { createContext, useContext } from "react";
+import { useStore } from "zustand";
+
+import type { createUserLookupStore, UserLookupStore } from "./store";
 
 type UserLookupStoreApi = ReturnType<typeof createUserLookupStore>;
-export const UserLookupStoreContext = createContext<UserLookupStoreApi | null>(null);
+export const UserLookupStoreContext = createContext<UserLookupStoreApi | null>(
+  null,
+);
 
 export function useUserLookupStore<T>(selector: (state: UserLookupStore) => T) {
   const store = useContext(UserLookupStoreContext);

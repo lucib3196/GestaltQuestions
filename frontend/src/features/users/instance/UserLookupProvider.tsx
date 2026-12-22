@@ -1,8 +1,9 @@
-import {type PropsWithChildren, useState} from "react";
-import {UserLookupStoreContext} from "./context";
-import {createUserLookupStore} from "./store";
+import { type PropsWithChildren, useState } from "react";
 
-export function UserLookupProvider({children}: PropsWithChildren) {
+import { UserLookupStoreContext } from "./context";
+import { createUserLookupStore } from "./store";
+
+export function UserLookupProvider({ children }: PropsWithChildren) {
   const [store] = useState(() => createUserLookupStore());
   return (
     <UserLookupStoreContext.Provider value={store}>
