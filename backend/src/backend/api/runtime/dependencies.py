@@ -9,11 +9,8 @@ from backend.api.question.dependencies import (
     QuestionRepositoryDependency,
     QuestionStorageDependency,
 )
-from backend.runtime.parser import TemplateParser
-from backend.runtime.repository.runtime import QuestionRuntimeRepository
-from backend.runtime.service.resolver import RuntimeResolver
-from backend.runtime.service.runtime import QuestionRunner
-from backend.runtime.service.sync import RuntimeSync
+from backend.runtime import QuestionRunner, RuntimeSync, TemplateRenderer
+from backend.runtime.repository import QuestionRuntimeRepository
 from backend.sandbox_client import SandboxClient
 
 
@@ -41,7 +38,7 @@ def get_question_runner(
         storage=storage,
         runtimes=runtimes,
         client=SandboxClient(base_url=settings.SANDBOX_URL),
-        parser=TemplateParser(),
+        renderer=TemplateRenderer(),
     )
 
 
@@ -53,7 +50,7 @@ def get_runtime_sync(
     runtimes: RuntimeRepositoryDep,
 ) -> RuntimeSync:
     """Build configuration persistence with the same request session."""
-    return RuntimeSync(session=session, runtimes=runtimes, resolver=RuntimeResolver())
+    return RuntimeSync(session=session, runtimes=runtimes)
 
 
 RuntimeSyncDep = Annotated[RuntimeSync, Depends(get_runtime_sync)]

@@ -11,10 +11,14 @@ from app_test.factories.question_factory import MakeQuestion
 from backend.question.repository import QuestionRepository
 from backend.question.storage import QuestionStorage
 from backend.resources import Resource, ResourceStatus, ResourceType
-from backend.runtime.model import QuestionInstance, QuestionRunTime, RuntimeLanguage
-from backend.runtime.parser import TemplateParser, TemplateParserConfig
+from backend.runtime import (
+    QuestionRunner,
+    RuntimeLanguage,
+    TemplateRenderer,
+    TemplateRendererConfig,
+)
+from backend.runtime.models import QuestionInstance, QuestionRuntime
 from backend.runtime.repository import QuestionRuntimeRepository
-from backend.runtime.service.runtime import QuestionRunner
 from backend.sandbox_client import SandboxClient
 from backend.storage import LocalStorage
 
@@ -45,7 +49,7 @@ async def test_runner_uses_saved_metadata_and_files_without_committing_or_saving
             "def generate(): return {'params': {'value': 8}}"
         )
         db_session.add(
-            QuestionRunTime(
+            QuestionRuntime(
                 question_id=question.id,
                 language=RuntimeLanguage.PYTHON,
                 entry="server.py",
@@ -64,8 +68,8 @@ async def test_runner_uses_saved_metadata_and_files_without_committing_or_saving
         storage=QuestionStorage(LocalStorage(), questions),
         runtimes=QuestionRuntimeRepository(db_session),
         client=client,
-        parser=TemplateParser(
-            TemplateParserConfig(stringify=lambda value: f"generated={value}")
+        renderer=TemplateRenderer(
+            TemplateRendererConfig(stringify=lambda value: f"generated={value}")
         ),
     )
 
@@ -87,7 +91,7 @@ async def test_runner_uses_saved_metadata_and_files_without_committing_or_saving
         client.execute.assert_not_awaited()
 
     assert db_session.exec(select(QuestionInstance)).all() == []
-    assert len(db_session.exec(select(QuestionRunTime)).all()) == int(adaptive)
+    assert len(db_session.exec(select(QuestionRuntime)).all()) == int(adaptive)
     with Session(test_engine) as observer:
         assert observer.get(Resource, pending.id) is None
         assert observer.exec(select(QuestionInstance)).all() == []

@@ -40,7 +40,7 @@ class QuestionDownload:
         """Collect the stored files and metadata for an archive."""
         try:
             files = await self._storage.load_files(question_id)
-            runtimes = await self._runtime_db.list_question_runtimes(
+            runtimes = await self._runtime_db.list_for_question(
                 question_id, include_disabled=True
             )
             qinfo = self._repository.to_info(

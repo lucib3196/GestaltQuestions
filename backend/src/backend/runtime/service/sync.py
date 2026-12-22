@@ -3,19 +3,19 @@ from uuid import UUID
 
 from sqlmodel import Session
 
+from backend.runtime.configuration import (
+    RuntimeConfig,
+    RuntimeConfigCreate,
+    RuntimeConfigSource,
+)
 from backend.runtime.exceptions import (
     ConfigurationError,
     InvalidEntryError,
     InvalidFilePayloadError,
 )
-from backend.runtime.model import (
-    QuestionRunTime,
-    QuestionRuntimeBase,
-    QuestionRuntimeCreate,
-    RuntimeConfigSource,
-)
-from backend.runtime.repository.runtime import QuestionRuntimeRepository
-from backend.runtime.service.resolver import RuntimeResolver
+from backend.runtime.models import QuestionRuntime
+from backend.runtime.repository import QuestionRuntimeRepository
+from backend.runtime.service.discovery import discover_runtimes
 
 
 class RuntimeSync:
@@ -25,20 +25,18 @@ class RuntimeSync:
         self,
         session: Session,
         runtimes: QuestionRuntimeRepository,
-        resolver: RuntimeResolver,
     ) -> None:
         """Use a runtime repository bound to the supplied session."""
         self._session = session
         self._runtimes = runtimes
-        self._resolver = resolver
 
     # Public methods
-    async def set_runtimes(
+    async def replace_configurations(
         self,
         question_id: UUID,
-        configurations: Sequence[QuestionRuntimeBase],
+        configurations: Sequence[RuntimeConfig],
         filenames: Sequence[str],
-    ) -> list[QuestionRunTime]:
+    ) -> list[QuestionRuntime]:
         """Replace all configurations with manual definitions in one transaction.
 
         Retained languages preserve their row identities. Omitted languages are
@@ -48,7 +46,7 @@ class RuntimeSync:
         """
         try:
             desired = [
-                QuestionRuntimeCreate(
+                RuntimeConfigCreate(
                     **configuration.model_dump(exclude={"source"}),
                     source=RuntimeConfigSource.MANUAL,
                 )
@@ -58,7 +56,7 @@ class RuntimeSync:
             enabled = [runtime for runtime in desired if runtime.enabled]
             if len(enabled) == 1:
                 enabled[0].is_default = True
-            existing = await self._runtimes.list_question_runtimes(
+            existing = await self._runtimes.list_for_question(
                 question_id, include_disabled=True
             )
             persisted = await self._persist_configurations(
@@ -70,13 +68,13 @@ class RuntimeSync:
             raise
         return persisted
 
-    async def sync_from_files(
+    async def sync_from_filenames(
         self,
         question_id: UUID,
         filenames: Sequence[str],
         *,
         overwrite_manual: bool = False,
-    ) -> list[QuestionRunTime]:
+    ) -> list[QuestionRuntime]:
         """Synchronize runtime configurations and commit the changes.
 
         Manual configurations survive unless a discovered configuration replaces
@@ -86,8 +84,8 @@ class RuntimeSync:
         changes in the supplied session.
         """
         try:
-            discovered = self._resolver.discover(filenames)
-            existing = await self._runtimes.list_question_runtimes(
+            discovered = discover_runtimes(filenames)
+            existing = await self._runtimes.list_for_question(
                 question_id, include_disabled=True
             )
             desired = self._merge_configurations(
@@ -115,7 +113,7 @@ class RuntimeSync:
 
     def _validate_configurations(
         self,
-        configurations: Sequence[QuestionRuntimeCreate],
+        configurations: Sequence[RuntimeConfigCreate],
         filenames: Sequence[str],
     ) -> None:
         """Validate language uniqueness, enabled defaults, and generator entries."""
@@ -140,11 +138,11 @@ class RuntimeSync:
 
     def _merge_configurations(
         self,
-        discovered: Sequence[QuestionRuntimeCreate],
-        existing: Sequence[QuestionRunTime],
+        discovered: Sequence[RuntimeConfigCreate],
+        existing: Sequence[QuestionRuntime],
         *,
         overwrite_manual: bool,
-    ) -> list[QuestionRuntimeCreate]:
+    ) -> list[RuntimeConfigCreate]:
         """Preserve manual definitions and reconcile the effective default."""
         desired = {runtime.language: runtime.model_copy() for runtime in discovered}
 
@@ -153,7 +151,7 @@ class RuntimeSync:
                 continue
             if overwrite_manual and runtime.language in desired:
                 continue
-            configuration = QuestionRuntimeCreate.model_validate(
+            configuration = RuntimeConfigCreate.model_validate(
                 runtime, from_attributes=True
             )
             # Preserve legacy config-file settings as manual definitions.
@@ -178,7 +176,11 @@ class RuntimeSync:
                 manual_defaults[0].language
                 if manual_defaults
                 else next(
-                    (row.language for row in existing if row.enabled and row.is_default),
+                    (
+                        row.language
+                        for row in existing
+                        if row.enabled and row.is_default
+                    ),
                     None,
                 )
             )
@@ -190,9 +192,9 @@ class RuntimeSync:
     async def _persist_configurations(
         self,
         question_id: UUID,
-        existing: Sequence[QuestionRunTime],
-        desired: Sequence[QuestionRuntimeCreate],
-    ) -> list[QuestionRunTime]:
+        existing: Sequence[QuestionRuntime],
+        desired: Sequence[RuntimeConfigCreate],
+    ) -> list[QuestionRuntime]:
         """Update retained rows and delete obsolete file-derived configurations."""
         existing_by_language = {runtime.language: runtime for runtime in existing}
         desired_by_language = {runtime.language: runtime for runtime in desired}
@@ -220,13 +222,13 @@ class RuntimeSync:
                 self._runtimes.delete(runtime)
                 changed = True
 
-        persisted: list[QuestionRunTime] = []
+        persisted: list[QuestionRuntime] = []
         for configuration in desired:
             runtime = existing_by_language.get(configuration.language)
             values = configuration.model_dump()
             if runtime is None:
                 runtime = self._runtimes.add(
-                    QuestionRunTime(question_id=question_id, **values)
+                    QuestionRuntime(question_id=question_id, **values)
                 )
                 changed = True
             elif any(

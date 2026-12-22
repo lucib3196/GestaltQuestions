@@ -16,7 +16,8 @@ from backend.question.tables.lists.owned import (
     owned_questions_statement,
 )
 from backend.resources import ResourceStatus
-from backend.runtime.model import QuestionRunTime, RuntimeLanguage
+from backend.runtime import RuntimeLanguage
+from backend.runtime.models import QuestionRuntime
 
 
 @pytest.mark.parametrize("id_filter", ["question_id", "question_ids"])
@@ -52,12 +53,12 @@ def test_owned_statement_filters_related_records_without_trimming_metadata(
     question.qType = [QuestionType(name=QType.NUM), QuestionType(name=QType.MC)]
     db_session.add_all(
         [
-            QuestionRunTime(
+            QuestionRuntime(
                 question_id=question.id,
                 language=RuntimeLanguage.PYTHON,
                 entry="main.py",
             ),
-            QuestionRunTime(
+            QuestionRuntime(
                 question_id=question.id,
                 language=RuntimeLanguage.JAVASCRIPT,
                 entry="main.js",

@@ -2,7 +2,7 @@ from pydantic import BaseModel
 from sqlmodel import Session
 
 from backend.repository import SQLModelRepository
-from backend.runtime.model import QuestionInstance
+from backend.runtime.models import QuestionInstance
 
 
 class QuestionInstanceRepository(SQLModelRepository[QuestionInstance, BaseModel]):

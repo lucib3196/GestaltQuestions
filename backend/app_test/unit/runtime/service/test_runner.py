@@ -12,6 +12,17 @@ from backend.question.models import QuestionRead
 from backend.question.repository import QuestionRepository
 from backend.question.storage import QuestionStorage
 from backend.resources import ResourceStatus
+from backend.runtime import (
+    PreparedAdaptiveQuestion,
+    PreparedStaticQuestion,
+    QuestionRunner,
+    RuntimeConfigRead,
+    RuntimeConfigSource,
+    RuntimeEntryPoint,
+    RuntimeLanguage,
+    TemplateRenderer,
+    TemplateRendererConfig,
+)
 from backend.runtime.exceptions import (
     ConfigurationError,
     InvalidEntryError,
@@ -20,17 +31,7 @@ from backend.runtime.exceptions import (
     RuntimeExecutionError,
     RuntimeResolutionError,
 )
-from backend.runtime.model import (
-    PreparedAdaptiveQuestion,
-    PreparedStaticQuestion,
-    QuestionRuntimeRead,
-    RunTimeConfigBase,
-    RuntimeConfigSource,
-    RuntimeLanguage,
-)
-from backend.runtime.parser import TemplateParser, TemplateParserConfig
 from backend.runtime.repository import QuestionRuntimeRepository
-from backend.runtime.service.runtime import QuestionRunner
 from backend.sandbox_client import SandboxClient
 from backend.storage import FilePayload
 
@@ -43,17 +44,17 @@ class RunnerSetup:
 
     runner: QuestionRunner
     question: QuestionRead
-    runtime: QuestionRuntimeRead
+    runtime: RuntimeConfigRead
     questions: MagicMock
     storage: MagicMock
     runtimes: MagicMock
     client: MagicMock
-    parser: Mock
+    renderer: Mock
 
 
 @pytest.fixture
 def setup() -> RunnerSetup:
-    """Compose a runner with controlled persistence and a real configured parser."""
+    """Compose a runner with controlled persistence and a real configured renderer."""
     question = QuestionRead(
         id=uuid4(),
         title="Addition",
@@ -63,7 +64,7 @@ def setup() -> RunnerSetup:
         isAdaptive=True,
         ai_generated=False,
     )
-    runtime = QuestionRuntimeRead(
+    runtime = RuntimeConfigRead(
         id=uuid4(),
         question_id=question.id,
         language=RuntimeLanguage.PYTHON,
@@ -88,20 +89,20 @@ def setup() -> RunnerSetup:
         "output": {"params": {"value": 3}, "correct_answers": {"result": 7}},
         "logs": ["generated"],
     }
-    parser = Mock(
-        wraps=TemplateParser(
-            TemplateParserConfig(stringify=lambda value: f"value={value}")
+    renderer = Mock(
+        wraps=TemplateRenderer(
+            TemplateRendererConfig(stringify=lambda value: f"value={value}")
         )
     )
     return RunnerSetup(
-        runner=QuestionRunner(questions, storage, runtimes, client, parser),
+        runner=QuestionRunner(questions, storage, runtimes, client, renderer),
         question=question,
         runtime=runtime,
         questions=questions,
         storage=storage,
         runtimes=runtimes,
         client=client,
-        parser=parser,
+        renderer=renderer,
     )
 
 
@@ -123,7 +124,7 @@ async def test_static_preparation_and_execution_skip_the_client(
     setup.runtimes.get_default.assert_not_awaited()
     setup.runtimes.get_for_language.assert_not_awaited()
     setup.client.execute.assert_not_awaited()
-    setup.parser.render.assert_not_called()
+    setup.renderer.render.assert_not_called()
 
 
 async def test_adaptive_preparation_contains_files_and_runtime_without_execution(
@@ -150,7 +151,7 @@ async def test_explicit_language_selects_the_requested_runtime(
     setup: RunnerSetup,
 ) -> None:
     """Choose the requested language instead of the default runtime."""
-    setup.runtimes.get_for_language.return_value = QuestionRuntimeRead(
+    setup.runtimes.get_for_language.return_value = RuntimeConfigRead(
         id=uuid4(),
         question_id=setup.question.id,
         language=RuntimeLanguage.JAVASCRIPT,
@@ -174,7 +175,7 @@ async def test_explicit_language_selects_the_requested_runtime(
     assert result.question_html == "<p>value=3</p>"
 
 
-async def test_execution_uses_only_prepared_data_and_the_injected_parser(
+async def test_execution_uses_only_prepared_data_and_the_injected_renderer(
     setup: RunnerSetup,
 ) -> None:
     """Render the prepared snapshot without reloading files or runtime settings."""
@@ -193,7 +194,7 @@ async def test_execution_uses_only_prepared_data_and_the_injected_parser(
     assert quiz_data["params"] == {"value": 3}
     assert quiz_data["correct_answers"] == {"result": 7}
     assert setup.client.execute.call_args.args[0]["entry"] == "server.py"
-    assert setup.parser.render.call_count == 2
+    assert setup.renderer.render.call_count == 2
 
 
 async def test_prepared_question_can_generate_independent_results(
@@ -308,7 +309,7 @@ async def test_client_http_failures_preserve_the_status_and_detail(
 
     assert caught.value.status_code == status_code
     assert caught.value.detail["execution_error"] == "client failure"
-    setup.parser.render.assert_not_called()
+    setup.renderer.render.assert_not_called()
 
 
 async def test_unexpected_client_failures_are_wrapped(setup: RunnerSetup) -> None:
@@ -345,14 +346,14 @@ async def test_missing_output_is_reported(setup: RunnerSetup, response: dict) ->
 async def test_malformed_client_responses_are_rejected(
     setup: RunnerSetup, response: object
 ) -> None:
-    """Reject malformed execution responses before passing them to the parser."""
+    """Reject malformed execution responses before passing them to the renderer."""
     setup.client.execute.return_value = response
 
     with pytest.raises(RuntimeExecutionError) as caught:
         await setup.runner.run(setup.question.id)
 
     assert caught.value.status_code == 502
-    setup.parser.render.assert_not_called()
+    setup.renderer.render.assert_not_called()
 
 
 async def test_override_uses_custom_entry_without_runtime_lookup(
@@ -364,7 +365,7 @@ async def test_override_uses_custom_entry_without_runtime_lookup(
     )
     prepared = await setup.runner.prepare(
         setup.question.id,
-        selection=RunTimeConfigBase(
+        selection=RuntimeEntryPoint(
             language=RuntimeLanguage.PYTHON, entry="server2.py", func_name="build"
         ),
     )

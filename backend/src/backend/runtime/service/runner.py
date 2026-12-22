@@ -8,6 +8,11 @@ from fastapi import HTTPException
 from backend.core import logger
 from backend.question.repository import QuestionRepository
 from backend.question.storage.storage import QuestionStorage
+from backend.runtime.configuration import (
+    RuntimeEntryPoint,
+    RuntimeLanguage,
+    RuntimeSelection,
+)
 from backend.runtime.exceptions import (
     ConfigurationError,
     InvalidEntryError,
@@ -15,21 +20,17 @@ from backend.runtime.exceptions import (
     RuntimeExecutionError,
     RuntimeResolutionError,
 )
-from backend.runtime.model import (
+from backend.runtime.execution import (
     PreparedAdaptiveQuestion,
     PreparedQuestion,
     PreparedStaticQuestion,
     QuestionFiles,
-    RenderedQuestionBundle,
-    RunTimeConfigBase,
-    RuntimeExecutionConfig,
-    RuntimeLanguage,
+    RenderedQuestion,
+    RuntimeExecutionPayload,
 )
-from backend.runtime.parser import TemplateParser
-from backend.runtime.repository.runtime import QuestionRuntimeRepository
+from backend.runtime.repository import QuestionRuntimeRepository
+from backend.runtime.service.renderer import TemplateRenderer
 from backend.sandbox_client import SandboxClient
-
-RuntimeSelection = RuntimeLanguage | RunTimeConfigBase | None
 
 
 class QuestionRunner:
@@ -41,14 +42,14 @@ class QuestionRunner:
         storage: QuestionStorage,
         runtimes: QuestionRuntimeRepository,
         client: SandboxClient,
-        parser: TemplateParser,
+        renderer: TemplateRenderer,
     ) -> None:
         """Bind persistence, file loading, execution, and template rendering."""
         self._questions = questions
         self._storage = storage
         self._runtimes = runtimes
         self._client = client
-        self._parser = parser
+        self._renderer = renderer
 
     async def prepare(
         self, question_id: UUID, *, selection: RuntimeSelection = None
@@ -61,7 +62,7 @@ class QuestionRunner:
         if not question.isAdaptive:
             return PreparedStaticQuestion(qmeta=question, question_files=question_files)
 
-        runtime = await self._build_execution_config(
+        runtime = await self._build_execution_payload(
             question_id, question_files, selection=selection
         )
 
@@ -71,17 +72,17 @@ class QuestionRunner:
             runtime=runtime,
         )
 
-    async def execute(self, prepared: PreparedQuestion) -> RenderedQuestionBundle:
+    async def execute(self, prepared: PreparedQuestion) -> RenderedQuestion:
         """Execute when adaptive and return the rendered question without saving it."""
         files = prepared.question_files
         if isinstance(prepared, PreparedStaticQuestion):
-            return RenderedQuestionBundle(
+            return RenderedQuestion(
                 qmeta=prepared.qmeta,
                 question_html=files.question_html,
                 solution_html=files.solution_html,
             )
 
-        response = await self._execute_runtime(prepared)
+        response = await self._execute_generator(prepared)
         question_id = str(prepared.qmeta.id)
         output = response.get("output")
         if output is None:
@@ -100,11 +101,11 @@ class QuestionRunner:
                 status_code=502,
             )
 
-        return RenderedQuestionBundle(
+        return RenderedQuestion(
             qmeta=prepared.qmeta,
-            question_html=self._parser.render(files.question_html, output),
+            question_html=self._renderer.render(files.question_html, output),
             solution_html=(
-                self._parser.render(files.solution_html, output)
+                self._renderer.render(files.solution_html, output)
                 if files.solution_html is not None
                 else None
             ),
@@ -114,12 +115,12 @@ class QuestionRunner:
 
     async def run(
         self, question_id: UUID, *, selection: RuntimeSelection = None
-    ) -> RenderedQuestionBundle:
+    ) -> RenderedQuestion:
         """Prepare and execute a question in one call."""
         prepared = await self.prepare(question_id, selection=selection)
         return await self.execute(prepared)
 
-    async def _execute_runtime(
+    async def _execute_generator(
         self, prepared: PreparedAdaptiveQuestion
     ) -> dict[str, Any]:
         """Execute the selected runtime and translate client failures."""
@@ -148,19 +149,19 @@ class QuestionRunner:
             )
         return response
 
-    async def _build_execution_config(
+    async def _build_execution_payload(
         self,
         question_id: UUID,
         question_files: QuestionFiles,
         *,
         selection: RuntimeSelection = None,
-    ) -> RuntimeExecutionConfig:
+    ) -> RuntimeExecutionPayload:
         """Resolve the selected runtime and attach execution files."""
 
-        runtime: RunTimeConfigBase | None
+        runtime: RuntimeEntryPoint | None
 
         match selection:
-            case RunTimeConfigBase():
+            case RuntimeEntryPoint():
                 runtime = selection
 
             case RuntimeLanguage():
@@ -182,14 +183,13 @@ class QuestionRunner:
 
         if runtime.entry not in question_files.files:
             raise InvalidEntryError(
-                f"Runtime entry '{runtime.entry}' was not found "
-                "in the question files."
+                f"Runtime entry '{runtime.entry}' was not found in the question files."
             )
 
         if not runtime.func_name.strip():
             raise ConfigurationError("The runtime function name must not be empty.")
 
-        return RuntimeExecutionConfig(
+        return RuntimeExecutionPayload(
             language=runtime.language,
             entry=runtime.entry,
             func_name=runtime.func_name,

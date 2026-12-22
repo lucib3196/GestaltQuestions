@@ -12,7 +12,8 @@ from backend.api.dependencies import get_app_settings
 from backend.core.config import get_settings
 from backend.question.models import Question
 from backend.resources import Resource, ResourceStatus, ResourceType
-from backend.runtime.model import QuestionRunTime, RuntimeLanguage
+from backend.runtime import RuntimeLanguage
+from backend.runtime.models import QuestionRuntime
 from backend.sandbox_client import SandboxClient
 from backend.storage import Storage
 
@@ -71,7 +72,7 @@ def test_anonymous_execution_selects_default_or_requested_language(
     db_session.add(public_question)
     db_session.add_all(
         [
-            QuestionRunTime(
+            QuestionRuntime(
                 question_id=public_question.id,
                 language=runtime_language,
                 entry=entry,
@@ -121,13 +122,13 @@ def test_public_discovery_excludes_disabled_runtimes(
     """Keep disabled runtimes out of anonymous discovery even if requested."""
     db_session.add_all(
         [
-            QuestionRunTime(
+            QuestionRuntime(
                 question_id=public_question.id,
                 language=RuntimeLanguage.PYTHON,
                 entry="server.py",
                 is_default=True,
             ),
-            QuestionRunTime(
+            QuestionRuntime(
                 question_id=public_question.id,
                 language=RuntimeLanguage.JAVASCRIPT,
                 entry="server.js",

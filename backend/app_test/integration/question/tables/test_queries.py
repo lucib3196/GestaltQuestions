@@ -19,7 +19,8 @@ from backend.question.tables.lists.in_collection import CollectionQuestionSearch
 from backend.question.tables.lists.owned import OwnedQuestionSearch
 from backend.question.tables.lists.published import PublishedQuestionSearch
 from backend.resources import AccessLevel, ResourceAccess, ResourceStatus, ResourceType
-from backend.runtime.model import QuestionRunTime, RuntimeLanguage
+from backend.runtime import RuntimeLanguage
+from backend.runtime.models import QuestionRuntime
 
 
 def test_projection_returns_question_and_resource_metadata(
@@ -43,12 +44,12 @@ def test_projection_returns_question_and_resource_metadata(
     question.qType = [QuestionType(name=QType.NUM), QuestionType(name=QType.MC)]
     db_session.add_all(
         [
-            QuestionRunTime(
+            QuestionRuntime(
                 question_id=question.id,
                 language=RuntimeLanguage.PYTHON,
                 entry="main.py",
             ),
-            QuestionRunTime(
+            QuestionRuntime(
                 question_id=question.id,
                 language=RuntimeLanguage.JAVASCRIPT,
                 entry="main.js",
