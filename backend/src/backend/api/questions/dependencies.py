@@ -1,17 +1,14 @@
+"""Compose question dependencies and scope-specific authorization."""
+
 from collections.abc import Callable
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import Depends, HTTPException
-from starlette import status
-
-"""Expose question-list searches with their declared request and response models."""
-
-
 from backend.api.dependencies.core import SessionDep
 from backend.api.dependencies.storage import StorageDependency
-from backend.api.dependencies.users import DeveloperActorDep, DeveloperProfileDependency
+from backend.api.dependencies.users import DeveloperActorDep
 from backend.api.resources.dependencies import ResourceAccessRepoDep, ResourceRepoDep
+from backend.developer.model import DeveloperProfile
 from backend.question.download.download import QuestionDownload
 from backend.question.importer.service import QuestionImportService
 from backend.question.manager import QuestionManager
@@ -24,9 +21,16 @@ from backend.question.resolvers.question_access import QuestionAccessResolver
 from backend.question.services import QuestionBookmarkService
 from backend.question.storage import QuestionStorage
 from backend.question.tables import QuestionTables
-from backend.resources import DirectAccessProvider, ResourceType
+from backend.resources import DirectAccessProvider, ResourceAction, ResourceType
 from backend.resources.exceptions import ResourceAccessDenied
+from backend.resources.providers.public_access import PublicAccessResolver
 from backend.runtime.repository import QuestionRuntimeRepository
+from fastapi import Depends, HTTPException
+from starlette import status
+
+# =============================================================================
+# Persistence and saved question files
+# =============================================================================
 
 
 def get_question_repository(session: SessionDep) -> QuestionRepository:
@@ -39,6 +43,114 @@ QuestionRepositoryDependency = Annotated[
 ]
 
 
+def get_question_storage(
+    storage: StorageDependency,
+    repository: QuestionRepositoryDependency,
+) -> QuestionStorage:
+    """Bind question files to the configured storage backend."""
+    return QuestionStorage(storage=storage, repository=repository)
+
+
+QuestionStorageDependency = Annotated[QuestionStorage, Depends(get_question_storage)]
+
+# =============================================================================
+# Management authorization: ownership, direct grants, and collection access
+# =============================================================================
+
+
+def get_management_question_access_resolver(
+    session: SessionDep,
+    resources: ResourceRepoDep,
+    grants: ResourceAccessRepoDep,
+) -> QuestionAccessResolver:
+    """Resolve individual management access without a publication fallback."""
+    return QuestionAccessResolver(
+        direct=DirectAccessProvider(
+            resources,
+            grants,
+            resource_type=ResourceType.QUESTION,
+        ),
+        inherited=CollectionQuestionAccessResolver(session),
+    )
+
+
+ManagementQuestionAccessResolverDep = Annotated[
+    QuestionAccessResolver, Depends(get_management_question_access_resolver)
+]
+
+
+def get_management_question_authorizer(
+    access: ManagementQuestionAccessResolverDep,
+) -> QuestionAuthorizer:
+    """Apply the question policy to individual and inherited access."""
+    return QuestionAuthorizer(access)
+
+
+ManagementQuestionAuthorizerDep = Annotated[
+    QuestionAuthorizer, Depends(get_management_question_authorizer)
+]
+
+# =============================================================================
+# Public authorization: published questions resolve to VIEW
+# Identity requirements are composed separately by the consuming route.
+# =============================================================================
+
+
+def get_public_question_access_resolver(
+    resources: ResourceRepoDep,
+) -> PublicAccessResolver[DeveloperProfile]:
+    """Resolve publication access independently of individual grants."""
+    return PublicAccessResolver[DeveloperProfile](
+        resources,
+        resource_type=ResourceType.QUESTION,
+    )
+
+
+PublicQuestionAccessResolverDep = Annotated[
+    PublicAccessResolver[DeveloperProfile], Depends(get_public_question_access_resolver)
+]
+
+
+def get_public_question_authorizer(
+    access: PublicQuestionAccessResolverDep,
+) -> QuestionAuthorizer:
+    """Apply the existing question policy to published VIEW access."""
+    return QuestionAuthorizer(access)
+
+
+PublicQuestionAuthorizerDep = Annotated[
+    QuestionAuthorizer, Depends(get_public_question_authorizer)
+]
+
+# =============================================================================
+# Question management: always use management-scoped authorization
+# =============================================================================
+
+
+def get_question_manager(
+    session: SessionDep,
+    storage: QuestionStorageDependency,
+    repository: QuestionRepositoryDependency,
+    resources: ResourceRepoDep,
+    authorizer: ManagementQuestionAuthorizerDep,
+) -> QuestionManager:
+    """Build the question manager with individual access authorization."""
+    return QuestionManager(
+        session=session,
+        storage=storage,
+        repository=repository,
+        resources=resources,
+        authorizer=authorizer,
+    )
+
+
+QuestionManagerDependency = Annotated[QuestionManager, Depends(get_question_manager)]
+
+# =============================================================================
+# Bookmarks and question-list queries
+# =============================================================================
+
+
 def get_question_bookmark_service(session: SessionDep) -> QuestionBookmarkService:
     """Build the bookmark service for this request."""
     return QuestionBookmarkService(session)
@@ -49,15 +161,29 @@ QuestionBookmarkDep = Annotated[
 ]
 
 
-def get_question_storage(
-    storage: StorageDependency,
-    repository: QuestionRepositoryDependency,
-) -> QuestionStorage:
-    """Bind question files to the configured storage backend."""
-    return QuestionStorage(storage=storage, repository=repository)
+def get_question_tables(session: SessionDep) -> QuestionTables:
+    """Configure the validated question-list executors for this request."""
+    return QuestionTables(session)
 
 
-QuestionStorageDependency = Annotated[QuestionStorage, Depends(get_question_storage)]
+QuestionTablesDep = Annotated[QuestionTables, Depends(get_question_tables)]
+
+# =============================================================================
+# Import and export construction; route guards authorize their use
+# =============================================================================
+
+
+def get_question_importer(
+    session: SessionDep,
+    manager: QuestionManagerDependency,
+) -> QuestionImportService:
+    """Build the importer using the management-scoped question manager."""
+    return QuestionImportService(session, manager)
+
+
+QuestionImporterDependency = Annotated[
+    QuestionImportService, Depends(get_question_importer)
+]
 
 
 def get_question_download(
@@ -75,89 +201,22 @@ def get_question_download(
 
 QuestionDownloadDep = Annotated[QuestionDownload, Depends(get_question_download)]
 
-
-def get_question_access_resolver(
-    session: SessionDep,
-    resources: ResourceRepoDep,
-    grants: ResourceAccessRepoDep,
-) -> QuestionAccessResolver:
-    """Combine direct and inherited question access for this request."""
-    return QuestionAccessResolver(
-        direct=DirectAccessProvider(
-            resources,
-            grants,
-            resource_type=ResourceType.QUESTION,
-        ),
-        inherited=CollectionQuestionAccessResolver(session),
-    )
+# =============================================================================
+# Route guards: management access and existing developer identity
+# =============================================================================
 
 
-QuestionAccessResolverDep = Annotated[
-    QuestionAccessResolver,
-    Depends(get_question_access_resolver),
-]
-
-
-def get_question_authorizer(
-    access: QuestionAccessResolverDep,
-) -> QuestionAuthorizer:
-    """Bind the question policy to the request's access resolver."""
-    return QuestionAuthorizer(access)
-
-
-QuestionAuthorizerDep = Annotated[
-    QuestionAuthorizer,
-    Depends(get_question_authorizer),
-]
-
-
-def get_question_manager(
-    session: SessionDep,
-    storage: QuestionStorageDependency,
-    repository: QuestionRepositoryDependency,
-    resources: ResourceRepoDep,
-    authorizer: QuestionAuthorizerDep,
-) -> QuestionManager:
-    """Build the question manager with its storage and resource authorization."""
-    return QuestionManager(
-        session=session,
-        storage=storage,
-        repository=repository,
-        resources=resources,
-        authorizer=authorizer,
-    )
-
-
-QuestionManagerDependency = Annotated[QuestionManager, Depends(get_question_manager)]
-
-
-def get_question_importer(
-    session: SessionDep,
-    manager: QuestionManagerDependency,
-    profiles: DeveloperProfileDependency,
-) -> QuestionImportService:
-    return QuestionImportService(session, manager)
-
-
-QuestionImporterDependency = Annotated[
-    QuestionImportService, Depends(get_question_importer)
-]
-
-
-# Authorization Specific
-
-
-def require_question_action(
-    action: QuestionAction,
+def require_management_question_action(
+    action: ResourceAction | QuestionAction,
 ) -> Callable[..., None]:
-    """Build a dependency that requires the specified question action."""
+    """Build a guard requiring individual permission for a question action."""
 
     def authorize(
         question_id: UUID,
         actor: DeveloperActorDep,
-        authorizer: QuestionAuthorizerDep,
+        authorizer: ManagementQuestionAuthorizerDep,
     ) -> None:
-        """Check the actor's access before the endpoint runs."""
+        """Check the developer's individual access before the endpoint runs."""
         try:
             authorizer.require(actor, question_id, action)
         except ResourceAccessDenied as exc:
@@ -172,9 +231,9 @@ def require_question_action(
 def require_question_download(
     question_id: UUID,
     actor: DeveloperActorDep,
-    authorizer: QuestionAuthorizerDep,
+    authorizer: ManagementQuestionAuthorizerDep,
 ) -> UUID:
-    """Authorize the requested question before reading any downloadable files."""
+    """Authorize individual download access before loading files."""
     try:
         authorizer.require(actor, question_id, QuestionAction.DOWNLOAD)
     except ResourceAccessDenied as exc:
@@ -184,9 +243,38 @@ def require_question_download(
     return question_id
 
 
-def get_question_tables(session: SessionDep) -> QuestionTables:
-    """Configure the validated question-list executors for this request."""
-    return QuestionTables(session)
+# =============================================================================
+# Route guards: publication access only; no identity requirement is implied
+# =============================================================================
 
 
-QuestionTablesDep = Annotated[QuestionTables, Depends(get_question_tables)]
+def require_public_question_action(
+    action: ResourceAction | QuestionAction,
+) -> Callable[..., None]:
+    """Build a guard that authorizes an action through publication only."""
+
+    def authorize(
+        question_id: UUID,
+        authorizer: PublicQuestionAuthorizerDep,
+    ) -> None:
+        """Check published access without using the caller's individual grants."""
+        try:
+            authorizer.require(None, question_id, action)
+        except ResourceAccessDenied as exc:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Public question action denied.",
+            ) from exc
+
+    return authorize
+
+
+# =============================================================================
+# Compatibility names: existing consumers retain management authorization
+# =============================================================================
+
+get_question_access_resolver = get_management_question_access_resolver
+QuestionAccessResolverDep = ManagementQuestionAccessResolverDep
+get_question_authorizer = get_management_question_authorizer
+QuestionAuthorizerDep = ManagementQuestionAuthorizerDep
+require_question_action = require_management_question_action

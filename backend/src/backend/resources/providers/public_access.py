@@ -12,13 +12,11 @@ class PublicAccessResolver[ActorT: Actor](AccessLevelProvider[ActorT]):
     def __init__(
         self,
         resources: ResourceRepository,
-        grants: ResourceAccessRepository,
         *,
         resource_type: ResourceType,
     ) -> None:
         """Configure lookups for the expected resource type."""
         self._resources = resources
-        self._grants = grants
         self._resource_type = resource_type
 
     @override

@@ -21,7 +21,7 @@ class QuestionAccessResolver(AccessLevelProvider[DeveloperProfile]):
     @override
     def level_for(
         self,
-        actor: DeveloperProfile ,
+        actor: DeveloperProfile|None ,
         resource_id: UUID,
     ) -> AccessLevel | None:
         """Return the strongest applicable question permission."""
