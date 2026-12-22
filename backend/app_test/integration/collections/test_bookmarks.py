@@ -25,12 +25,17 @@ async def test_bookmarks_can_be_added_listed_and_removed(
 
     assert await bookmarks.add_bookmark(dev_owner.user.id, collection.id)
     assert await bookmarks.add_bookmark(dev_owner.user.id, collection.id)
-    listed = await bookmarks.list_bookmarks(dev_owner.user.id)
+    listed = await bookmarks.list_bookmarks(
+        dev_owner.user.id, actor_id=dev_owner.profile.id
+    )
     assert [item.id for item in listed] == [collection.id]
 
     assert await bookmarks.remove_bookmark(dev_owner.user.id, collection.id)
     assert await bookmarks.remove_bookmark(dev_owner.user.id, collection.id)
-    assert await bookmarks.list_bookmarks(dev_owner.user.id) == []
+    assert (
+        await bookmarks.list_bookmarks(dev_owner.user.id, actor_id=dev_owner.profile.id)
+        == []
+    )
 
 
 @pytest.mark.asyncio

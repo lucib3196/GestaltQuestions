@@ -10,6 +10,7 @@ from backend.collections.models import (
     QuestionCollectionUpdate,
 )
 from backend.question import Question
+from backend.question.resolvers.visibility import QuestionVisibility
 from backend.repository import SQLModelRepository
 from backend.resources import Resource, ResourceStatus, ResourceType
 
@@ -112,10 +113,15 @@ class CollectionRepository(SQLModelRepository[Collection, QuestionCollectionUpda
         self._session.delete(link)
         return True
 
-    def list_question_ids(self, collection_id: UUID) -> list[UUID]:
-        """Return the IDs of questions linked to the collection."""
+    def list_question_ids(
+        self, collection_id: UUID, actor_id: UUID | None
+    ) -> list[UUID]:
+        """Return the linked question IDs visible to the reader."""
         stmt = select(col(QuestionCollectionLink.question_id)).where(
-            col(QuestionCollectionLink.collection_id) == collection_id
+            col(QuestionCollectionLink.collection_id) == collection_id,
+            col(QuestionCollectionLink.question_id).in_(
+                QuestionVisibility.visible_ids(actor_id)
+            ),
         )
         return [
             question_id
@@ -123,15 +129,20 @@ class CollectionRepository(SQLModelRepository[Collection, QuestionCollectionUpda
             if question_id is not None
         ]
 
-    def get_questions_in_collection(self, collection_id: UUID) -> Sequence[Question]:
-        """Return the questions linked to a collection."""
+    def get_questions_in_collection(
+        self, collection_id: UUID, actor_id: UUID
+    ) -> Sequence[Question]:
+        """Return linked questions visible to the authorized developer."""
         stmt = (
             select(Question)
             .join(
                 QuestionCollectionLink,
                 col(QuestionCollectionLink.question_id) == col(Question.id),
             )
-            .where(col(QuestionCollectionLink.collection_id) == collection_id)
+            .where(
+                col(QuestionCollectionLink.collection_id) == collection_id,
+                col(Question.id).in_(QuestionVisibility.visible_ids(actor_id)),
+            )
         )
         return self._session.exec(stmt).all()
 

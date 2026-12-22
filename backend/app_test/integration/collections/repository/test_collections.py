@@ -319,29 +319,35 @@ def test_get_question_link_matches_both_ids(
 
 def test_membership_queries_return_only_questions_in_requested_collection(
     db_session: Session,
+    dev_owner: DeveloperActor,
     collection_repo: CollectionRepository,
     collection_factory: Callable[..., Collection],
     make_question: MakeQuestion,
 ) -> None:
     collection = collection_factory()
     other_collection = collection_factory()
-    linked = [make_question(title=title) for title in ("Question 1", "Question 2")]
-    unrelated = make_question(title="Unrelated question")
+    actor = dev_owner.profile
+    linked = [
+        make_question(actor, title=title) for title in ("Question 1", "Question 2")
+    ]
+    unrelated = make_question(actor, title="Unrelated question")
+    hidden = make_question(title="Hidden draft")
     db_session.add_all(
         [
             QuestionCollectionLink(collection_id=collection.id, question_id=q.id)
             for q in linked
         ]
         + [
+            QuestionCollectionLink(collection_id=collection.id, question_id=hidden.id),
             QuestionCollectionLink(
                 collection_id=other_collection.id, question_id=unrelated.id
-            )
+            ),
         ]
     )
     db_session.commit()
 
-    questions = collection_repo.get_questions_in_collection(collection.id)
-    question_ids = collection_repo.list_question_ids(collection.id)
+    questions = collection_repo.get_questions_in_collection(collection.id, actor.id)
+    question_ids = collection_repo.list_question_ids(collection.id, actor.id)
 
     assert len(questions) == len(question_ids) == 2
     assert {q.id for q in questions} == {q.id for q in linked}
@@ -356,8 +362,8 @@ def test_membership_queries_return_empty_for_collection_without_links(
 ) -> None:
     collection_id = collection_factory().id if exists else uuid4()
 
-    assert collection_repo.get_questions_in_collection(collection_id) == []
-    assert collection_repo.list_question_ids(collection_id) == []
+    assert collection_repo.get_questions_in_collection(collection_id, uuid4()) == []
+    assert collection_repo.list_question_ids(collection_id, None) == []
 
 
 def test_remove_question_deletes_only_requested_membership(
