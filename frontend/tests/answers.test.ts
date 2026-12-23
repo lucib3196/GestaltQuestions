@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 
-import { answersMatch } from "../src/features/QuestionEngine/answers/comparison";
+import { answersMatch } from "../src/features/questions/engine/answers/comparison";
 
 test("choice and matching order is irrelevant but membership and multiplicity matter", () => {
   const selected = ["b", "a"];

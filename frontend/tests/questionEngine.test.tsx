@@ -3,17 +3,17 @@ import { act, type ReactNode, StrictMode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
-import { usePublicQuestionController } from "../src/features/Published/controllers/usePublicQuestionController";
-import { useEditorQuestionController } from "../src/features/QuestionEditor/controllers/useEditorQuestionController";
-import { useQuestionEditorContext } from "../src/features/QuestionEditor/store/context";
-import { QuestionEditorProvider } from "../src/features/QuestionEditor/store/QuestionEditorProvider";
+import { useEditorQuestionController } from "../src/features/questions/editor/controllers/useEditorQuestionController";
+import { useQuestionEditorContext } from "../src/features/questions/editor/store/context";
+import { QuestionEditorProvider } from "../src/features/questions/editor/store/QuestionEditorProvider";
 import {
   QuestionInstanceProvider,
   type QuestionInstanceStore,
   useQuestionInstance,
-} from "../src/features/QuestionEngine/instance";
-import QuestionHTMLToReact from "../src/features/QuestionEngine/render/QuestionHtmlToReact";
-import QuestionView from "../src/features/QuestionEngine/view/QuestionView";
+} from "../src/features/questions/engine/instance";
+import QuestionHTMLToReact from "../src/features/questions/engine/render/QuestionHtmlToReact";
+import QuestionView from "../src/features/questions/engine/view/QuestionView";
+import { usePublicQuestionController } from "../src/features/questions/published/controllers/usePublicQuestionController";
 
 const { get, post, getIdToken, useAuth } = vi.hoisted(() => {
   const getIdToken = vi.fn();
@@ -25,8 +25,11 @@ const { get, post, getIdToken, useAuth } = vi.hoisted(() => {
     useAuth: vi.fn(() => ({ user })),
   };
 });
-vi.mock("../src/services/client", () => ({ default: { get, post } }));
-vi.mock("../src/services/Auth", () => ({ useAuth }));
+vi.mock("../src/shared/api/client", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../src/shared/api/client")>()),
+  default: { get, post },
+}));
+vi.mock("../src/features/auth", () => ({ useAuth }));
 vi.mock("../src/config/apiConfig", () => ({
   questionAPIURL: "https://api.example.test",
 }));

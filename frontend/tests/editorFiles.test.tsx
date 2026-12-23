@@ -3,30 +3,30 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
-import QuestionFileToolBar from "../src/features/QuestionEditor/files/components/QuestionFileToolBar";
-import { useEditableQuestionFiles } from "../src/features/QuestionEditor/files/hooks/useEditableQuestionFiles";
-import { useQuestionEditorContext } from "../src/features/QuestionEditor/store/context";
-import { QuestionEditorProvider } from "../src/features/QuestionEditor/store/QuestionEditorProvider";
+import QuestionFileToolBar from "../src/features/questions/editor/files/components/QuestionFileToolBar";
+import { useEditableQuestionFiles } from "../src/features/questions/editor/files/hooks/useEditableQuestionFiles";
+import { useQuestionEditorContext } from "../src/features/questions/editor/store/context";
+import { QuestionEditorProvider } from "../src/features/questions/editor/store/QuestionEditorProvider";
 
 const { readFiles, writeFile, user } = vi.hoisted(() => ({
   user: { getIdToken: vi.fn(async () => "token") },
   readFiles: vi.fn(),
   writeFile: vi.fn(),
 }));
-vi.mock("../src/services/Auth", () => ({ useAuth: () => ({ user }) }));
-vi.mock("../src/services/DeveloperQuestions/api", () => ({
+vi.mock("../src/features/auth", () => ({ useAuth: () => ({ user }) }));
+vi.mock("../src/features/questions/api/questionsApi", () => ({
   default: { getQuestionFileData: readFiles, writeFile },
 }));
-vi.mock("../src/components/UploadFile", () => ({
+vi.mock("../src/shared/components/UploadFile", () => ({
   ShowUploadedFiles: () => null,
   UploadFiles: () => null,
 }));
-vi.mock("../src/hooks/developerQuestions", async () => ({
-  ...(await import("../src/hooks/developerQuestions/useQuestionFileData")),
-  ...(await import("../src/hooks/developerQuestions/useSaveFile")),
-  ...(await import("../src/hooks/developerQuestions/useCreateFile")),
-  ...(await import("../src/hooks/developerQuestions/useDeleteFile")),
-  ...(await import("../src/hooks/developerQuestions/useUploadFile")),
+vi.mock("../src/features/questions/hooks", async () => ({
+  ...(await import("../src/features/questions/hooks/useQuestionFileData")),
+  ...(await import("../src/features/questions/hooks/useSaveFile")),
+  ...(await import("../src/features/questions/hooks/useCreateFile")),
+  ...(await import("../src/features/questions/hooks/useDeleteFile")),
+  ...(await import("../src/features/questions/hooks/useUploadFile")),
 }));
 
 const file = (filename: string, content: string) => ({
