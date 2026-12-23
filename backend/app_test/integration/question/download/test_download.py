@@ -8,8 +8,9 @@ from app_test.support.actors import DeveloperActor
 from backend.question.download.download import QuestionDownload
 from backend.question.manager import QuestionManager
 from backend.question.repository import QuestionRepository
-from backend.runtime.model import QuestionRunTime, RuntimeLanguage
-from backend.runtime.repository.runtime import QuestionRuntimeRepository
+from backend.runtime import RuntimeLanguage
+from backend.runtime.models import QuestionRuntime
+from backend.runtime.repository import QuestionRuntimeRepository
 
 
 @pytest.fixture
@@ -41,13 +42,13 @@ async def test_download_prepares_zip_payload(
     )
     db_session.add_all(
         [
-            QuestionRunTime(
+            QuestionRuntime(
                 question_id=question.id,
                 language=RuntimeLanguage.PYTHON,
                 entry="generate.py",
                 enabled=True,
             ),
-            QuestionRunTime(
+            QuestionRuntime(
                 question_id=question.id,
                 language=RuntimeLanguage.JAVASCRIPT,
                 entry="generate.js",

@@ -5,20 +5,21 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends, Query
 
-from backend.api.questions.dependencies import (
+from backend.api.developer.dependencies import DeveloperActorDep
+from backend.api.question.dependencies import (
+    QuestionManagerDependency,
     QuestionRepositoryDependency,
-    QuestionStorageDependency,
     require_question_action,
 )
 from backend.question.manager.authorizer import QuestionAction
-from backend.runtime.model import (
-    QuestionRuntimeBase,
-    QuestionRuntimeRead,
-    RenderedQuestionBundle,
+from backend.runtime import (
+    RenderedQuestion,
+    RuntimeConfig,
+    RuntimeConfigRead,
     RuntimeLanguage,
 )
 
-from .dependency import QuestionRunnerDep, RuntimeRepositoryDep, RuntimeSyncDep
+from .dependencies import QuestionRunnerDep, RuntimeRepositoryDep
 from .http_errors import runtime_http_errors
 
 router = APIRouter(
@@ -29,22 +30,22 @@ router = APIRouter(
 
 @router.post(
     "/execute",
-    response_model=RenderedQuestionBundle,
+    response_model=RenderedQuestion,
     dependencies=[Depends(require_question_action(QuestionAction.EXECUTE))],
 )
 async def execute_question(
     question_id: UUID,
     runner: QuestionRunnerDep,
     language: Annotated[RuntimeLanguage | None, Query()] = None,
-) -> RenderedQuestionBundle:
+) -> RenderedQuestion:
     """Execute an explicit language or the default runtime without saving a variant."""
     with runtime_http_errors():
-        return await runner.run(question_id, language=language)
+        return await runner.run(question_id, selection=language)
 
 
 @router.get(
     "/",
-    response_model=list[QuestionRuntimeRead],
+    response_model=list[RuntimeConfigRead],
     dependencies=[Depends(require_question_action(QuestionAction.READ_RUNTIMES))],
 )
 async def get_runtimes(
@@ -52,62 +53,58 @@ async def get_runtimes(
     questions: QuestionRepositoryDependency,
     runtimes: RuntimeRepositoryDep,
     include_disabled: Annotated[bool, Query()] = True,
-) -> list[QuestionRuntimeRead]:
+) -> list[RuntimeConfigRead]:
     """List configurations for an existing question, including disabled ones by default."""
     with runtime_http_errors():
         questions.to_read(question_id)
-        records = await runtimes.list_question_runtimes(
+        records = runtimes.list_for_question(
             question_id, include_disabled=include_disabled
         )
         return [
-            QuestionRuntimeRead.model_validate(record, from_attributes=True)
+            RuntimeConfigRead.model_validate(record, from_attributes=True)
             for record in records
         ]
 
 
 @router.put(
     "/",
-    response_model=list[QuestionRuntimeRead],
+    response_model=list[RuntimeConfigRead],
     dependencies=[Depends(require_question_action(QuestionAction.CONFIGURE_RUNTIMES))],
 )
 async def set_runtimes(
     question_id: UUID,
-    payload: list[QuestionRuntimeBase],
-    questions: QuestionRepositoryDependency,
-    storage: QuestionStorageDependency,
-    sync: RuntimeSyncDep,
-) -> list[QuestionRuntimeRead]:
+    payload: list[RuntimeConfig],
+    actor: DeveloperActorDep,
+    manager: QuestionManagerDependency,
+) -> list[RuntimeConfigRead]:
     """Replace configurations with manual definitions; an empty list clears them."""
     with runtime_http_errors():
-        questions.to_read(question_id)
-        files = await storage.load_files(question_id) if payload else []
-        records = await sync.set_runtimes(question_id, payload, files)
+        records = await manager.replace_runtime_configurations(
+            actor, question_id, payload
+        )
         return [
-            QuestionRuntimeRead.model_validate(record, from_attributes=True)
+            RuntimeConfigRead.model_validate(record, from_attributes=True)
             for record in records
         ]
 
 
 @router.post(
     "/sync-from-files",
-    response_model=list[QuestionRuntimeRead],
+    response_model=list[RuntimeConfigRead],
     dependencies=[Depends(require_question_action(QuestionAction.CONFIGURE_RUNTIMES))],
 )
 async def sync_runtimes(
     question_id: UUID,
-    questions: QuestionRepositoryDependency,
-    storage: QuestionStorageDependency,
-    sync: RuntimeSyncDep,
+    actor: DeveloperActorDep,
+    manager: QuestionManagerDependency,
     overwrite_manual: Annotated[bool, Query()] = False,
-) -> list[QuestionRuntimeRead]:
+) -> list[RuntimeConfigRead]:
     """Reconcile stored configurations with saved files and return the result."""
     with runtime_http_errors():
-        questions.to_read(question_id)
-        files = await storage.load_files(question_id)
-        records = await sync.sync_from_files(
-            question_id, files, overwrite_manual=overwrite_manual
+        records = await manager.sync_runtimes(
+            actor, question_id, overwrite_manual=overwrite_manual
         )
         return [
-            QuestionRuntimeRead.model_validate(record, from_attributes=True)
+            RuntimeConfigRead.model_validate(record, from_attributes=True)
             for record in records
         ]

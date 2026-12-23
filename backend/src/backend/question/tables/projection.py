@@ -10,7 +10,7 @@ from backend.question.models import (
     Topic,
 )
 from backend.resources import Resource, ResourceType
-from backend.runtime.model import QuestionRunTime
+from backend.runtime.models import QuestionRuntime
 
 
 def aggregate_values(value: ColumnElement, dialect: str) -> ColumnElement:
@@ -43,10 +43,10 @@ def question_rows_statement(dialect: str) -> Select:
         .scalar_subquery()
     )
     languages = (
-        select(aggregate_values(col(QuestionRunTime.language), dialect))  # type: ignore
+        select(aggregate_values(col(QuestionRuntime.language), dialect))  # type: ignore
         .where(
-            col(QuestionRunTime.question_id) == question_id,
-            col(QuestionRunTime.enabled),
+            col(QuestionRuntime.question_id) == question_id,
+            col(QuestionRuntime.enabled),
         )
         .scalar_subquery()
     )

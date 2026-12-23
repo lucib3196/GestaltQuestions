@@ -18,7 +18,8 @@ from backend.question import (
 )
 from backend.question.tables.schemas import QuestionSearchParamsBase
 from backend.resources import Resource, ResourceStatus
-from backend.runtime.model import QuestionRunTime, RuntimeLanguage
+from backend.runtime import RuntimeLanguage
+from backend.runtime.models import QuestionRuntime
 
 
 def question_conditions(params: QuestionSearchParamsBase) -> list[ColumnElement[bool]]:
@@ -101,11 +102,11 @@ def _language_condition(
     """Match selected enabled runtimes without changing displayed languages."""
     return (
         select(1)
-        .select_from(QuestionRunTime)
+        .select_from(QuestionRuntime)
         .where(
-            col(QuestionRunTime.question_id) == question_id,
-            col(QuestionRunTime.enabled),
-            col(QuestionRunTime.language).in_(languages),
+            col(QuestionRuntime.question_id) == question_id,
+            col(QuestionRuntime.enabled),
+            col(QuestionRuntime.language).in_(languages),
         )
         .exists()
     )

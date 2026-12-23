@@ -1,148 +1,105 @@
-from collections.abc import Sequence
+"""Discover conventional runtimes and validate generator settings."""
 
-from pydantic import ValidationError
+from collections.abc import Container, Sequence
+from dataclasses import dataclass
+from pathlib import PurePosixPath
 
+from backend.runtime.configuration import (
+    RuntimeConfig,
+    RuntimeConfigCreate,
+    RuntimeConfigSource,
+    RuntimeEntryPoint,
+    RuntimeLanguage,
+)
 from backend.runtime.exceptions import (
     ConfigurationError,
     InvalidEntryError,
     InvalidFilePayloadError,
-    RuntimeResolutionError,
 )
-from backend.runtime.model import (
-    QuestionRuntimeCreate,
-    RunTimeConfig,
-    RuntimeConfigSource,
-    RuntimeLanguage,
-)
-from backend.storage import FilePayload
+
+
+@dataclass(frozen=True)
+class RuntimeConvention:
+    """Define the conventional entry filename for a language."""
+
+    entry: str
+
+    @property
+    def extension(self) -> str:
+        """Derive the required generator suffix from the conventional filename."""
+        return PurePosixPath(self.entry).suffix
+
+
+_CONVENTIONS = {
+    RuntimeLanguage.PYTHON: RuntimeConvention(entry="server.py"),
+    RuntimeLanguage.JAVASCRIPT: RuntimeConvention(entry="server.js"),
+}
 
 
 class RuntimeResolver:
-    """Discover and select runtimes from a saved question's files."""
+    """Discover runtimes and validate saved or temporary generator settings."""
 
-    def discover(self, files: Sequence[FilePayload]) -> list[QuestionRuntimeCreate]:
-        files_by_name = {file.filename: file for file in files}
-        if len(files_by_name) != len(files):
-            raise InvalidFilePayloadError("Question files contain duplicate filenames.")
+    @staticmethod
+    def discover_runtimes(filenames: Sequence[str]) -> list[RuntimeConfigCreate]:
+        """Discover available runtimes using conventional entry filenames."""
+        names = RuntimeResolver._validate_filenames(filenames)
 
-        config_file = files_by_name.get("config.json")
-        if config_file is not None:
-            runtimes = self._from_config(config_file)
-        else:
-            runtimes = self._from_conventions(files_by_name)
-        self._validate_runtimes(runtimes, set(files_by_name))
-        enabled = [runtime for runtime in runtimes if runtime.enabled]
-        # A single enabled runtime is unambiguous.
-        if len(enabled) == 1:
-            enabled[0].is_default = True
-        return runtimes
-
-    def resolve(
-        self,
-        files: Sequence[FilePayload],
-        *,
-        language: RuntimeLanguage | None = None,
-    ):
-        available = [runtime for runtime in self.discover(files) if runtime.enabled]
-        if language is not None:
-            for runtime in available:
-                if runtime.language == language:
-                    return runtime
-
-            raise RuntimeResolutionError(
-                f"No enabled runtime is available for '{language}'."
-            )
-        if not available:
-            raise RuntimeResolutionError(
-                "This adaptive question has no enabled runtime. "
-                "Include server.py, server.js, or a runtime configuration."
-            )
-        for runtime in available:
-            if runtime.is_default:
-                return runtime
-        languages = ", ".join(runtime.language.value for runtime in available)
-        raise RuntimeResolutionError(
-            f"Multiple runtimes are available: {languages}. "
-            "Choose a default in config.json or request a language."
-        )
-
-    def _from_config(self, file: FilePayload) -> list[QuestionRuntimeCreate]:
-        """Parse explicit configuration, preserving its runtime settings."""
-        try:
-            if isinstance(file.content, (str, bytes, bytearray)):
-                config = RunTimeConfig.model_validate_json(file.content)
-            else:
-                config = RunTimeConfig.model_validate(file.content)
-        except ValidationError as error:
-            raise ConfigurationError(
-                f"Invalid runtime configuration in config.json: {error}"
-            ) from error
-
-        return [
-            QuestionRuntimeCreate(
-                **runtime.model_dump(),
-                source=RuntimeConfigSource.CONFIG_FILE,
-            )
-            for runtime in config.runtimes
-        ]
-
-    def _from_conventions(
-        self,
-        filenames: Sequence[str] | dict[str, FilePayload],
-    ) -> list[QuestionRuntimeCreate]:
-        conventions = (
-            (RuntimeLanguage.PYTHON, "server.py"),
-            (RuntimeLanguage.JAVASCRIPT, "server.js"),
-        )
-
-        return [
-            QuestionRuntimeCreate(
+        runtimes = [
+            RuntimeConfigCreate(
                 language=language,
-                entry=entry,
-                func_name="generate",
+                entry=conv.entry,
                 source=RuntimeConfigSource.INFERRED,
             )
-            for language, entry in conventions
-            if entry in filenames
+            for language, conv in _CONVENTIONS.items()
+            if conv.entry in names
         ]
+        if len(runtimes) == 1:
+            runtimes[0].is_default = True
+        return runtimes
 
-    def _validate_runtimes(
-        self,
-        runtimes: Sequence[QuestionRuntimeCreate],
-        filenames: set[str],
+    @staticmethod
+    def validate_configurations(
+        configurations: Sequence[RuntimeConfig], filenames: Sequence[str]
     ) -> None:
-        """Check language uniqueness, enabled entries, and default selection."""
-        languages = [runtime.language for runtime in runtimes]
+        """Validate language uniqueness, enabled defaults, and generator entries."""
+        names = RuntimeResolver._validate_filenames(filenames)
 
+        languages = [runtime.language for runtime in configurations]
         if len(languages) != len(set(languages)):
             raise ConfigurationError("Configure at most one runtime per language.")
 
-        enabled = [runtime for runtime in runtimes if runtime.enabled]
-
+        enabled = [runtime for runtime in configurations if runtime.enabled]
         if sum(runtime.is_default for runtime in enabled) > 1:
             raise ConfigurationError("Configure at most one enabled default runtime.")
-
         for runtime in enabled:
-            if runtime.entry not in filenames:
-                raise InvalidEntryError(
-                    f"Runtime entry '{runtime.entry}' was not found "
-                    "in the question files."
-                )
+            RuntimeResolver.validate_entry_point(runtime, names)
 
-            if not runtime.func_name.strip():
-                raise ConfigurationError(
-                    f"Runtime '{runtime.language}' needs a function name."
-                )
+    @staticmethod
+    def validate_entry_point(
+        runtime: RuntimeEntryPoint, filenames: Container[str]
+    ) -> None:
+        """Check that the entry exists, matches its language and names a function."""
+        if runtime.entry not in filenames:
+            raise InvalidEntryError(
+                f"Runtime entry '{runtime.entry}' was not found in the question files."
+            )
 
+        extension = _CONVENTIONS[runtime.language].extension
+        if PurePosixPath(runtime.entry).suffix != extension:
+            raise InvalidEntryError(
+                f"Runtime entry '{runtime.entry}' must have the '{extension}' "
+                f"extension for language '{runtime.language}'."
+            )
 
-if __name__ == "__main__":
-    resolver = RuntimeResolver()
+        if not runtime.func_name.strip():
+            raise ConfigurationError(
+                f"Runtime '{runtime.language}' needs a function name."
+            )
 
-    files = [
-        FilePayload(
-            filename="server.py",
-            content="def generate(): return {'params': {'length': 4}}",
-        ),
-    ]
-
-    runtime = resolver.resolve(files)
+    @staticmethod
+    def _validate_filenames(filenames: Sequence[str]) -> set[str]:
+        """Reject duplicate filenames and return a set for membership checks."""
+        names = set(filenames)
+        if len(names) != len(filenames):
+            raise InvalidFilePayloadError("Question files contain duplicate filenames.")
+        return names

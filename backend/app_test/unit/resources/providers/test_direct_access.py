@@ -3,23 +3,18 @@ from uuid import uuid4
 
 import pytest
 
-from backend.resources import (
-    AccessLevel,
-    DirectAccessProvider,
-    Resource,
-    ResourceAccess,
-    ResourceType,
-)
+from backend.resources import AccessLevel, DirectAccessProvider, ResourceType
 
 
 @pytest.fixture
 def direct_access() -> SimpleNamespace:
     actor = SimpleNamespace(id=uuid4())
-    resource = Resource(
+    resource = SimpleNamespace(
+        id=uuid4(),
         type=ResourceType.QUESTION,
         owner_id=uuid4(),
     )
-    grant = ResourceAccess(
+    grant = SimpleNamespace(
         resource_id=resource.id,
         granted_to_id=actor.id,
         access_level=AccessLevel.VIEW,

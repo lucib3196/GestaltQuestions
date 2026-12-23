@@ -7,11 +7,12 @@ import pytest
 from app_test.support.authorizers import make_resource_authorizer
 from backend.resources import (
     AccessLevel,
-    AccessLevelProvider,
     CustomResourceAction,
+    DirectAccessProvider,
     ResourceAccessPolicy,
     ResourceAction,
     ResourceAuthorizer,
+    ResourceType,
 )
 from backend.resources.exceptions import ResourceAccessDenied
 
@@ -83,10 +84,14 @@ def test_require_action_uses_the_supplied_policy() -> None:
 
 
 def test_missing_actor_is_denied_before_grant_resolution() -> None:
-    resolver = Mock(spec=AccessLevelProvider)
+    resources, grants = Mock(), Mock()
+    resolver = DirectAccessProvider(
+        resources, grants, resource_type=ResourceType.QUESTION
+    )
     resource_id = uuid4()
     authorizer = ResourceAuthorizer(resolver, LEVEL_POLICY)
     assert not authorizer.allows(None, resource_id, ThresholdAction.EXPORT)
     with pytest.raises(ResourceAccessDenied):
         authorizer.require(None, resource_id, ThresholdAction.EXPORT)
-    resolver.level_for.assert_not_called()
+    resources.get_for_authorization.assert_not_called()
+    grants.get_grant.assert_not_called()

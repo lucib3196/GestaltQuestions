@@ -1,0 +1,45 @@
+"""Build request-scoped runtime dependencies using the shared session."""
+
+from typing import Annotated
+
+from fastapi import Depends, HTTPException
+
+from backend.api.dependencies import SessionDep, SettingDependency
+from backend.api.question.dependencies import (
+    QuestionRepositoryDependency,
+    QuestionStorageDependency,
+)
+from backend.runtime import QuestionRunner, TemplateRenderer
+from backend.runtime.repository import QuestionRuntimeRepository
+from backend.sandbox_client import SandboxClient
+
+
+def get_runtime_repository(session: SessionDep) -> QuestionRuntimeRepository:
+    """Bind runtime persistence to the request's session."""
+    return QuestionRuntimeRepository(session)
+
+
+RuntimeRepositoryDep = Annotated[
+    QuestionRuntimeRepository, Depends(get_runtime_repository)
+]
+
+
+def get_question_runner(
+    questions: QuestionRepositoryDependency,
+    storage: QuestionStorageDependency,
+    runtimes: RuntimeRepositoryDep,
+    settings: SettingDependency,
+) -> QuestionRunner:
+    """Combine saved questions, runtime configuration, and sandbox execution."""
+    if not settings.SANDBOX_URL:
+        raise HTTPException(status_code=503, detail="The sandbox is not configured.")
+    return QuestionRunner(
+        questions=questions,
+        storage=storage,
+        runtimes=runtimes,
+        client=SandboxClient(base_url=settings.SANDBOX_URL),
+        renderer=TemplateRenderer(),
+    )
+
+
+QuestionRunnerDep = Annotated[QuestionRunner, Depends(get_question_runner)]

@@ -3,191 +3,169 @@ from uuid import UUID
 
 from sqlmodel import Session
 
-from backend.runtime.exceptions import (
-    ConfigurationError,
-    InvalidEntryError,
-    InvalidFilePayloadError,
-)
-from backend.runtime.model import (
-    QuestionRunTime,
-    QuestionRuntimeBase,
-    QuestionRuntimeCreate,
+from backend.runtime.configuration import (
+    RuntimeConfig,
+    RuntimeConfigCreate,
     RuntimeConfigSource,
+    RuntimeLanguage,
 )
-from backend.runtime.repository.runtime import QuestionRuntimeRepository
+from backend.runtime.exceptions import ConfigurationError
+from backend.runtime.models import QuestionRuntime
+from backend.runtime.repository import QuestionRuntimeRepository
 from backend.runtime.service.resolver import RuntimeResolver
-from backend.storage import FilePayload
 
 
 class RuntimeSync:
-    """Replace or synchronize runtime metadata and commit the supplied session."""
+    """Flush runtime changes within the caller's transaction.
 
-    def __init__(
-        self,
-        session: Session,
-        runtimes: QuestionRuntimeRepository,
-        resolver: RuntimeResolver,
-    ) -> None:
-        """Use a runtime repository bound to the supplied session."""
+    The caller owns commit and rollback. The session and repository must share
+    the same transaction. Each operation returns all resulting runtime rows.
+    """
+
+    def __init__(self, session: Session, runtimes: QuestionRuntimeRepository) -> None:
+        """Use the same session as the runtime repository."""
         self._session = session
         self._runtimes = runtimes
-        self._resolver = resolver
 
     # Public methods
-    async def set_runtimes(
+
+    def sync_from_filenames(
         self,
         question_id: UUID,
-        configurations: Sequence[QuestionRuntimeBase],
-        files: Sequence[FilePayload],
-    ) -> list[QuestionRunTime]:
-        """Replace all configurations with manual definitions in one transaction.
-
-        Retained languages preserve their row identities. Omitted languages are
-        removed, so an empty collection clears all runtimes. A sole enabled
-        runtime becomes the default. Commit and rollback affect the supplied
-        session, including any other pending changes.
-        """
-        try:
-            desired = [
-                QuestionRuntimeCreate(
-                    **configuration.model_dump(exclude={"source"}),
-                    source=RuntimeConfigSource.MANUAL,
-                )
-                for configuration in configurations
-            ]
-            self._validate_configurations(desired, files)
-            enabled = [runtime for runtime in desired if runtime.enabled]
-            if len(enabled) == 1:
-                enabled[0].is_default = True
-            existing = await self._runtimes.list_question_runtimes(
-                question_id, include_disabled=True
-            )
-            persisted = await self._persist_configurations(
-                question_id, existing, desired
-            )
-            self._session.commit()
-        except Exception:
-            self._session.rollback()
-            raise
-        return persisted
-
-    async def sync_from_files(
-        self,
-        question_id: UUID,
-        files: Sequence[FilePayload],
+        filenames: Sequence[str],
         *,
         overwrite_manual: bool = False,
-    ) -> list[QuestionRunTime]:
-        """Synchronize runtime configurations and commit the changes.
+    ) -> list[QuestionRuntime]:
+        """Refresh inferred settings from a complete list of question filenames.
 
-        Manual configurations survive unless a discovered configuration replaces
-        the same language with overwrite_manual enabled. File-derived settings,
-        including enabled flags, follow the supplied files. Database changes
-        commit on success and roll back on failure, including other pending
-        changes in the supplied session.
+        Manual entries survive unless overwrite_manual is enabled and discovery
+        finds a conventional generator for the same language.
         """
-        try:
-            discovered = self._resolver.discover(files)
-            existing = await self._runtimes.list_question_runtimes(
-                question_id, include_disabled=True
-            )
-            desired = self._merge_configurations(
-                discovered,
-                existing,
-                overwrite_manual=overwrite_manual,
-            )
+        discovered = RuntimeResolver.discover_runtimes(filenames)
+        existing = self._load(question_id)
+        desired = self._merge_configurations(
+            discovered, existing, overwrite_manual=overwrite_manual
+        )
+        return self._apply(question_id, existing, desired, filenames)
 
-            self._validate_configurations(desired, files)
+    def configure_runtime(
+        self,
+        question_id: UUID,
+        configuration: RuntimeConfig,
+        filenames: Sequence[str],
+    ) -> list[QuestionRuntime]:
+        """Set one manual entry and keep the current default unless explicitly selected."""
+        existing = self._load(question_id)
+        desired = [
+            self._copy(row)
+            for row in existing
+            if row.language != configuration.language
+        ]
+        desired.append(self._manual(configuration))
+        preferred = configuration.language if configuration.is_default else None
+        return self._apply(
+            question_id, existing, desired, filenames, preferred=preferred
+        )
 
-            persisted = await self._persist_configurations(
-                question_id,
-                existing,
-                desired,
-            )
-            self._session.commit()
+    def replace_configurations(
+        self,
+        question_id: UUID,
+        configurations: Sequence[RuntimeConfig],
+        filenames: Sequence[str],
+    ) -> list[QuestionRuntime]:
+        """Replace all settings with manual definitions. An empty list clears them."""
+        desired = [self._manual(config) for config in configurations]
+        RuntimeResolver.validate_configurations(desired, filenames)
+        self._select_default(desired, None)
+        return self._persist_configurations(
+            question_id, self._load(question_id), desired
+        )
 
-        except Exception:
-            self._session.rollback()
-            raise
+    def set_default(
+        self, question_id: UUID, language: RuntimeLanguage
+    ) -> list[QuestionRuntime]:
+        """Select an enabled language without changing its source or entry."""
+        existing = self._load(question_id)
+        desired = [self._copy(row) for row in existing]
+        self._select_default(desired, language)
+        return self._persist_configurations(question_id, existing, desired)
 
-        return persisted
+    def reset_to_inferred(
+        self,
+        question_id: UUID,
+        language: RuntimeLanguage,
+        filenames: Sequence[str],
+    ) -> list[QuestionRuntime]:
+        """Restore one conventional entry and leave other languages configured."""
+        discovered = RuntimeResolver.discover_runtimes(filenames)
+        inferred = next((row for row in discovered if row.language == language), None)
+        if inferred is None:
+            raise ConfigurationError(f"No conventional generator for '{language}'.")
+
+        existing = self._load(question_id)
+        desired = [self._copy(row) for row in existing if row.language != language]
+        inferred.is_default = False
+        desired.append(inferred)
+        return self._apply(question_id, existing, desired, filenames)
 
     # Private helpers
 
-    def _validate_configurations(
-        self,
-        configurations: Sequence[QuestionRuntimeCreate],
-        files: Sequence[FilePayload],
-    ) -> None:
-        """Validate language uniqueness, enabled defaults, and generator entries."""
-        filenames = {file.filename for file in files}
-        if len(filenames) != len(files):
-            raise InvalidFilePayloadError("Question files contain duplicate filenames.")
-        languages = [runtime.language for runtime in configurations]
-        if len(languages) != len(set(languages)):
-            raise ConfigurationError("Configure at most one runtime per language.")
-        enabled = [runtime for runtime in configurations if runtime.enabled]
-        if sum(runtime.is_default for runtime in enabled) > 1:
-            raise ConfigurationError("Configure at most one enabled default runtime.")
-        for runtime in enabled:
-            if runtime.entry not in filenames:
-                raise InvalidEntryError(
-                    f"Runtime entry '{runtime.entry}' was not found in the question files."
-                )
-            if not runtime.func_name.strip():
-                raise ConfigurationError(
-                    f"Runtime '{runtime.language}' needs a function name."
-                )
+    def _load(self, question_id: UUID) -> Sequence[QuestionRuntime]:
+        """Include disabled settings so discovery cannot silently re-enable them."""
+        return self._runtimes.list_for_question(question_id, include_disabled=True)
 
     def _merge_configurations(
         self,
-        discovered: Sequence[QuestionRuntimeCreate],
-        existing: Sequence[QuestionRunTime],
+        discovered: Sequence[RuntimeConfigCreate],
+        existing: Sequence[QuestionRuntime],
         *,
         overwrite_manual: bool,
-    ) -> list[QuestionRuntimeCreate]:
-        """Preserve manual definitions and reconcile the effective default."""
-        desired = {runtime.language: runtime.model_copy() for runtime in discovered}
-
-        for runtime in existing:
-            if runtime.source != RuntimeConfigSource.MANUAL:
+    ) -> list[RuntimeConfigCreate]:
+        """Rebuild inferred entries, then overlay manual and legacy settings."""
+        # Discovery only sees conventional files. Choose the default after merging.
+        desired = {
+            config.language: config.model_copy(update={"is_default": False})
+            for config in discovered
+        }
+        for row in existing:
+            if row.source == RuntimeConfigSource.INFERRED:
                 continue
-            if overwrite_manual and runtime.language in desired:
+            if overwrite_manual and row.language in desired:
                 continue
-            desired[runtime.language] = QuestionRuntimeCreate.model_validate(
-                runtime, from_attributes=True
-            )
-
-        enabled = [runtime for runtime in desired.values() if runtime.enabled]
-        manual_defaults = [
-            runtime
-            for runtime in enabled
-            if runtime.source == RuntimeConfigSource.MANUAL and runtime.is_default
-        ]
-        if len(manual_defaults) > 1:
-            raise ConfigurationError(
-                "Configure at most one enabled manual default runtime."
-            )
-
-        if manual_defaults:
-            default_language = manual_defaults[0].language
-            for runtime in enabled:
-                runtime.is_default = runtime.language == default_language
-        elif sum(runtime.is_default for runtime in enabled) > 1:
-            raise ConfigurationError("Configure at most one enabled default runtime.")
-
-        if len(enabled) == 1:
-            enabled[0].is_default = True
-
+            desired[row.language] = self._manual(row)
         return list(desired.values())
 
-    async def _persist_configurations(
+    def _apply(
         self,
         question_id: UUID,
-        existing: Sequence[QuestionRunTime],
-        desired: Sequence[QuestionRuntimeCreate],
-    ) -> list[QuestionRunTime]:
-        """Update retained rows and delete obsolete file-derived configurations."""
+        existing: Sequence[QuestionRuntime],
+        desired: list[RuntimeConfigCreate],
+        filenames: Sequence[str],
+        *,
+        preferred: RuntimeLanguage | None = None,
+    ) -> list[QuestionRuntime]:
+        """Preserve an available default and validate before changing stored rows."""
+        if preferred is None:
+            available = {config.language for config in desired if config.enabled}
+            preferred = next(
+                (
+                    row.language
+                    for row in existing
+                    if row.enabled and row.is_default and row.language in available
+                ),
+                None,
+            )
+        self._select_default(desired, preferred)
+        RuntimeResolver.validate_configurations(desired, filenames)
+        return self._persist_configurations(question_id, existing, desired)
+
+    def _persist_configurations(
+        self,
+        question_id: UUID,
+        existing: Sequence[QuestionRuntime],
+        desired: Sequence[RuntimeConfigCreate],
+    ) -> list[QuestionRuntime]:
+        """Flush changes in place and remove languages omitted from the desired set."""
         existing_by_language = {runtime.language: runtime for runtime in existing}
         desired_by_language = {runtime.language: runtime for runtime in desired}
 
@@ -214,13 +192,13 @@ class RuntimeSync:
                 self._runtimes.delete(runtime)
                 changed = True
 
-        persisted: list[QuestionRunTime] = []
+        persisted: list[QuestionRuntime] = []
         for configuration in desired:
             runtime = existing_by_language.get(configuration.language)
             values = configuration.model_dump()
             if runtime is None:
                 runtime = self._runtimes.add(
-                    QuestionRunTime(question_id=question_id, **values)
+                    QuestionRuntime(question_id=question_id, **values)
                 )
                 changed = True
             elif any(
@@ -235,3 +213,36 @@ class RuntimeSync:
             self._session.flush()
 
         return persisted
+
+    # Static methods
+
+    @staticmethod
+    def _select_default(
+        desired: Sequence[RuntimeConfigCreate],
+        preferred: RuntimeLanguage | None,
+    ) -> None:
+        """Apply a preferred or sole enabled language, otherwise keep supplied flags."""
+        enabled = [config for config in desired if config.enabled]
+        if preferred is not None:
+            if not any(config.language == preferred for config in enabled):
+                raise ConfigurationError(f"No enabled runtime for '{preferred}'.")
+        elif len(enabled) == 1:
+            preferred = enabled[0].language
+        else:
+            return
+
+        for config in enabled:
+            config.is_default = config.language == preferred
+
+    @staticmethod
+    def _copy(row: QuestionRuntime) -> RuntimeConfigCreate:
+        """Copy stored settings without modifying an attached database row."""
+        return RuntimeConfigCreate.model_validate(row, from_attributes=True)
+
+    @staticmethod
+    def _manual(config: RuntimeConfig) -> RuntimeConfigCreate:
+        """Copy only configurable fields and mark their source as manual."""
+        return RuntimeConfigCreate(
+            **config.model_dump(include=set(RuntimeConfig.model_fields)),
+            source=RuntimeConfigSource.MANUAL,
+        )
