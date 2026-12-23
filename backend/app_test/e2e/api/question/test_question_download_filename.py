@@ -6,7 +6,7 @@ from fastapi.testclient import TestClient
 
 from app_test.factories.question_factory import MakeQuestion
 from app_test.support.developer import DeveloperActor
-from backend.api.dependencies.users import get_current_user_id
+from backend.api.accounts.dependencies import get_current_user_id
 from backend.storage import Storage
 from backend.utils import safe_dir_name
 
