@@ -2,6 +2,7 @@ import asyncio
 import re
 from collections.abc import Sequence
 from typing import Annotated
+from unicodedata import normalize
 from urllib.parse import quote
 from uuid import UUID
 
@@ -305,6 +306,16 @@ async def delete_file(
 QuestionDownloadId = Annotated[UUID, Depends(require_question_download)]
 
 
+def _question_zip_filename(title: str, question_id: UUID) -> str:
+    """Build a camelCase ZIP filename with a question ID fallback."""
+    ascii_title = normalize("NFKD", title).encode("ascii", "ignore").decode("ascii")
+    words = re.findall(r"[A-Z]+(?=[A-Z][a-z])|[A-Z]?[a-z]+|[A-Z]+|[0-9]+", ascii_title)
+    stem = "".join(word.capitalize() for word in words)
+    if not stem:
+        return f"untitledQuestion{question_id.hex[:5]}.zip"
+    return f"{stem[:1].lower()}{stem[1:100]}.zip"
+
+
 @download_router.post("/{question_id}/download")
 async def download_question_as_zip(
     question_id: QuestionDownloadId,
@@ -315,7 +326,7 @@ async def download_question_as_zip(
     return _attachment_response(
         download_zip(payload.files, folder_name=payload.folder_name),
         "application/zip",
-        f"{payload.folder_name}.zip",
+        _question_zip_filename(payload.folder_name, question_id),
     )
 
 

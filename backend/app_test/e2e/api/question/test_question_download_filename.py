@@ -1,4 +1,5 @@
 from io import BytesIO
+from uuid import uuid4
 from zipfile import ZipFile
 
 import pytest
@@ -25,10 +26,10 @@ def test_question_download_uses_camel_case_zip_filename(
     dev_owner: DeveloperActor,
     make_question: MakeQuestion,
     raw_storage: Storage,
-    storage_base_path: str,
     title: str,
     expected_stem: str | None,
 ) -> None:
+    storage_base_path = raw_storage.create_dir(f"downloads/{uuid4()}").rstrip("/")
     raw_storage.write(f"{storage_base_path}/question.html", b"<p>Question</p>")
     question = make_question(
         dev_owner.profile,
@@ -40,7 +41,7 @@ def test_question_download_uses_camel_case_zip_filename(
         dev_owner.user.id
     )
 
-    response = api_client.post(f"/developer/questions/{question.id}/download")
+    response = api_client.post(f"/questions/{question.id}/download")
 
     assert response.status_code == 200
     assert response.headers["content-type"] == "application/zip"

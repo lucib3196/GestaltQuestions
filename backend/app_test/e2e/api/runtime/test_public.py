@@ -28,7 +28,7 @@ def configure_runtime_settings(api_client: TestClient) -> None:
 @pytest.fixture
 def public_question(make_question: MakeQuestion, raw_storage: Storage) -> Question:
     """Persist a published static question and its templates."""
-    storage_path = raw_storage.create_dir(f"public-runtimes/{uuid4()}")
+    storage_path = raw_storage.create_dir(f"public-runtimes/{uuid4()}").rstrip("/")
     raw_storage.write(f"{storage_path}/question.html", "<p>Static question</p>")
     raw_storage.write(f"{storage_path}/solution.html", "<p>Static solution</p>")
     return make_question(

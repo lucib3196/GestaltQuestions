@@ -20,7 +20,7 @@ def test_sync_and_manual_configuration_use_only_filenames(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """Discover server.py and save an alternative entry without reading either file."""
-    path = raw_storage.create_dir(f"runtime-management/{uuid4()}")
+    path = raw_storage.create_dir(f"runtime-management/{uuid4()}").rstrip("/")
     for name in ("server.py", "server2.py", "config.json"):
         raw_storage.write(f"{path}/{name}", "unused")
     question = make_question(
