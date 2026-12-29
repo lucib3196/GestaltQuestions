@@ -2,7 +2,7 @@ from fastapi import APIRouter
 from fastapi.exceptions import HTTPException
 from starlette import status
 
-from backend.api.dependencies.users import CurrentUser
+from backend.api.accounts.dependencies import CurrentUser
 from backend.developer.exceptions import (
     DeveloperAccessDenied,
     DeveloperProfileError,
