@@ -1,48 +1,26 @@
-from collections.abc import Sequence
+"""Expose authenticated collection operations and compose bookmark routes."""
+
 from uuid import UUID
 
 from fastapi import APIRouter, Query
-from pydantic import BaseModel
 
-from backend.api.dependencies.users import (
-    CurrentUser,
-    DeveloperActorDep,
-    DeveloperReaderDep,
-)
-from backend.api.questions.dependencies import QuestionManagerDependency
+from backend.api.developer.dependencies import DeveloperActorDep, DeveloperReaderDep
+from backend.api.question.dependencies import QuestionManagerDependency
 from backend.collections.models import (
-    Collection,
     QuestionCollectionCreate,
     QuestionCollectionLink,
     QuestionCollectionRead,
     QuestionCollectionUpdate,
 )
-from backend.collections.repository.collections import CollectionRepository
-from backend.resources import Resource, ResourceStatus
-from backend.utils import convert_uuid
 
-from .dependencies import CollectionBookmarkDep, CollectionManagerDep, CollectionRepoDep
+from .bookmarks import router as bookmarks_router
+from .dependencies import CollectionManagerDep, CollectionRepoDep
 from .http_errors import collection_http_errors
+from .responses import collection_detail
+from .schemas import CollectionQuestionPayload
 
 router = APIRouter(prefix="/collections", tags=["Collections"])
-
-
-class CollectionQuestionPayload(BaseModel):
-    """Identify the question to add to a collection."""
-
-    question_id: UUID
-
-
-def collection_detail(
-    resource: Resource,
-    collection: Collection,
-    repo: CollectionRepository,
-    actor_id: UUID | None,
-) -> QuestionCollectionRead:
-    """Build a collection response with the reader's visible question IDs."""
-    return QuestionCollectionRead.from_collection(
-        resource, collection, repo.list_question_ids(collection.id, actor_id)
-    )
+router.include_router(bookmarks_router)
 
 
 @router.post("/", status_code=201)
@@ -101,39 +79,6 @@ def search_published_collections(
     ]
 
 
-@router.get("/bookmarks")
-async def list_collection_bookmarks(
-    current_user: CurrentUser,
-    actor: DeveloperReaderDep,
-    bookmarks: CollectionBookmarkDep,
-) -> Sequence[QuestionCollectionRead]:
-    """List the signed-in user's published collection bookmarks."""
-    with collection_http_errors():
-        return await bookmarks.list_bookmarks(
-            convert_uuid(current_user), actor_id=actor.id if actor else None
-        )
-
-
-@router.put("/{collection_id}/bookmark")
-async def add_collection_bookmark(
-    collection_id: UUID, current_user: CurrentUser, bookmarks: CollectionBookmarkDep
-) -> bool:
-    """Bookmark a published collection for the current user."""
-    with collection_http_errors():
-        return await bookmarks.add_bookmark(convert_uuid(current_user), collection_id)
-
-
-@router.delete("/{collection_id}/bookmark")
-async def remove_collection_bookmark(
-    collection_id: UUID, current_user: CurrentUser, bookmarks: CollectionBookmarkDep
-) -> bool:
-    """Remove the current user's bookmark for a collection."""
-    with collection_http_errors():
-        return await bookmarks.remove_bookmark(
-            convert_uuid(current_user), collection_id
-        )
-
-
 @router.get("/{collection_id}")
 def get_collection(
     collection_id: UUID,
@@ -143,7 +88,7 @@ def get_collection(
 ) -> QuestionCollectionRead:
     """Return a collection the current user can read."""
     with collection_http_errors():
-        resource, collection = manager.get(actor, collection_id)
+        resource, collection = manager.get_details(actor, collection_id)
     return collection_detail(resource, collection, repo, actor.id if actor else None)
 
 
@@ -156,13 +101,8 @@ def update_collection(
     repo: CollectionRepoDep,
 ) -> QuestionCollectionRead:
     """Update a collection's metadata and resource status."""
-    status = (
-        ResourceStatus(payload.status.value) if payload.status is not None else None
-    )
     with collection_http_errors():
-        resource, collection = manager.edit(
-            actor, collection_id, payload, status=status
-        )
+        resource, collection = manager.update(actor, collection_id, payload)
     return collection_detail(resource, collection, repo, actor.id)
 
 
@@ -188,7 +128,7 @@ def add_question_to_collection(
 ) -> QuestionCollectionLink:
     """Add a readable question to an editable collection."""
     with collection_http_errors():
-        questions.get(actor, payload.question_id)
+        questions.get_details(actor, payload.question_id)
         return manager.add_question(actor, collection_id, payload.question_id)
 
 

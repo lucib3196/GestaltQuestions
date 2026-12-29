@@ -9,7 +9,7 @@ from backend.collections.manager.manager import CollectionManager
 from backend.collections.models import Collection, QuestionCollectionLink
 from backend.developer import DeveloperProfile
 from backend.question import Question
-from backend.resources import AccessLevel, AccessManager, Resource
+from backend.resources import AccessLevel, Resource, ResourceGrantManager
 from backend.resources.exceptions import ResourceAccessDenied
 
 
@@ -18,10 +18,10 @@ def contributor(
     owned_collection: Collection,
     dev_owner: DeveloperActor,
     dev_other: DeveloperActor,
-    access: AccessManager[DeveloperProfile],
+    access: ResourceGrantManager[DeveloperProfile],
 ) -> DeveloperProfile:
     """Give another developer permission to contribute questions."""
-    access.create(
+    access.upsert(
         dev_owner.profile,
         dev_other.profile,
         owned_collection.id,
@@ -70,14 +70,14 @@ def test_revoking_contributor_access_preserves_contribution(
     owned_collection: Collection,
     dev_owner: DeveloperActor,
     contributor: DeveloperProfile,
-    access: AccessManager[DeveloperProfile],
+    access: ResourceGrantManager[DeveloperProfile],
     make_question: MakeQuestion,
 ) -> None:
     """Preserve contributions after removing collection access."""
     question = make_question(contributor)
     collection_manager.add_question(contributor, owned_collection.id, question.id)
 
-    assert access.delete(dev_owner.profile, contributor, owned_collection.id)
+    assert access.revoke_if_present(dev_owner.profile, contributor, owned_collection.id)
     assert access.get(contributor, owned_collection.id) is None
 
     with Session(db_session.get_bind()) as persisted:
@@ -99,13 +99,13 @@ def test_removed_contributor_can_withdraw_own_question(
     owned_collection: Collection,
     dev_owner: DeveloperActor,
     contributor: DeveloperProfile,
-    access: AccessManager[DeveloperProfile],
+    access: ResourceGrantManager[DeveloperProfile],
     make_question: MakeQuestion,
 ) -> None:
     """Allow contributors to withdraw questions they still own."""
     question = make_question(contributor)
     collection_manager.add_question(contributor, owned_collection.id, question.id)
-    assert access.delete(dev_owner.profile, contributor, owned_collection.id)
+    assert access.revoke_if_present(dev_owner.profile, contributor, owned_collection.id)
 
     with pytest.raises(ResourceAccessDenied):
         collection_manager.get(contributor, owned_collection.id)
@@ -140,7 +140,7 @@ def test_removed_contributor_cannot_withdraw_ineligible_question(
     owned_collection: Collection,
     dev_owner: DeveloperActor,
     contributor: DeveloperProfile,
-    access: AccessManager[DeveloperProfile],
+    access: ResourceGrantManager[DeveloperProfile],
     make_question: MakeQuestion,
     scenario: str,
 ) -> None:
@@ -159,7 +159,7 @@ def test_removed_contributor_cannot_withdraw_ineligible_question(
         resource.owner_id = owner.id
         db_session.commit()
 
-    assert access.delete(owner, contributor, owned_collection.id)
+    assert access.revoke_if_present(owner, contributor, owned_collection.id)
 
     with pytest.raises(ResourceAccessDenied):
         collection_manager.remove_question(

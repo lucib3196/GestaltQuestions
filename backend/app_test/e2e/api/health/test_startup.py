@@ -1,3 +1,6 @@
+from unittest.mock import patch
+
+
 def test_startup_connection(api_client) -> None:
     response = api_client.get("/health/live")
     response.json()
@@ -22,13 +25,14 @@ def test_firebase_health(
     api_client,
     raw_storage,
 ) -> None:
-    response = api_client.get("/health/firebase")
-
     if raw_storage.get_storage_type() == "local":
+        with patch("firebase_admin.get_app", side_effect=ValueError):
+            response = api_client.get("/health/firebase")
         assert response.status_code == 503
         assert response.json()["detail"] == "Firebase Admin app is not initialized"
         return
 
+    response = api_client.get("/health/firebase")
     assert response.status_code == 200
 
     data = response.json()

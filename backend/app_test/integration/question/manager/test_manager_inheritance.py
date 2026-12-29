@@ -21,9 +21,9 @@ from backend.question import Question
 from backend.question.manager import QuestionManager
 from backend.resources import (
     AccessLevel,
-    AccessManager,
     Resource,
     ResourceAccess,
+    ResourceGrantManager,
     ResourceStatus,
 )
 from backend.resources.exceptions import ResourceAccessDenied
@@ -31,7 +31,7 @@ from backend.resources.exceptions import ResourceAccessDenied
 
 def share_collection(
     collections: CollectionManager,
-    grants: AccessManager[DeveloperProfile],
+    grants: ResourceGrantManager[DeveloperProfile],
     owner: DeveloperProfile,
     recipient: DeveloperProfile,
     question_id: UUID,
@@ -42,7 +42,7 @@ def share_collection(
         owner, QuestionCollectionCreate(title="Shared collection")
     )
     collections.add_question(owner, collection.id, question_id)
-    grants.create(owner, recipient, collection.id, level)
+    grants.upsert(owner, recipient, collection.id, level)
     return collection.id
 
 
@@ -59,7 +59,7 @@ def share_collection(
 async def test_collection_grant_cascades_without_question_grant_rows(
     question_manager: QuestionManager,
     collection_manager: CollectionManager,
-    resource_grants: AccessManager[DeveloperProfile],
+    resource_grants: ResourceGrantManager[DeveloperProfile],
     db_session: Session,
     managed_question: tuple[Resource, Question],
     manager_actor: DeveloperProfile,
@@ -121,7 +121,7 @@ async def test_collection_grant_cascades_without_question_grant_rows(
 async def test_removing_collection_access_preserves_direct_question_access(
     question_manager: QuestionManager,
     collection_manager: CollectionManager,
-    resource_grants: AccessManager[DeveloperProfile],
+    resource_grants: ResourceGrantManager[DeveloperProfile],
     managed_question: tuple[Resource, Question],
     manager_actor: DeveloperProfile,
     dev_other: DeveloperActor,
@@ -130,7 +130,7 @@ async def test_removing_collection_access_preserves_direct_question_access(
     """Removing inherited EDIT retains an independent direct VIEW grant."""
     _, question = managed_question
     question_id = question.id
-    resource_grants.create(
+    resource_grants.upsert(
         manager_actor, dev_other.profile, question_id, AccessLevel.VIEW
     )
     collection_id = share_collection(
@@ -143,7 +143,9 @@ async def test_removing_collection_access_preserves_direct_question_access(
     )
     await run_operation(question_manager, "edit", dev_other.profile, question_id)
     if change == "revoke":
-        resource_grants.delete(manager_actor, dev_other.profile, collection_id)
+        resource_grants.revoke_if_present(
+            manager_actor, dev_other.profile, collection_id
+        )
     else:
         collection_manager.remove_question(manager_actor, collection_id, question_id)
     assert question_manager.get(dev_other.profile, question_id)[1].id == question_id
@@ -184,7 +186,7 @@ async def test_published_collection_does_not_publish_a_linked_draft(
 async def test_direct_and_collection_access_preserve_the_strongest_permission(
     question_manager: QuestionManager,
     collection_manager: CollectionManager,
-    resource_grants: AccessManager[DeveloperProfile],
+    resource_grants: ResourceGrantManager[DeveloperProfile],
     managed_question: tuple[Resource, Question],
     manager_actor: DeveloperProfile,
     dev_other: DeveloperActor,
@@ -193,7 +195,7 @@ async def test_direct_and_collection_access_preserve_the_strongest_permission(
     """A weaker direct or inherited grant must not downgrade stronger access."""
     _, question = managed_question
     question_id = question.id
-    resource_grants.create(manager_actor, dev_other.profile, question_id, direct_level)
+    resource_grants.upsert(manager_actor, dev_other.profile, question_id, direct_level)
     share_collection(
         collection_manager,
         resource_grants,
@@ -214,7 +216,7 @@ async def test_direct_and_collection_access_preserve_the_strongest_permission(
 async def test_access_uses_the_strongest_remaining_collection_grant(
     question_manager: QuestionManager,
     collection_manager: CollectionManager,
-    resource_grants: AccessManager[DeveloperProfile],
+    resource_grants: ResourceGrantManager[DeveloperProfile],
     managed_question: tuple[Resource, Question],
     manager_actor: DeveloperProfile,
     dev_other: DeveloperActor,
@@ -239,7 +241,7 @@ async def test_access_uses_the_strongest_remaining_collection_grant(
         AccessLevel.EDIT,
     )
     await run_operation(question_manager, "edit", dev_other.profile, question_id)
-    resource_grants.delete(manager_actor, dev_other.profile, editable)
+    resource_grants.revoke_if_present(manager_actor, dev_other.profile, editable)
     assert question_manager.get(dev_other.profile, question_id)[1].id == question_id
     with pytest.raises(ResourceAccessDenied):
         await run_operation(question_manager, "edit", dev_other.profile, question_id)
@@ -250,7 +252,7 @@ async def test_access_uses_the_strongest_remaining_collection_grant(
 async def test_collection_owner_can_edit_contributed_question(
     question_manager: QuestionManager,
     collection_manager: CollectionManager,
-    resource_grants: AccessManager[DeveloperProfile],
+    resource_grants: ResourceGrantManager[DeveloperProfile],
     db_session: Session,
     monkeypatch: pytest.MonkeyPatch,
     managed_question: tuple[Resource, Question],
@@ -265,7 +267,7 @@ async def test_collection_owner_can_edit_contributed_question(
     _, collection = collection_manager.create(
         dev_other.profile, QuestionCollectionCreate(title="Another owner's collection")
     )
-    resource_grants.create(
+    resource_grants.upsert(
         dev_other.profile, manager_actor, collection.id, AccessLevel.EDIT
     )
     collection_manager.add_question(manager_actor, collection.id, question_id)
@@ -316,7 +318,7 @@ async def test_collection_owner_can_edit_contributed_question(
 async def test_unrelated_collection_grant_does_not_allow_question_reads(
     question_manager: QuestionManager,
     collection_manager: CollectionManager,
-    resource_grants: AccessManager[DeveloperProfile],
+    resource_grants: ResourceGrantManager[DeveloperProfile],
     monkeypatch: pytest.MonkeyPatch,
     managed_question: tuple[Resource, Question],
     manager_actor: DeveloperProfile,
@@ -327,7 +329,7 @@ async def test_unrelated_collection_grant_does_not_allow_question_reads(
     _, unrelated = collection_manager.create(
         manager_actor, QuestionCollectionCreate(title="Unrelated collection")
     )
-    resource_grants.create(
+    resource_grants.upsert(
         manager_actor, dev_other.profile, unrelated.id, AccessLevel.FULL
     )
     with pytest.raises(ResourceAccessDenied):
@@ -344,7 +346,7 @@ async def test_unrelated_collection_grant_does_not_allow_question_reads(
 async def test_removing_the_only_collection_access_denies_private_question_reads(
     question_manager: QuestionManager,
     collection_manager: CollectionManager,
-    resource_grants: AccessManager[DeveloperProfile],
+    resource_grants: ResourceGrantManager[DeveloperProfile],
     managed_question: tuple[Resource, Question],
     manager_actor: DeveloperProfile,
     dev_other: DeveloperActor,
@@ -362,7 +364,9 @@ async def test_removing_the_only_collection_access_denies_private_question_reads
     )
     assert question_manager.get(dev_other.profile, question.id)[1].id == question.id
     if change == "revoke":
-        resource_grants.delete(manager_actor, dev_other.profile, collection_id)
+        resource_grants.revoke_if_present(
+            manager_actor, dev_other.profile, collection_id
+        )
     else:
         collection_manager.remove_question(manager_actor, collection_id, question.id)
     with pytest.raises(ResourceAccessDenied):

@@ -13,7 +13,7 @@ from backend.developer import DeveloperProfile
 from backend.question.resolvers.collection_access import (
     CollectionQuestionAccessResolver,
 )
-from backend.resources import AccessLevel, AccessManager, Resource
+from backend.resources import AccessLevel, Resource, ResourceGrantManager
 
 
 @pytest.fixture
@@ -53,7 +53,7 @@ def test_contributions_survive_contributor_removal(
     resolver: CollectionQuestionAccessResolver,
     collection_manager: CollectionManager,
     collection: Collection,
-    resource_grants: AccessManager[DeveloperProfile],
+    resource_grants: ResourceGrantManager[DeveloperProfile],
     dev_owner: DeveloperActor,
     dev_other: DeveloperActor,
     contributor: DeveloperProfile,
@@ -64,38 +64,38 @@ def test_contributions_survive_contributor_removal(
     owner, recipient = dev_owner.profile, dev_other.profile
     question = make_question(contributor)
 
-    resource_grants.create(owner, contributor, collection.id, AccessLevel.EDIT)
+    resource_grants.upsert(owner, contributor, collection.id, AccessLevel.EDIT)
 
     if existing_collaborator:
-        resource_grants.create(owner, recipient, collection.id, AccessLevel.VIEW)
+        resource_grants.upsert(owner, recipient, collection.id, AccessLevel.VIEW)
 
     collection_manager.add_question(contributor, collection.id, question.id)
 
     expected = AccessLevel.VIEW if existing_collaborator else None
-    assert resolver.resolve_access_level(recipient, question.id) == expected
+    assert resolver.level_for(recipient, question.id) == expected
 
-    assert resource_grants.delete(owner, contributor, collection.id)
+    assert resource_grants.revoke_if_present(owner, contributor, collection.id)
 
-    assert resolver.resolve_access_level(recipient, question.id) == expected
+    assert resolver.level_for(recipient, question.id) == expected
 
     if not existing_collaborator:
-        resource_grants.create(owner, recipient, collection.id, AccessLevel.VIEW)
+        resource_grants.upsert(owner, recipient, collection.id, AccessLevel.VIEW)
 
-    assert resolver.resolve_access_level(recipient, question.id) == AccessLevel.VIEW
+    assert resolver.level_for(recipient, question.id) == AccessLevel.VIEW
 
-    assert resolver.resolve_access_level(owner, question.id) == AccessLevel.EDIT
+    assert resolver.level_for(owner, question.id) == AccessLevel.EDIT
 
     assert collection_manager.remove_question(contributor, collection.id, question.id)
 
-    assert resolver.resolve_access_level(recipient, question.id) is None
-    assert resolver.resolve_access_level(owner, question.id) is None
+    assert resolver.level_for(recipient, question.id) is None
+    assert resolver.level_for(owner, question.id) is None
 
 
 def test_non_owner_contribution_does_not_delegate_access(
     resolver: CollectionQuestionAccessResolver,
     collection_manager: CollectionManager,
     collection: Collection,
-    resource_grants: AccessManager[DeveloperProfile],
+    resource_grants: ResourceGrantManager[DeveloperProfile],
     dev_owner: DeveloperActor,
     dev_other: DeveloperActor,
     contributor: DeveloperProfile,
@@ -105,14 +105,14 @@ def test_non_owner_contribution_does_not_delegate_access(
     owner, recipient = dev_owner.profile, dev_other.profile
     question = make_question(contributor)
 
-    resource_grants.create(contributor, owner, question.id, AccessLevel.FULL)
-    resource_grants.create(owner, recipient, collection.id, AccessLevel.FULL)
+    resource_grants.upsert(contributor, owner, question.id, AccessLevel.FULL)
+    resource_grants.upsert(owner, recipient, collection.id, AccessLevel.FULL)
 
     link = collection_manager.add_question(owner, collection.id, question.id)
 
     assert link.contributed_by_id is None
-    assert resolver.resolve_access_level(recipient, question.id) is None
-    assert resolver.resolve_access_level(owner, question.id) is None
+    assert resolver.level_for(recipient, question.id) is None
+    assert resolver.level_for(owner, question.id) is None
 
 
 @pytest.mark.parametrize(
@@ -125,7 +125,7 @@ def test_ownership_change_invalidates_inheritance(
     collection_manager: CollectionManager,
     collection: Collection,
     db_session: Session,
-    resource_grants: AccessManager[DeveloperProfile],
+    resource_grants: ResourceGrantManager[DeveloperProfile],
     dev_owner: DeveloperActor,
     dev_other: DeveloperActor,
     contributor: DeveloperProfile,
@@ -136,25 +136,25 @@ def test_ownership_change_invalidates_inheritance(
     owner, recipient = dev_owner.profile, dev_other.profile
     question = make_question(contributor)
 
-    resource_grants.create(owner, contributor, collection.id, AccessLevel.EDIT)
-    resource_grants.create(owner, recipient, collection.id, AccessLevel.EDIT)
+    resource_grants.upsert(owner, contributor, collection.id, AccessLevel.EDIT)
+    resource_grants.upsert(owner, recipient, collection.id, AccessLevel.EDIT)
     collection_manager.add_question(contributor, collection.id, question.id)
 
-    assert resolver.resolve_access_level(recipient, question.id) == AccessLevel.EDIT
+    assert resolver.level_for(recipient, question.id) == AccessLevel.EDIT
 
     resource = db_session.get(Resource, question.id)
     assert resource is not None
     resource.owner_id = None if ownerless else owner.id
     db_session.commit()
 
-    assert resolver.resolve_access_level(recipient, question.id) is None
+    assert resolver.level_for(recipient, question.id) is None
 
 
 def test_ownerless_question_cannot_propagate_access(
     resolver: CollectionQuestionAccessResolver,
     collection_manager: CollectionManager,
     collection: Collection,
-    resource_grants: AccessManager[DeveloperProfile],
+    resource_grants: ResourceGrantManager[DeveloperProfile],
     dev_owner: DeveloperActor,
     dev_other: DeveloperActor,
     make_question: MakeQuestion,
@@ -163,19 +163,19 @@ def test_ownerless_question_cannot_propagate_access(
     owner, recipient = dev_owner.profile, dev_other.profile
     question = make_question(None)
 
-    resource_grants.create(owner, recipient, collection.id, AccessLevel.FULL)
+    resource_grants.upsert(owner, recipient, collection.id, AccessLevel.FULL)
     link = collection_manager.add_question(owner, collection.id, question.id)
 
     assert link.contributed_by_id is None
-    assert resolver.resolve_access_level(recipient, question.id) is None
-    assert resolver.resolve_access_level(owner, question.id) is None
+    assert resolver.level_for(recipient, question.id) is None
+    assert resolver.level_for(owner, question.id) is None
 
 
 def test_ineligible_membership_cannot_elevate_access(
     resolver: CollectionQuestionAccessResolver,
     collection_manager: CollectionManager,
     collection: Collection,
-    resource_grants: AccessManager[DeveloperProfile],
+    resource_grants: ResourceGrantManager[DeveloperProfile],
     dev_owner: DeveloperActor,
     dev_other: DeveloperActor,
     contributor: DeveloperProfile,
@@ -189,15 +189,15 @@ def test_ineligible_membership_cannot_elevate_access(
         owner, QuestionCollectionCreate(title="Unattributed collection")
     )
 
-    resource_grants.create(owner, contributor, collection.id, AccessLevel.EDIT)
-    resource_grants.create(owner, recipient, collection.id, AccessLevel.VIEW)
-    resource_grants.create(owner, recipient, other.id, AccessLevel.FULL)
+    resource_grants.upsert(owner, contributor, collection.id, AccessLevel.EDIT)
+    resource_grants.upsert(owner, recipient, collection.id, AccessLevel.VIEW)
+    resource_grants.upsert(owner, recipient, other.id, AccessLevel.FULL)
 
     collection_manager.add_question(contributor, collection.id, question.id)
     collection_manager.add_question(owner, other.id, question.id)
 
-    assert resolver.resolve_access_level(recipient, question.id) == AccessLevel.VIEW
+    assert resolver.level_for(recipient, question.id) == AccessLevel.VIEW
 
-    assert resource_grants.delete(owner, recipient, collection.id)
+    assert resource_grants.revoke_if_present(owner, recipient, collection.id)
 
-    assert resolver.resolve_access_level(recipient, question.id) is None
+    assert resolver.level_for(recipient, question.id) is None
