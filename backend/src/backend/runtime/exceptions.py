@@ -19,7 +19,7 @@ class InvalidEntryError(RuntimePrepareError):
 
 
 class ConfigurationError(RuntimePrepareError):
-    """Raised when config.json is malformed, unparseable, or violates the schema."""
+    """Raised when runtime settings are invalid."""
 
     pass
 

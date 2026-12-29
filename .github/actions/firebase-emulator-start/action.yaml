@@ -4,11 +4,11 @@ description: Setup firebase emulator including installing java and starting emul
 runs:
   using: composite
   steps:
-    - name: Set up Java 21 (Temurin)
+    - name: Set up Java 25 (Temurin)
       uses: actions/setup-java@v4
       with:
         distribution: temurin
-        java-version: "21"
+        java-version: "25"
     - name: Verify Java installation
       shell: bash
       run: java -version
@@ -57,4 +57,19 @@ runs:
         EOF
     - name: Start firebase emulator
       shell: bash
-      run: firebase emulators:start --only auth,storage --project demo-test & sleep 10
+      run: |
+        firebase emulators:start --only auth,storage --project demo-test &
+        pid=$!
+        while (( SECONDS < 90 )); do
+          if ! kill -0 "$pid" 2>/dev/null; then
+            echo "::error::Firebase exited before the emulators were ready."
+            exit 1
+          fi
+          if curl -s --max-time 1 -o /dev/null http://127.0.0.1:9099/ &&
+             curl -s --max-time 1 -o /dev/null http://127.0.0.1:9199/; then
+            exit 0
+          fi
+          sleep 1
+        done
+        echo "::error::Firebase emulators did not start within 90 seconds."
+        exit 1

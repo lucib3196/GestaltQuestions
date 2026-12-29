@@ -11,7 +11,6 @@ on:
     paths: 
       - 'code_sandbox/**'
       - '.github/workflows/code_sandbox_build.yml'
-    branches: ["dev", "main"]
 
 jobs:
   test:
