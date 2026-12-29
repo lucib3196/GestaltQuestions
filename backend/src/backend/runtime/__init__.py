@@ -1,39 +1,68 @@
+"""Public interface for discovering, configuring and executing question generators.
+
+Import persisted tables from backend.runtime.models and database adapters
+from backend.runtime.repository. The service modules implement this interface.
+"""
+
+from .configuration import (
+    RuntimeConfig,
+    RuntimeConfigCreate,
+    RuntimeConfigRead,
+    RuntimeConfigSource,
+    RuntimeConfigUpdate,
+    RuntimeEntryPoint,
+    RuntimeLanguage,
+    RuntimeSelection,
+)
 from .exceptions import (
     ConfigurationError,
     InvalidEntryError,
     InvalidFilePayloadError,
     MissingQuestionFileError,
+    MissingRuntimeOutputError,
+    RuntimeExecutionError,
     RuntimePrepareError,
     RuntimeResolutionError,
 )
-from .model import (
-    Language,
+from .execution import (
     PreparedAdaptiveQuestion,
     PreparedQuestion,
-    PreparedQuestionBase,
     PreparedStaticQuestion,
     QuestionFiles,
-    RunTimeConfigBase,
-    RuntimeExecutionConfig,
-    RuntimePackageConfig,
+    RenderedQuestion,
+    RuntimeExecutionPayload,
 )
-from .service.runtime import QuestionRunner
+from .service.renderer import TemplateRenderer, TemplateRendererConfig
+from .service.resolver import RuntimeResolver
+from .service.runner import QuestionRunner
+from .service.sync import RuntimeSync
 
 __all__ = [
     "ConfigurationError",
     "InvalidEntryError",
     "InvalidFilePayloadError",
-    "Language",
     "MissingQuestionFileError",
+    "MissingRuntimeOutputError",
     "PreparedAdaptiveQuestion",
     "PreparedQuestion",
-    "PreparedQuestionBase",
     "PreparedStaticQuestion",
     "QuestionFiles",
     "QuestionRunner",
-    "RunTimeConfigBase",
-    "RuntimeExecutionConfig",
-    "RuntimePackageConfig",
+    "RenderedQuestion",
+    "RuntimeConfig",
+    "RuntimeConfigCreate",
+    "RuntimeConfigRead",
+    "RuntimeConfigSource",
+    "RuntimeConfigUpdate",
+    "RuntimeEntryPoint",
+    "RuntimeExecutionError",
+    "RuntimeExecutionPayload",
+    "RuntimeLanguage",
     "RuntimePrepareError",
     "RuntimeResolutionError",
+    "RuntimeResolver",
+    "RuntimeSelection",
+    "RuntimeSync",
+    "TemplateRenderer",
+    "TemplateRendererConfig",
 ]

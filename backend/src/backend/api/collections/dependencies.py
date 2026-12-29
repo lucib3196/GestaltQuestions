@@ -2,7 +2,7 @@ from typing import Annotated
 
 from fastapi import Depends
 
-from backend.api.dependencies.core import SessionDep
+from backend.api.dependencies import SessionDep
 from backend.api.resources.dependencies import ResourceAccessRepoDep, ResourceRepoDep
 from backend.collections.bookmarks import CollectionBookmarkService
 from backend.collections.manager.authorization import CollectionAuthorizer

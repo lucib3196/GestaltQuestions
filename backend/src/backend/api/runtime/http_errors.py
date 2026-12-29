@@ -37,4 +37,6 @@ def runtime_http_errors() -> Generator[None]:
         SQLAlchemyError,
     ) as exc:
         logger.exception("Runtime operation failed")
-        raise HTTPException(status_code=500, detail="Runtime operation failed.") from exc
+        raise HTTPException(
+            status_code=500, detail="Runtime operation failed."
+        ) from exc

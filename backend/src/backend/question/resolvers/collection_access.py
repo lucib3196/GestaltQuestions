@@ -36,10 +36,12 @@ class CollectionQuestionAccessResolver(AccessLevelProvider[DeveloperProfile]):
     @override
     def level_for(
         self,
-        actor: DeveloperProfile,
+        actor: DeveloperProfile | None,
         resource_id: UUID,
     ) -> AccessLevel | None:
         """Find the strongest permission across eligible memberships."""
+        if actor is None:
+            return None
         statement = (
             QuestionCollectionMemberships.eligible_memberships(actor.id)
             .where(col(QuestionCollectionLink.question_id) == resource_id)
