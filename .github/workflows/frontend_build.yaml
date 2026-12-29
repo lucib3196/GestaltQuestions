@@ -11,7 +11,6 @@ on:
     paths:
       - "frontend/**"
       - ".github/workflows/frontend_build.yml"
-    branches: ["main", "dev"]
 
 jobs:
   build:
@@ -31,13 +30,12 @@ jobs:
           cache: "npm"
           cache-dependency-path: ./frontend/package-lock.json # ✅ ensure caching works
       # Debug step to verify folder structure
-      - name: Clean install
-        run: |
-          rm -rf node_modules package-lock.json
-          npm install
       - name: Install dependencies
         run: npm ci
 
       - name: Build app
-        run: npm run build --if-present
+        run: npm run build
+
+      - name: Run frontend tests
+        run: npm test
 

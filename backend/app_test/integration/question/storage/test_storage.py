@@ -349,3 +349,21 @@ async def test_save_files_reports_rollback_failure(
                 FilePayload(filename="failed.txt", content="failed"),
             ],
         )
+
+
+@pytest.mark.asyncio
+async def test_list_filenames_skips_content_reads(
+    question_file_service: QuestionStorage,
+    question_with_storage: Question,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Return bare names without downloading any file."""
+    await question_file_service.write_file(question_with_storage, "server.py", "pass")
+
+    def unexpected_read(*_args: Any, **_kwargs: Any) -> NoReturn:
+        pytest.fail("Listing filenames must not read file contents")
+
+    monkeypatch.setattr(question_file_service.storage, "read", unexpected_read)
+    assert await question_file_service.list_filenames(question_with_storage) == [
+        "server.py"
+    ]

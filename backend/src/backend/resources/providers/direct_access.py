@@ -24,8 +24,10 @@ class DirectAccessProvider[ActorT: Actor](AccessLevelProvider[ActorT]):
         self._resource_type = resource_type
 
     @override
-    def level_for(self, actor: ActorT, resource_id: UUID) -> AccessLevel | None:
+    def level_for(self, actor: ActorT | None, resource_id: UUID) -> AccessLevel | None:
         """Return the current direct level for a resource of the expected type."""
+        if not actor:
+            return None
         resource = self._resources.get_for_authorization(resource_id)
         if resource is None or resource.type != self._resource_type:
             return None
