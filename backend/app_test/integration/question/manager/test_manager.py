@@ -21,9 +21,9 @@ from backend.question import Question, QuestionRead, QuestionRepository, Questio
 from backend.question.manager import QuestionManager
 from backend.resources import (
     AccessLevel,
-    AccessManager,
     Resource,
     ResourceAccess,
+    ResourceGrantManager,
     ResourceStatus,
     ResourceType,
 )
@@ -207,7 +207,7 @@ async def test_delete_question_removes_database_record_and_storage(
     question_repository: QuestionRepository,
     db_session: Session,
     collection_manager: CollectionManager,
-    resource_grants: AccessManager[DeveloperProfile],
+    resource_grants: ResourceGrantManager[DeveloperProfile],
     dev_other: DeveloperActor,
     make_question_payload: MakeQuestionPayload,
     manager_actor: DeveloperProfile,
@@ -223,7 +223,7 @@ async def test_delete_question_removes_database_record_and_storage(
         manager_actor, QuestionCollectionCreate(title="Question container")
     )
     collection_manager.add_question(manager_actor, collection.id, question_id)
-    resource_grants.create(
+    resource_grants.upsert(
         manager_actor, dev_other.profile, question_id, AccessLevel.VIEW
     )
 
@@ -262,7 +262,7 @@ def test_stage_create_leaves_commit_to_caller(
     question_id = uuid4()
     payload = make_question_payload(status=ResourceStatus.PUBLISHED)
 
-    resource, question = question_manager.stage_create(
+    resource, question = question_manager._create_records(
         manager_actor, payload.question, resource_id=question_id
     )
 
@@ -362,19 +362,16 @@ def test_owned_listing_scopes_and_paginates_committed_questions(
     other = make_question(dev_other.profile)
     expected = sorted(owned_ids)
     assert [
-        question.id for question in question_manager.list_owned_resource(manager_actor)
+        question.id for question in question_manager.list_owned(manager_actor)
     ] == expected
     assert [
         question.id
-        for question in question_manager.list_owned_resource(
-            manager_actor, offset=1, limit=1
-        )
+        for question in question_manager.list_owned(manager_actor, offset=1, limit=1)
     ] == expected[1:2]
     assert [
-        question.id
-        for question in question_manager.list_owned_resource(dev_other.profile)
+        question.id for question in question_manager.list_owned(dev_other.profile)
     ] == [other.id]
-    assert list(question_manager.list_owned_resource(manager_actor, offset=99)) == []
+    assert list(question_manager.list_owned(manager_actor, offset=99)) == []
 
 
 @pytest.mark.asyncio

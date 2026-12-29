@@ -13,7 +13,12 @@ from backend.collections.models import (
 )
 from backend.developer import DeveloperProfile
 from backend.question import Question
-from backend.resources import AccessLevel, AccessManager, Resource, ResourceStatus
+from backend.resources import (
+    AccessLevel,
+    Resource,
+    ResourceGrantManager,
+    ResourceStatus,
+)
 from backend.resources.exceptions import ResourceAccessDenied
 
 
@@ -32,14 +37,14 @@ def requester(
     owned_collection: Collection,
     dev_owner: DeveloperActor,
     dev_other: DeveloperActor,
-    access: AccessManager[DeveloperProfile],
+    access: ResourceGrantManager[DeveloperProfile],
 ) -> tuple[DeveloperProfile, AccessLevel | None]:
     """Resolve the owner or grant the other developer the requested level."""
     level = request.param
     if level == AccessLevel.OWNER:
         return dev_owner.profile, level
     if level is not None:
-        access.create(dev_owner.profile, dev_other.profile, owned_collection.id, level)
+        access.upsert(dev_owner.profile, dev_other.profile, owned_collection.id, level)
     return dev_other.profile, level
 
 
@@ -103,7 +108,7 @@ def test_delete_requires_owner_access(
         )
 
 
-def test_question_listing_requires_at_least_view_access(
+def test_question_listing_requires_collection_and_question_access(
     collection_manager: CollectionManager,
     owned_collection: Collection,
     linked_question: Question,
@@ -118,7 +123,9 @@ def test_question_listing_requires_at_least_view_access(
         questions = collection_manager.get_questions_in_collection(
             actor, owned_collection.id
         )
-        assert [question.id for question in questions] == [linked_question.id]
+        # The fixture links a draft without an owner-authorized contribution.
+        expected = [linked_question.id] if level == AccessLevel.OWNER else []
+        assert [question.id for question in questions] == expected
 
 
 def test_adding_question_requires_edit_full_or_owner_access(
@@ -188,12 +195,14 @@ def test_published_collection_details_are_readable_without_grant(
         dev_owner.profile, owned_collection.id, status=ResourceStatus.PUBLISHED
     )
 
-    resource, collection = collection_manager.get(
+    resource, collection = collection_manager.get_details(
         None if anonymous else dev_other.profile, owned_collection.id
     )
 
     assert collection.id == owned_collection.id
     assert resource.status == ResourceStatus.PUBLISHED
+    with pytest.raises(ResourceAccessDenied):
+        collection_manager.get(dev_other.profile, owned_collection.id)
 
 
 @pytest.mark.parametrize(

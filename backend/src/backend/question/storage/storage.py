@@ -74,6 +74,11 @@ class QuestionStorage:
         except Exception as e:
             raise FileListError(str(question), str(e)) from e
 
+    async def list_filenames(self, question: Question | ID) -> list[str]:
+        """Return filenames without loading their contents."""
+        paths = await self.list_file_paths(question)
+        return [PurePosixPath(path).name for path in paths]
+
     async def read_file_bytes(
         self, question: Question | ID, filename: str
     ) -> bytes | None:
