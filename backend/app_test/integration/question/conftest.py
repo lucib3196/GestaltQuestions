@@ -21,16 +21,21 @@ from backend.collections.repository.collections import CollectionRepository
 from backend.developer.model import DeveloperProfile
 from backend.question import Question, QuestionRepository
 from backend.question.manager import QuestionManager
-from backend.question.manager.authorizer import (
-    InheritedCollectionAccess,
-    QuestionAuthorizer,
+from backend.question.manager.authorizer import QuestionAuthorizer
+from backend.question.resolvers.collection_access import (
+    CollectionQuestionAccessResolver,
 )
+from backend.question.resolvers.question_access import QuestionAccessResolver
 from backend.question.storage import QuestionStorage
-from backend.resources import AccessManager, Resource
-from backend.resources.repository.repositories import (
-    ResourceAccessRepository,
-    ResourceRepository,
+from backend.resources import (
+    DirectAccessProvider,
+    Resource,
+    ResourceGrantManager,
+    ResourceType,
 )
+from backend.resources.repository import ResourceAccessRepository, ResourceRepository
+from backend.runtime import RuntimeSync
+from backend.runtime.repository import QuestionRuntimeRepository
 from backend.storage import FilePayload, Storage
 
 
@@ -51,10 +56,22 @@ def question_file_service(
 
 
 @pytest.fixture
-def question_auth(db_session) -> QuestionAuthorizer:
+def question_auth(
+    db_session: Session,
+) -> QuestionAuthorizer:
+    """Build the question authorizer with both permission sources."""
     resources = ResourceRepository(db_session)
-    grants = AccessManager(db_session, ResourceAccessRepository(db_session))
-    access = InheritedCollectionAccess(db_session, resources, grants)
+
+    direct = DirectAccessProvider[DeveloperProfile](
+        resources,
+        ResourceAccessRepository(db_session),
+        resource_type=ResourceType.QUESTION,
+    )
+    inherited = CollectionQuestionAccessResolver(db_session)
+    access = QuestionAccessResolver(
+        direct=direct,
+        inherited=inherited,
+    )
     return QuestionAuthorizer(access)
 
 
@@ -71,6 +88,7 @@ def question_manager(
         storage=question_file_service,
         repository=question_repository,
         resources=resources,
+        runtime_sync=RuntimeSync(db_session, QuestionRuntimeRepository(db_session)),
         authorizer=question_auth,
     )
 
@@ -92,14 +110,14 @@ def manager_actor(
 
 
 @pytest.fixture
-def resource_grants(db_session: Session) -> AccessManager[DeveloperProfile]:
+def resource_grants(db_session: Session) -> ResourceGrantManager[DeveloperProfile]:
     """Use real grants stored in the current test's database."""
-    return AccessManager(db_session, ResourceAccessRepository(db_session))
+    return ResourceGrantManager(db_session, ResourceAccessRepository(db_session))
 
 
 @pytest.fixture
 def collection_manager(
-    db_session: Session, resource_grants: AccessManager[DeveloperProfile]
+    db_session: Session,
 ) -> CollectionManager:
     """Build a real collection manager for question membership and sharing."""
     resources = ResourceRepository(db_session)
@@ -107,7 +125,9 @@ def collection_manager(
         session=db_session,
         repository=CollectionRepository(db_session),
         resources=resources,
-        authorizer=CollectionAuthorizer(resources, resource_grants),
+        authorizer=CollectionAuthorizer(
+            resources, ResourceAccessRepository(db_session)
+        ),
     )
 
 
