@@ -34,6 +34,8 @@ from backend.resources import (
     ResourceType,
 )
 from backend.resources.repository import ResourceAccessRepository, ResourceRepository
+from backend.runtime import RuntimeSync
+from backend.runtime.repository import QuestionRuntimeRepository
 from backend.storage import FilePayload, Storage
 
 
@@ -86,6 +88,7 @@ def question_manager(
         storage=question_file_service,
         repository=question_repository,
         resources=resources,
+        runtime_sync=RuntimeSync(db_session, QuestionRuntimeRepository(db_session)),
         authorizer=question_auth,
     )
 

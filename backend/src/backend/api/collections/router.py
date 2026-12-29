@@ -4,8 +4,8 @@ from uuid import UUID
 
 from fastapi import APIRouter, Query
 
-from backend.api.dependencies.users import DeveloperActorDep, DeveloperReaderDep
-from backend.api.questions.dependencies import QuestionManagerDependency
+from backend.api.developer.dependencies import DeveloperActorDep, DeveloperReaderDep
+from backend.api.question.dependencies import QuestionManagerDependency
 from backend.collections.models import (
     QuestionCollectionCreate,
     QuestionCollectionLink,
