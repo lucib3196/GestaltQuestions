@@ -7,6 +7,7 @@ import QuestionFileToolBar from "../src/features/questions/editor/files/componen
 import { useEditableQuestionFiles } from "../src/features/questions/editor/files/hooks/useEditableQuestionFiles";
 import { useQuestionEditorContext } from "../src/features/questions/editor/store/context";
 import { QuestionEditorProvider } from "../src/features/questions/editor/store/QuestionEditorProvider";
+import { deferred } from "./deferred";
 
 const { readFiles, writeFile, user } = vi.hoisted(() => ({
   user: { getIdToken: vi.fn(async () => "token") },
@@ -108,7 +109,7 @@ test("a failed save does not reload or advance the saved preview", async () => {
   expect(host.querySelector("output")?.textContent).toBe("0-two-draft1,draft2");
 });
 test("saving one file preserves the other draft and typing during the save", async () => {
-  const save = Promise.withResolvers<void>();
+  const save = deferred<void>();
   writeFile.mockReturnValueOnce(save.promise);
   readFiles.mockResolvedValueOnce([saved[0], file("two", "draft2")]);
   await click("Save & refresh preview");

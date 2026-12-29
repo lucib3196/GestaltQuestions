@@ -14,6 +14,7 @@ import {
 import QuestionHTMLToReact from "../src/features/questions/engine/render/QuestionHtmlToReact";
 import QuestionView from "../src/features/questions/engine/view/QuestionView";
 import { usePublicQuestionController } from "../src/features/questions/published/controllers/usePublicQuestionController";
+import { deferred } from "./deferred";
 
 const { get, post, getIdToken, useAuth } = vi.hoisted(() => {
   const getIdToken = vi.fn();
@@ -110,7 +111,7 @@ function Editor({ preview = false }: { preview?: boolean }) {
 }
 
 test("public discovery and execution start independently without reading auth, even in Strict Mode", async () => {
-  const list = Promise.withResolvers<unknown>();
+  const list = deferred<unknown>();
   get.mockReturnValueOnce(list.promise);
   await render(<Public />);
   expect(get).toHaveBeenCalledExactlyOnceWith(
@@ -162,7 +163,7 @@ test("editor runs saved drafts without a preview and remounting the preview does
 });
 
 test("superseded runs cannot replace a later variant even if the response ignores cancellation", async () => {
-  const first = Promise.withResolvers<unknown>();
+  const first = deferred<unknown>();
   post.mockReturnValueOnce(first.promise);
   await render(<Public />);
   const signal = post.mock.calls[0][2].signal;
@@ -195,7 +196,7 @@ test("token errors never fall back to public endpoints", async () => {
 });
 
 test("switching away during token retrieval prevents an authenticated request", async () => {
-  const token = Promise.withResolvers<string>();
+  const token = deferred<string>();
   getIdToken.mockReturnValue(token.promise);
   await render(
     <QuestionEditorProvider>
