@@ -10,7 +10,7 @@ from backend.collections.models import (
     QuestionCollectionUpdate,
 )
 from backend.question import Question
-from backend.question.resolvers.visibility import QuestionVisibility
+from backend.question.queries.visibility import QuestionVisibilityQuery
 from backend.repository import SQLModelRepository
 from backend.resources import Resource, ResourceStatus, ResourceType
 
@@ -120,7 +120,7 @@ class CollectionRepository(SQLModelRepository[Collection, QuestionCollectionUpda
         stmt = select(col(QuestionCollectionLink.question_id)).where(
             col(QuestionCollectionLink.collection_id) == collection_id,
             col(QuestionCollectionLink.question_id).in_(
-                QuestionVisibility.visible_ids(actor_id)
+                QuestionVisibilityQuery.visible_ids(actor_id)
             ),
         )
         return [
@@ -141,7 +141,7 @@ class CollectionRepository(SQLModelRepository[Collection, QuestionCollectionUpda
             )
             .where(
                 col(QuestionCollectionLink.collection_id) == collection_id,
-                col(Question.id).in_(QuestionVisibility.visible_ids(actor_id)),
+                col(Question.id).in_(QuestionVisibilityQuery.visible_ids(actor_id)),
             )
         )
         return self._session.exec(stmt).all()

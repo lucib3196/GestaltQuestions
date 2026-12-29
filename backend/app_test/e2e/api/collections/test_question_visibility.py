@@ -11,7 +11,7 @@ from app_test.support.tables import (
     make_table_question as make_table_question,
 )
 from backend.accounts import User
-from backend.api.dependencies.users import get_current_user_id
+from backend.api.accounts.dependencies import get_current_user_id
 from backend.resources import AccessLevel, Resource, ResourceAccess, ResourceStatus
 
 
