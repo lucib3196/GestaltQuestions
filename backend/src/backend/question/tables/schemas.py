@@ -1,3 +1,5 @@
+"""Common question-list search fields, response fields, and normalization."""
+
 import json
 from datetime import datetime
 from enum import StrEnum
@@ -6,10 +8,9 @@ from uuid import UUID
 
 from pydantic import BaseModel, Field, ValidationInfo, field_validator
 
-from backend.accounts import ValidInstitutions
-from backend.question import QType, Status
-from backend.question_runtime.model import RuntimeLanguage
-from backend.resources.models import AccessLevel
+from backend.question import QType
+from backend.resources import ResourceStatus
+from backend.runtime import RuntimeLanguage
 
 EnumMap = dict[str, type[StrEnum]]
 
@@ -24,7 +25,7 @@ class QuestionSearchParamsBase(BaseModel):
         default=None, description="Filter questions based on question ids"
     )
     search: str | None = Field(default=None, description="Search query for title")
-    status: Status | None = Field(
+    status: ResourceStatus | None = Field(
         default=None, description="Filter questions based on status"
     )
     topic: str | None = Field(
@@ -44,26 +45,8 @@ class QuestionSearchParamsBase(BaseModel):
         default=None, description="Filter questions based on AI generation status"
     )
 
-    limit: int = Field(
-        default=1000, description="Maximum number of questions to return"
-    )
+    limit: int = Field(default=25, description="Maximum number of questions to return")
     offset: int = Field(default=0, description="Number of questions to skip")
-
-
-class QuestionSearchParams(QuestionSearchParamsBase):
-    """Question grid parameters for authenticated searches."""
-
-    institution: ValidInstitutions | None = None
-    published: bool | None = None
-    collection_id: UUID | None = None
-    collection_title: str | None = None
-
-
-class PublishedQuestionSearch(QuestionSearchParamsBase):
-    """Search published questions by grid metadata and creator information."""
-
-    institution: ValidInstitutions | None = None
-    created_by_email: str | None = None
 
 
 ENUM_FIELDS: EnumMap = {
@@ -79,7 +62,7 @@ class QuestionTableRowBase(BaseModel):
     title: str | None
     isAdaptive: bool
     ai_generated: bool | None = None
-    status: Status | str
+    status: ResourceStatus | str
     topics: list[str | None] | None
     question_type: list[QType | None] | None
     available_runtimes: list[RuntimeLanguage | None] | None
@@ -99,59 +82,6 @@ class QuestionTableRowBase(BaseModel):
             return values
 
         return [coerce_str_enum(item, enum_type) for item in values]
-
-
-class PublishedQuestionRow(QuestionTableRowBase):
-    """Published question metadata with available creator details."""
-
-    created_by_email: str | None
-    user_id: UUID | str | None
-    institution: str | None
-
-
-class SharedQuestionTableRowBase(QuestionTableRowBase):
-    """Question row with access levels from direct grants."""
-
-    access_levels: list[AccessLevel | str]
-
-    @field_validator("access_levels", mode="before")
-    @classmethod
-    def normalize_access_levels(cls, value: Any) -> list[Any] | None:
-        """Parse the list and normalize resource access levels."""
-        values = normalize_list(value)
-        if values is None:
-            return None
-
-        return [coerce_str_enum(item, AccessLevel) for item in values]
-
-
-class SharedWithMeQuestionTableRow(SharedQuestionTableRowBase):
-    """Row returned by the shared-with-me question table."""
-
-    granted_by_email: str | None
-    granted_to_emails: list[str]
-    shared_at: datetime
-
-    @field_validator("granted_to_emails", mode="before")
-    @classmethod
-    def normalize_granted_to_emails(cls, value: Any) -> list[Any] | None:
-        """Parse share metadata stored as a SQLite JSON list."""
-        return normalize_list(value)
-
-
-class SharedByMeQuestionTableRow(SharedQuestionTableRowBase):
-    """Row returned by the shared-by-me question table."""
-
-    granted_by_email: str | None
-    granted_to_emails: list[str | None]
-    member_ids: list[UUID | None]
-    shared_at: datetime | None
-
-    @field_validator("granted_to_emails", "member_ids", mode="before")
-    @classmethod
-    def normalize_shared_by_me_array_fields(cls, value: Any) -> list[Any] | None:
-        """Parse share metadata stored as a SQLite JSON list."""
-        return normalize_list(value)
 
 
 def normalize_list(value: Any) -> list[Any] | None:

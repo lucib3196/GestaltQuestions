@@ -14,13 +14,12 @@ from backend.question.models import (
     QuestionRelationships,
     QuestionType,
     QuestionUpdate,
-    Status,
     Topic,
 )
 from backend.question.repository.qtype import QuestionTypeRepository
 from backend.question.repository.topics import TopicRepository
 from backend.repository import SQLModelRepository
-from backend.resources.models import Resource
+from backend.resources import Resource
 
 
 class QuestionRepository(SQLModelRepository[Question, QuestionUpdate]):
@@ -29,9 +28,11 @@ class QuestionRepository(SQLModelRepository[Question, QuestionUpdate]):
         self._qtypes = QuestionTypeRepository(session)
         super().__init__(session, Question)
 
-    def create_record(self, data: QuestionCreate) -> Question:
+    def create_record(self, data: QuestionCreate, *, resource_id: UUID) -> Question:
+        """Build a question using the resource ID supplied by the manager."""
         topics, question_types = self._resolve_relationships(data)
         question = Question(
+            id=resource_id,
             title=data.title,
             ai_generated=data.ai_generated,
             isAdaptive=data.isAdaptive,
@@ -47,7 +48,7 @@ class QuestionRepository(SQLModelRepository[Question, QuestionUpdate]):
         topics, question_types = self._resolve_relationships(update)
         scalar_update = QuestionUpdate.model_validate(
             update.model_dump(
-                exclude={"topics", "qType"},
+                exclude={"topics", "qType", "status"},
                 exclude_unset=True,
                 exclude_none=True,
             )
@@ -79,14 +80,7 @@ class QuestionRepository(SQLModelRepository[Question, QuestionUpdate]):
         return question
 
     def to_read(self, question_id: UUID) -> QuestionRead:
-        question = self._require_question(question_id)
-        relationships = self.get_relationships(question_id)
-        return QuestionRead(
-            **question.model_dump(exclude={"status"}),
-            status=Status(question.status.lower()),
-            topics=relationships.topics,
-            qType=relationships.qType,
-        )
+        return QuestionRead.from_question(self._require_question(question_id))
 
     def to_info(
         self,
@@ -108,7 +102,7 @@ class QuestionRepository(SQLModelRepository[Question, QuestionUpdate]):
         return QuestionInfo(
             **question.model_dump(),
             topic=list(relationships.topics),
-            qType=list(relationships.qType),
+            qType=list(relationships.qType),  # type: ignore
             createdBy=user.email if user is not None else "",
             institution=institution.name if institution is not None else "",
             codelang=list(codelang),
@@ -126,7 +120,12 @@ class QuestionRepository(SQLModelRepository[Question, QuestionUpdate]):
         if data.qType is not None:
             question_types = []
             for name in dict.fromkeys(name.lower() for name in data.qType):
-                question_type = self._qtypes.get_by_name(name)
+                try:
+                    question_type = self._qtypes.get_by_name(name)
+                except ValueError as error:
+                    raise QuestionValidationError(
+                        f"Unknown question type: {name}"
+                    ) from error
                 if question_type is None:
                     raise QuestionValidationError(f"Unknown question type: {name}")
                 question_types.append(question_type)

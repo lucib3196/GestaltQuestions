@@ -1,68 +1,26 @@
-from collections.abc import Generator, Sequence
-from contextlib import contextmanager
+"""Expose authenticated collection operations and compose bookmark routes."""
+
 from uuid import UUID
 
-from fastapi import APIRouter, HTTPException, Query
-from pydantic import BaseModel
+from fastapi import APIRouter, Query
 
-from backend.api.dependencies.users import (
-    CurrentUser,
-    DeveloperActorDep,
-    DeveloperReaderDep,
-)
-from backend.api.questions.dependencies import QuestionManagerDependency
-from backend.collections.exceptions import (
-    QuestionAlreadyInCollectionError,
-    QuestionCollectionError,
-    QuestionCollectionNotFoundError,
-)
+from backend.api.developer.dependencies import DeveloperActorDep, DeveloperReaderDep
+from backend.api.question.dependencies import QuestionManagerDependency
 from backend.collections.models import (
-    Collection,
     QuestionCollectionCreate,
     QuestionCollectionLink,
     QuestionCollectionRead,
     QuestionCollectionUpdate,
 )
-from backend.collections.repository.collections import CollectionRepository
-from backend.resources.exceptions import ResourceAccessDenied, ResourceNotFound
-from backend.resources.models import Resource, ResourceStatus
-from backend.utils import convert_uuid
 
-from .dependencies import CollectionBookmarkDep, CollectionManagerDep, CollectionRepoDep
+from .bookmarks import router as bookmarks_router
+from .dependencies import CollectionManagerDep, CollectionRepoDep
+from .http_errors import collection_http_errors
+from .responses import collection_detail
+from .schemas import CollectionQuestionPayload
 
 router = APIRouter(prefix="/collections", tags=["Collections"])
-
-
-class CollectionQuestionPayload(BaseModel):
-    """Identify the question to add to a collection."""
-
-    question_id: UUID
-
-
-@contextmanager
-def collection_http_errors() -> Generator[None]:
-    """Translate collection manager errors into HTTP responses."""
-    try:
-        yield
-    except (ResourceNotFound, QuestionCollectionNotFoundError) as exc:
-        raise HTTPException(status_code=404, detail=str(exc)) from exc
-    except ResourceAccessDenied as exc:
-        raise HTTPException(status_code=403, detail=str(exc)) from exc
-    except QuestionAlreadyInCollectionError as exc:
-        raise HTTPException(status_code=409, detail=str(exc)) from exc
-    except QuestionCollectionError as exc:
-        raise HTTPException(status_code=400, detail=str(exc)) from exc
-
-
-def collection_detail(
-    resource: Resource,
-    collection: Collection,
-    repo: CollectionRepository,
-) -> QuestionCollectionRead:
-    """Build a collection response with its linked question IDs."""
-    return QuestionCollectionRead.from_collection(
-        resource, collection, repo.list_question_ids(collection.id)
-    )
+router.include_router(bookmarks_router)
 
 
 @router.post("/", status_code=201)
@@ -88,7 +46,7 @@ def list_owned_collections(
 ) -> list[QuestionCollectionRead]:
     """List or search the authenticated developer's collections."""
     return [
-        collection_detail(resource, collection, repo)
+        collection_detail(resource, collection, repo, actor.id)
         for resource, collection in repo.search(
             owner_id=actor.id,
             collection_id=collection_id,
@@ -101,7 +59,7 @@ def list_owned_collections(
 
 @router.get("/public/search")
 def search_published_collections(
-    _current_user: CurrentUser,
+    actor: DeveloperReaderDep,
     repo: CollectionRepoDep,
     collection_id: UUID | None = None,
     title: str | None = None,
@@ -110,7 +68,7 @@ def search_published_collections(
 ) -> list[QuestionCollectionRead]:
     """Search published collections as a signed-in user."""
     return [
-        collection_detail(resource, collection, repo)
+        collection_detail(resource, collection, repo, actor.id if actor else None)
         for resource, collection in repo.search(
             owner_id=None,
             collection_id=collection_id,
@@ -119,35 +77,6 @@ def search_published_collections(
             limit=limit,
         )
     ]
-
-
-@router.get("/bookmarks")
-async def list_collection_bookmarks(
-    current_user: CurrentUser, bookmarks: CollectionBookmarkDep
-) -> Sequence[QuestionCollectionRead]:
-    """List the signed-in user's published collection bookmarks."""
-    with collection_http_errors():
-        return await bookmarks.list_bookmarks(convert_uuid(current_user))
-
-
-@router.put("/{collection_id}/bookmark")
-async def add_collection_bookmark(
-    collection_id: UUID, current_user: CurrentUser, bookmarks: CollectionBookmarkDep
-) -> bool:
-    """Bookmark a published collection for the current user."""
-    with collection_http_errors():
-        return await bookmarks.add_bookmark(convert_uuid(current_user), collection_id)
-
-
-@router.delete("/{collection_id}/bookmark")
-async def remove_collection_bookmark(
-    collection_id: UUID, current_user: CurrentUser, bookmarks: CollectionBookmarkDep
-) -> bool:
-    """Remove the current user's bookmark for a collection."""
-    with collection_http_errors():
-        return await bookmarks.remove_bookmark(
-            convert_uuid(current_user), collection_id
-        )
 
 
 @router.get("/{collection_id}")
@@ -159,8 +88,8 @@ def get_collection(
 ) -> QuestionCollectionRead:
     """Return a collection the current user can read."""
     with collection_http_errors():
-        resource, collection = manager.get(actor, collection_id)
-    return collection_detail(resource, collection, repo)
+        resource, collection = manager.get_details(actor, collection_id)
+    return collection_detail(resource, collection, repo, actor.id if actor else None)
 
 
 @router.patch("/{collection_id}")
@@ -172,14 +101,9 @@ def update_collection(
     repo: CollectionRepoDep,
 ) -> QuestionCollectionRead:
     """Update a collection's metadata and resource status."""
-    status = (
-        ResourceStatus(payload.status.value) if payload.status is not None else None
-    )
     with collection_http_errors():
-        resource, collection = manager.edit(
-            actor, collection_id, payload, status=status
-        )
-    return collection_detail(resource, collection, repo)
+        resource, collection = manager.update(actor, collection_id, payload)
+    return collection_detail(resource, collection, repo, actor.id)
 
 
 @router.delete("/{collection_id}")
@@ -204,7 +128,7 @@ def add_question_to_collection(
 ) -> QuestionCollectionLink:
     """Add a readable question to an editable collection."""
     with collection_http_errors():
-        questions.get(actor, payload.question_id)
+        questions.get_details(actor, payload.question_id)
         return manager.add_question(actor, collection_id, payload.question_id)
 
 

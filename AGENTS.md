@@ -62,6 +62,7 @@ each class and method a short docstring that explains its purpose.
 - Start the local stack from the repository root with `docker compose up --build`.
 - From `frontend/`, run `npm run lint` and `npm run build` for frontend changes.
 - From `backend/`, run `uv run pytest app_test/unit` for backend unit tests
-  and `uv run pytest app_test/api` for API tests as relevant.
+  and `uv run pytest app_test/integration` for component interaction tests.
+  Run `uv run pytest app_test/e2e` for API tests.
 - Check `.github/workflows/` for test environment and emulator requirements.
 - Use the `gestalt-playtest` skill for browser playtests of the local stack.

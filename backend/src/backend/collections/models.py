@@ -8,7 +8,7 @@ from sqlalchemy import JSON, Column, ForeignKey
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlmodel import Field as SQLField, Relationship, SQLModel
 
-from backend.resources.models import Resource
+from backend.resources import Resource
 
 # =============================================================================
 # Enums and shared fields
@@ -62,6 +62,8 @@ class Collection(QuestionCollectionBase, table=True):
 
 
 class QuestionCollectionLink(SQLModel, table=True):
+    """Link a question to a collection and record its contributing owner."""
+
     __tablename__ = "question_collection_link"  # type: ignore
 
     question_id: UUID | None = SQLField(
@@ -77,6 +79,10 @@ class QuestionCollectionLink(SQLModel, table=True):
             nullable=False,
             primary_key=True,
         ),
+    )
+    contributed_by_id: UUID | None = SQLField(
+        default=None,
+        foreign_key="developer_profile.id",
     )
 
 

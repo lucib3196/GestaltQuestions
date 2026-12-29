@@ -10,8 +10,9 @@ from backend.collections.models import (
     QuestionCollectionUpdate,
 )
 from backend.question import Question
+from backend.question.queries.visibility import QuestionVisibilityQuery
 from backend.repository import SQLModelRepository
-from backend.resources.models import Resource, ResourceStatus, ResourceType
+from backend.resources import Resource, ResourceStatus, ResourceType
 
 
 class CollectionRepository(SQLModelRepository[Collection, QuestionCollectionUpdate]):
@@ -88,12 +89,17 @@ class CollectionRepository(SQLModelRepository[Collection, QuestionCollectionUpda
         )
 
     def add_question(
-        self, collection_id: UUID, question_id: UUID
+        self,
+        collection_id: UUID,
+        question_id: UUID,
+        *,
+        contributed_by_id: UUID | None = None,
     ) -> QuestionCollectionLink:
-        """Stage a question membership for insertion."""
+        """Stage a question membership with its optional contributor."""
         link = QuestionCollectionLink(
             collection_id=collection_id,
             question_id=question_id,
+            contributed_by_id=contributed_by_id,
         )
         self._session.add(link)
         return link
@@ -107,10 +113,15 @@ class CollectionRepository(SQLModelRepository[Collection, QuestionCollectionUpda
         self._session.delete(link)
         return True
 
-    def list_question_ids(self, collection_id: UUID) -> list[UUID]:
-        """Return the IDs of questions linked to the collection."""
+    def list_question_ids(
+        self, collection_id: UUID, actor_id: UUID | None
+    ) -> list[UUID]:
+        """Return the linked question IDs visible to the reader."""
         stmt = select(col(QuestionCollectionLink.question_id)).where(
-            col(QuestionCollectionLink.collection_id) == collection_id
+            col(QuestionCollectionLink.collection_id) == collection_id,
+            col(QuestionCollectionLink.question_id).in_(
+                QuestionVisibilityQuery.visible_ids(actor_id)
+            ),
         )
         return [
             question_id
@@ -118,15 +129,20 @@ class CollectionRepository(SQLModelRepository[Collection, QuestionCollectionUpda
             if question_id is not None
         ]
 
-    def get_questions_in_collection(self, collection_id: UUID) -> Sequence[Question]:
-        """Return the questions linked to a collection."""
+    def get_questions_in_collection(
+        self, collection_id: UUID, actor_id: UUID
+    ) -> Sequence[Question]:
+        """Return linked questions visible to the authorized developer."""
         stmt = (
             select(Question)
             .join(
                 QuestionCollectionLink,
                 col(QuestionCollectionLink.question_id) == col(Question.id),
             )
-            .where(col(QuestionCollectionLink.collection_id) == collection_id)
+            .where(
+                col(QuestionCollectionLink.collection_id) == collection_id,
+                col(Question.id).in_(QuestionVisibilityQuery.visible_ids(actor_id)),
+            )
         )
         return self._session.exec(stmt).all()
 
@@ -138,6 +154,6 @@ class CollectionRepository(SQLModelRepository[Collection, QuestionCollectionUpda
             parts.append(current.title)
             if current.parent_id is None:
                 break
-            current = self.get_collection(current.parent_id)
+            current = self.get(current.parent_id)
 
         return "->".join(reversed(parts))

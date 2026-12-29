@@ -5,7 +5,7 @@ from dataclasses import dataclass
 from pathlib import PurePosixPath
 from typing import Any
 
-from backend.storage import FileData
+from backend.storage import FilePayload
 from backend.storage.filedata import guess_mime_type, normalize_filedata
 
 from .exceptions import MissingQuestionMetadataError
@@ -22,7 +22,7 @@ class ZipQuestionPackage:
 
 @dataclass
 class ZipQuestionFile:
-    """One extracted ZIP member normalized enough for FileData conversion."""
+    """One extracted ZIP member normalized enough for FilePayload conversion."""
 
     filename: str
     content: bytes
@@ -65,7 +65,7 @@ class ZipQuestionImporter(QuestionImporter[ZipQuestionPackage, ZipQuestionFile])
             raise MissingQuestionMetadataError(self.metadata_filename)
         return json.loads(raw_metadata.decode("utf-8"))
 
-    def convert_to_filedata(self, file: ZipQuestionFile) -> FileData:
+    def convert_to_filedata(self, file: ZipQuestionFile) -> FilePayload:
         return normalize_filedata(
             file.filename,
             file.content,
