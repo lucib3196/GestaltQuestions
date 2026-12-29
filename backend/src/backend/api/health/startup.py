@@ -3,7 +3,7 @@ from fastapi import APIRouter, HTTPException
 from sqlalchemy import text
 from starlette import status
 
-from backend.api.deps import SessionDep, SettingDependency
+from backend.api.dependencies import SessionDep, SettingDependency
 
 router = APIRouter(tags=["Health"], prefix="/health")
 

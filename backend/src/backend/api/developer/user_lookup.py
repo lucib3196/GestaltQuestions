@@ -5,10 +5,9 @@ from pydantic import BaseModel, Field
 from starlette import status
 
 from backend.accounts import UserDetailRead, UserReadError
-from backend.api.dependencies.users import CurrentUser
+from backend.api.accounts.dependencies import CurrentUser, UserLookupDependency
+from backend.api.developer.dependencies import DeveloperProfileDependency
 from backend.shared import ID
-
-from .dependencies import DeveloperProfileDependency, UserLookupDependency
 
 router = APIRouter(
     prefix="/user-lookup",

@@ -1,7 +1,7 @@
 from fastapi.testclient import TestClient
 
 from app_test.support.actors import DeveloperWithQuestion
-from backend.api.dependencies.users import get_current_user_id
+from backend.api.accounts.dependencies import get_current_user_id
 
 
 def test_get_collection_detail_read_includes_question_ids(
