@@ -97,3 +97,40 @@ class QuestionAccessRead(BaseModel):
     published: bool
     direct_count: int
     people: list[QuestionCollaboratorRead]
+
+
+class MyQuestionAccessRead(BaseModel):
+    """Explain the signed-in developer's question access."""
+
+    direct: AccessLevel | None
+    effective: AccessLevel
+    source: Literal["owner", "direct", "collection"]
+    published: bool
+    paths: list[CollectionPathRead]
+
+
+class QuestionSharePreviewRequest(BaseModel):
+    """Preview an existing grant change, using explicit null for removal."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    target_user_id: UUID
+    proposed_direct: (
+        Literal[AccessLevel.VIEW, AccessLevel.EDIT, AccessLevel.FULL] | None
+    )
+
+
+class QuestionSharePreviewRead(BaseModel):
+    """Explain the result of a proposed change without exposing private paths."""
+
+    direct: AccessLevel
+    proposed_direct: AccessLevel | None
+    before: AccessLevel
+    after: AccessLevel | None
+    before_source: Literal["direct", "collection"]
+    after_source: Literal["direct", "collection"] | None
+    effective_changed: bool
+    published: bool
+    outcome: Literal["unchanged", "reduced", "increased", "public_only", "none"]
+    source_restricted: bool
+    remaining: list[CollectionPathRead]

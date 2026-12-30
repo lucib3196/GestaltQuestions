@@ -40,7 +40,10 @@ from .schema import (
     GrantRead,
     GrantRecipientRead,
     ListedGrantRead,
+    MyQuestionAccessRead,
     QuestionAccessRead,
+    QuestionSharePreviewRead,
+    QuestionSharePreviewRequest,
     ShareLevelPayload,
 )
 
@@ -182,6 +185,53 @@ def question_access_breakdown(
     except ResourceAccessDenied as exc:
         raise HTTPException(
             status_code=403, detail="Only the owner can inspect access"
+        ) from exc
+
+
+@router.get(
+    "/{resource_id}/me",
+    dependencies=[Depends(get_current_user_id), Depends(begin_access_snapshot)],
+)
+def explain_my_question_access(
+    resource_id: UUID,
+    actor: ActorDep,
+    session: SessionDep,
+    response: Response,
+) -> MyQuestionAccessRead:
+    """Show the authenticated developer their own question access."""
+    response.headers["Cache-Control"] = "private, no-store"
+    try:
+        return QuestionAccessBreakdownService(session).get_my_access(actor, resource_id)
+    except ResourceNotFound as exc:
+        raise HTTPException(status_code=404, detail="Question not found") from exc
+    except ResourceAccessDenied as exc:
+        raise HTTPException(status_code=403, detail="Access not allowed") from exc
+
+
+@router.post(
+    "/{resource_id}/share-preview",
+    dependencies=[Depends(get_current_user_id), Depends(begin_access_snapshot)],
+)
+def preview_question_share(
+    resource_id: UUID,
+    payload: QuestionSharePreviewRequest,
+    actor: ActorDep,
+    session: SessionDep,
+    response: Response,
+) -> QuestionSharePreviewRead:
+    """Preview an owner-requested role change without saving it."""
+    response.headers["Cache-Control"] = "private, no-store"
+    try:
+        return QuestionAccessBreakdownService(session).preview_change(
+            actor, resource_id, payload
+        )
+    except ResourceNotFound as exc:
+        raise HTTPException(
+            status_code=404, detail="Question or direct grant not found"
+        ) from exc
+    except ResourceAccessDenied as exc:
+        raise HTTPException(
+            status_code=403, detail="Only the owner can preview changes"
         ) from exc
 
 

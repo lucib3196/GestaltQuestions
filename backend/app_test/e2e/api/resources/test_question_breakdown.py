@@ -2,7 +2,9 @@
 
 from uuid import uuid4
 
+import pytest
 from fastapi.testclient import TestClient
+from sqlalchemy import event
 from sqlmodel import Session
 
 from app_test.factories.developer_factory import MakeDeveloperProfile
@@ -138,5 +140,189 @@ def test_breakdown_omits_private_rosters_and_redacts_known_recipients(
             }
         ],
     }
+    preview = api_client.post(
+        f"{base}/share-preview",
+        json={"target_user_id": str(dev_other.user.id), "proposed_direct": None},
+    )
+    assert preview.status_code == 200
+    assert preview.json() == {
+        "direct": "view",
+        "proposed_direct": None,
+        "before": "edit",
+        "after": "edit",
+        "before_source": "collection",
+        "after_source": "collection",
+        "effective_changed": False,
+        "published": True,
+        "outcome": "unchanged",
+        "source_restricted": True,
+        "remaining": [],
+    }
+    assert (
+        api_client.post(
+            f"{base}/share-preview",
+            json={"target_user_id": str(hidden.user_id), "proposed_direct": None},
+        ).status_code
+        == 404
+    )
     assert api_client.delete(recipient).status_code == 204
     assert api_client.get(path).json()["people"] == []
+
+
+@pytest.mark.parametrize("published", [False, True])
+def test_preview_last_grant_is_read_only(
+    api_client: TestClient,
+    db_session: Session,
+    dev_owner_with_question: DeveloperWithQuestion,
+    dev_other: DeveloperActor,
+    published: bool,
+) -> None:
+    """Separate public viewing from grants and never write during preview."""
+    owner = dev_owner_with_question
+    overrides = api_client.app.dependency_overrides
+    overrides[get_current_user_id] = lambda: str(owner.user.id)
+    base = f"/resource-access/{owner.question.id}"
+    target = str(dev_other.user.id)
+    url = f"{base}/share-preview"
+    payload = {"target_user_id": target, "proposed_direct": None}
+    if published:
+        assert (
+            api_client.patch(
+                f"/questions/{owner.question.id}", json={"status": "published"}
+            ).status_code
+            == 200
+        )
+    assert (
+        api_client.post(f"{base}/shares/{target}", json={"level": "full"}).status_code
+        == 201
+    )
+    stored = api_client.get(f"{base}/shares").json()
+    statements: list[str] = []
+
+    def collect_sql(_conn: object, _cursor: object, sql: str, *_args: object) -> None:
+        """Capture statements on the test session during the preview."""
+        statements.append(sql.strip().split()[0].upper())
+
+    connection = db_session.connection()
+    event.listen(connection, "before_cursor_execute", collect_sql)
+    try:
+        response = api_client.post(url, json=payload)
+    finally:
+        event.remove(connection, "before_cursor_execute", collect_sql)
+    assert response.status_code == 200
+    assert "no-store" in response.headers["cache-control"]
+    assert "SELECT" in statements
+    assert set(statements) <= {"SELECT", "BEGIN"}
+    assert response.json() == {
+        "direct": "full",
+        "proposed_direct": None,
+        "before": "full",
+        "after": None,
+        "before_source": "direct",
+        "after_source": None,
+        "effective_changed": True,
+        "published": published,
+        "outcome": "public_only" if published else "none",
+        "source_restricted": False,
+        "remaining": [],
+    }
+    assert api_client.get(f"{base}/shares").json() == stored
+    assert api_client.get(f"{base}/me").json()["source"] == "owner"
+    for invalid in (
+        {"target_user_id": target},
+        {**payload, "proposed_direct": "owner"},
+        {**payload, "extra": True},
+    ):
+        assert api_client.post(url, json=invalid).status_code == 422
+    for invisible in (dev_other.profile.id, owner.user.id, uuid4()):
+        assert (
+            api_client.post(
+                url, json={**payload, "target_user_id": str(invisible)}
+            ).status_code
+            == 404
+        )
+
+    overrides[get_current_user_id] = lambda: str(dev_other.user.id)
+    assert api_client.post(url, json=payload).status_code == 403
+    assert api_client.get(f"{base}/me").json()["effective"] == "full"
+    overrides[get_current_user_id] = lambda: str(owner.user.id)
+    assert api_client.delete(f"{base}/shares/{target}").status_code == 204
+    assert api_client.post(url, json=payload).status_code == 404
+    overrides[get_current_user_id] = lambda: str(dev_other.user.id)
+    assert api_client.get(f"{base}/me").status_code == 403
+
+
+def test_caller_and_owner_see_the_same_effective_level(
+    api_client: TestClient,
+    dev_owner_with_question: DeveloperWithQuestion,
+    dev_other: DeveloperActor,
+) -> None:
+    """Keep the direct tie, preview fallback and compare the saved result."""
+    owner = dev_owner_with_question
+    overrides = api_client.app.dependency_overrides
+    overrides[get_current_user_id] = lambda: str(owner.user.id)
+    base = f"/resource-access/{owner.question.id}"
+    target = str(dev_other.user.id)
+    created = api_client.post("/collections/", json={"title": "Statics"})
+    cid = created.json()["id"]
+    assert api_client.get(f"/resource-access/{cid}/me").status_code == 404
+    assert (
+        api_client.post(
+            f"/collections/{cid}/questions",
+            json={"question_id": str(owner.question.id)},
+        ).status_code
+        == 201
+    )
+    assert (
+        api_client.post(
+            f"/resource-access/{cid}/shares/{target}", json={"level": "full"}
+        ).status_code
+        == 201
+    )
+    assert (
+        api_client.post(f"{base}/shares/{target}", json={"level": "view"}).status_code
+        == 201
+    )
+    paths = [{"id": cid, "title": "Statics", "level": "edit"}]
+    overrides[get_current_user_id] = lambda: str(dev_other.user.id)
+    mine = api_client.get(f"{base}/me", params={"target_user_id": str(owner.user.id)})
+    assert mine.status_code == 200
+    assert "no-store" in mine.headers["cache-control"]
+    assert mine.json() == {
+        "direct": "view",
+        "effective": "edit",
+        "source": "collection",
+        "published": False,
+        "paths": paths,
+    }
+    overrides[get_current_user_id] = lambda: str(owner.user.id)
+    url = f"{base}/share-preview"
+    removal = {"target_user_id": target, "proposed_direct": None}
+    assert api_client.post(url, json=removal).json()["outcome"] == "unchanged"
+    assert (
+        api_client.post(url, json={**removal, "proposed_direct": "full"}).json()[
+            "outcome"
+        ]
+        == "increased"
+    )
+    assert (
+        api_client.patch(f"{base}/shares/{target}", json={"level": "edit"}).status_code
+        == 200
+    )
+    tie = api_client.post(url, json=removal).json()
+    assert tie["before_source"] == "direct"
+    assert tie["after_source"] == "collection"
+    assert tie["effective_changed"] is False
+    assert (
+        api_client.patch(f"{base}/shares/{target}", json={"level": "full"}).status_code
+        == 200
+    )
+    downgrade = api_client.post(url, json={**removal, "proposed_direct": "view"}).json()
+    assert downgrade["before"] == "full"
+    assert downgrade["after"] == "edit"
+    assert downgrade["outcome"] == "reduced"
+    assert downgrade["remaining"] == paths
+    assert api_client.delete(f"{base}/shares/{target}").status_code == 204
+    assert api_client.post(url, json=removal).status_code == 404
+    overrides[get_current_user_id] = lambda: str(dev_other.user.id)
+    assert api_client.get(f"{base}/me").json() == {**mine.json(), "direct": None}

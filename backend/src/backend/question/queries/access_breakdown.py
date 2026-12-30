@@ -116,3 +116,18 @@ def get_eligible_collection_paths(
         .where(or_(recipient.is_not(None), eligible.c.owner_id.in_(recipient_ids)))
         .order_by(eligible.c.collection_id)
     )
+
+
+def get_account_grant(question_id: UUID, user_id: UUID) -> Select:
+    """Find an existing direct grant using an account ID, without a roster lookup."""
+    return (
+        select(col(ResourceAccess.granted_to_id), col(ResourceAccess.access_level))
+        .join(
+            DeveloperProfile,
+            col(DeveloperProfile.id) == col(ResourceAccess.granted_to_id),
+        )
+        .where(
+            col(ResourceAccess.resource_id) == question_id,
+            col(DeveloperProfile.user_id) == user_id,
+        )
+    )
