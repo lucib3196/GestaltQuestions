@@ -1,9 +1,16 @@
-from typing import override
+from typing import Literal, NamedTuple, override
 from uuid import UUID
 
 from backend.developer.model import DeveloperProfile
 from backend.resources import AccessLevel, AccessLevelProvider
 from backend.resources.access.authorizer import ACCESS_RANK
+
+
+class ResolvedQuestionAccess(NamedTuple):
+    """Describe the strongest question permission and its source."""
+
+    level: AccessLevel
+    source: Literal["owner", "direct", "collection"]
 
 
 class QuestionAccessResolver(AccessLevelProvider[DeveloperProfile]):
@@ -25,16 +32,31 @@ class QuestionAccessResolver(AccessLevelProvider[DeveloperProfile]):
         resource_id: UUID,
     ) -> AccessLevel | None:
         """Return the strongest applicable question permission."""
+        access = self.resolve(actor, resource_id)
+        return access.level if access else None
 
+    def resolve(
+        self,
+        actor: DeveloperProfile | None,
+        resource_id: UUID,
+    ) -> ResolvedQuestionAccess | None:
+        """Resolve the effective permission, preferring direct grants on ties."""
         direct = self._direct.level_for(actor, resource_id)
 
-        if direct in (AccessLevel.OWNER, AccessLevel.FULL):
-            return direct
+        if direct == AccessLevel.OWNER:
+            return ResolvedQuestionAccess(direct, "owner")
+
+        if direct == AccessLevel.FULL:
+            return ResolvedQuestionAccess(direct, "direct")
 
         inherited = self._inherited.level_for(actor, resource_id)
 
-        return max(
-            (level for level in (direct, inherited) if level is not None),
-            key=ACCESS_RANK.__getitem__,
-            default=None,
-        )
+        if inherited is not None and (
+            direct is None or ACCESS_RANK[inherited] > ACCESS_RANK[direct]
+        ):
+            return ResolvedQuestionAccess(inherited, "collection")
+
+        if direct is not None:
+            return ResolvedQuestionAccess(direct, "direct")
+
+        return None

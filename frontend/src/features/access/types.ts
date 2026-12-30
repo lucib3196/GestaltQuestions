@@ -15,7 +15,7 @@ export type CurrentAccessRead = {
   resource_id: string;
   resource_type: ResourceType;
   access_level: AccessLevel;
-  source: "owner" | "direct";
+  source: "owner" | "direct" | "collection";
 };
 
 export type GrantRead = {
