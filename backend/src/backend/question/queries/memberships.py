@@ -2,6 +2,7 @@ from uuid import UUID
 
 from sqlalchemy import Nullable, and_, or_
 from sqlalchemy.orm import aliased
+from sqlalchemy.sql import ColumnElement
 from sqlmodel import col, select
 from sqlmodel.sql.expression import Select
 
@@ -10,6 +11,19 @@ from backend.resources import AccessLevel, Resource, ResourceAccess, ResourceTyp
 
 
 class QuestionCollectionMemberships:
+    """Build queries over contributions authorized by the current owner."""
+
+    @staticmethod
+    def eligible_link(
+        question: type[Resource], collection: type[Resource]
+    ) -> ColumnElement[bool]:
+        """Require the recorded contributor to still own the linked question."""
+        return and_(
+            col(question.type) == ResourceType.QUESTION,
+            col(collection.type) == ResourceType.COLLECTION,
+            col(QuestionCollectionLink.contributed_by_id) == col(question.owner_id),
+        )
+
     @staticmethod
     def eligible_memberships(
         actor_id: UUID,
@@ -41,11 +55,7 @@ class QuestionCollectionMemberships:
                 ),
             )
             .where(
-                col(question.type) == ResourceType.QUESTION,
-                col(collection.type) == ResourceType.COLLECTION,
-                col(link.contributed_by_id) == col(question.owner_id),
+                QuestionCollectionMemberships.eligible_link(question, collection),
                 or_(owns, grant.is_not(None)),
             )
         )
-
-    

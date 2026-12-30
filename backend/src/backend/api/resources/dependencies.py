@@ -34,3 +34,18 @@ def get_resource_grants(
 ResourceGrantsDep = Annotated[
     ResourceGrantManager[DeveloperProfile], Depends(get_resource_grants)
 ]
+
+
+def begin_access_snapshot(session: SessionDep) -> None:
+    """Start a consistent read before actor lookup uses the request session."""
+    connection = session.connection()
+    if connection.dialect.name == "postgresql":
+        connection.exec_driver_sql(
+            "SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY"
+        )
+    elif (
+        connection.dialect.name == "sqlite"
+        and not connection.connection.driver_connection.in_transaction
+    ):
+        # SQLite's legacy driver does not begin transactions for SELECT.
+        connection.exec_driver_sql("BEGIN")

@@ -7,7 +7,7 @@ from fastapi.concurrency import run_in_threadpool
 from sqlmodel import col, select
 
 from backend.accounts import User
-from backend.api.accounts.dependencies import CurrentUser
+from backend.api.accounts.dependencies import CurrentUser, get_current_user_id
 from backend.api.dependencies import SessionDep
 from backend.api.developer.dependencies import DeveloperProfileDependency
 from backend.api.question.dependencies import ManagementQuestionAccessResolverDep
@@ -22,9 +22,16 @@ from backend.resources import (
 from backend.resources.exceptions import (
     ResourceAccessDenied,
     ResourceAccessValidationError,
+    ResourceNotFound,
 )
 
-from .dependencies import ResourceAccessRepoDep, ResourceGrantsDep, ResourceRepoDep
+from .access_breakdown import QuestionAccessBreakdownService
+from .dependencies import (
+    ResourceAccessRepoDep,
+    ResourceGrantsDep,
+    ResourceRepoDep,
+    begin_access_snapshot,
+)
 from .schema import (
     BatchShare,
     BatchTargets,
@@ -33,6 +40,7 @@ from .schema import (
     GrantRead,
     GrantRecipientRead,
     ListedGrantRead,
+    QuestionAccessRead,
     ShareLevelPayload,
 )
 
@@ -153,6 +161,28 @@ def get_current_access(
         access_level=level,
         source="owner" if level == AccessLevel.OWNER else "direct",
     )
+
+
+@router.get(
+    "/{resource_id}/breakdown",
+    dependencies=[Depends(get_current_user_id), Depends(begin_access_snapshot)],
+)
+def question_access_breakdown(
+    resource_id: UUID,
+    actor: ActorDep,
+    session: SessionDep,
+    response: Response,
+) -> QuestionAccessRead:
+    """Explain question access to the current owner."""
+    response.headers["Cache-Control"] = "private, no-store"
+    try:
+        return QuestionAccessBreakdownService(session).get_breakdown(actor, resource_id)
+    except ResourceNotFound as exc:
+        raise HTTPException(status_code=404, detail="Question not found") from exc
+    except ResourceAccessDenied as exc:
+        raise HTTPException(
+            status_code=403, detail="Only the owner can inspect access"
+        ) from exc
 
 
 @router.get("/{resource_id}/shares")
