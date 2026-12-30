@@ -13,6 +13,25 @@ class ResolvedQuestionAccess(NamedTuple):
     source: Literal["owner", "direct", "collection"]
 
 
+def resolve_effective_access(
+    direct: AccessLevel | None,
+    inherited: AccessLevel | None,
+) -> ResolvedQuestionAccess | None:
+    """Resolve the strongest permission, preferring direct ties."""
+    if direct == AccessLevel.OWNER:
+        return ResolvedQuestionAccess(direct, "owner")
+
+    if inherited is not None and (
+        direct is None or ACCESS_RANK[inherited] > ACCESS_RANK[direct]
+    ):
+        return ResolvedQuestionAccess(inherited, "collection")
+
+    if direct is not None:
+        return ResolvedQuestionAccess(direct, "direct")
+
+    return None
+
+
 class QuestionAccessResolver(AccessLevelProvider[DeveloperProfile]):
     """Combine direct and inherited question permissions."""
 
@@ -43,20 +62,8 @@ class QuestionAccessResolver(AccessLevelProvider[DeveloperProfile]):
         """Resolve the effective permission, preferring direct grants on ties."""
         direct = self._direct.level_for(actor, resource_id)
 
-        if direct == AccessLevel.OWNER:
-            return ResolvedQuestionAccess(direct, "owner")
-
-        if direct == AccessLevel.FULL:
-            return ResolvedQuestionAccess(direct, "direct")
+        if direct in (AccessLevel.OWNER, AccessLevel.FULL):
+            return resolve_effective_access(direct, None)
 
         inherited = self._inherited.level_for(actor, resource_id)
-
-        if inherited is not None and (
-            direct is None or ACCESS_RANK[inherited] > ACCESS_RANK[direct]
-        ):
-            return ResolvedQuestionAccess(inherited, "collection")
-
-        if direct is not None:
-            return ResolvedQuestionAccess(direct, "direct")
-
-        return None
+        return resolve_effective_access(direct, inherited)
