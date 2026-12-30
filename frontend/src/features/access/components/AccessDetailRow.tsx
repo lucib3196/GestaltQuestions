@@ -1,104 +1,61 @@
-import clsx from "clsx";
-import { Trash2 } from "lucide-react";
+import { Crown } from "lucide-react";
 
-import { UserAvatar } from "../../../shared/components/User";
-import type { AccessLevel, ShareableAccessLevel } from "..";
 import {
-  accessDetailContainerStyles,
-  type AccessDetailVariant,
-} from "./accessDetailStyles";
+  UserAvatar,
+  type UserAvatarPayload,
+} from "../../../shared/components/User";
+import type { ResourceType, ShareableAccessLevel } from "../types";
 import { ShareLevelPicker } from "./ShareLevelPicker";
 
-type AccessDetailUser = {
-  user_id: string;
-  email: string;
-  first_name: string;
-  last_name: string;
-  username: string | null;
-  access_level: AccessLevel;
-};
-
 type AccessDetailRowProps = {
-  details: AccessDetailUser;
-  disabled?: boolean;
-  variant?: AccessDetailVariant;
-  onLevelChange: (level: ShareableAccessLevel) => void;
-  onRevokeAccess: () => void;
-};
+  user: UserAvatarPayload;
+} & (
+  | { level: "owner" }
+  | {
+      level: ShareableAccessLevel;
+      resourceType: ResourceType;
+      disabled: boolean;
+      onLevelChange: (level: ShareableAccessLevel) => void;
+      onRemove: () => void;
+    }
+);
 
-function getDisplayName(details: AccessDetailUser) {
+export function AccessDetailRow(props: AccessDetailRowProps) {
+  const { user, level } = props;
+  const name =
+    [user.first_name, user.last_name].filter(Boolean).join(" ") ||
+    user.username ||
+    user.email ||
+    "You";
   return (
-    [details.first_name, details.last_name].filter(Boolean).join(" ") ||
-    details.username ||
-    details.email
-  );
-}
-
-export function AccessDetailRow({
-  details,
-  disabled = false,
-  variant = "panel",
-  onLevelChange,
-  onRevokeAccess,
-}: AccessDetailRowProps) {
-  const styles = accessDetailContainerStyles[variant];
-  const displayName = getDisplayName(details);
-  const isOwner = details.access_level === "owner";
-
-  return (
-    <article
-      className={clsx(
-        "flex min-h-16 items-center justify-between gap-4 overflow-visible border-b border-border last:border-b-0",
-        styles.row,
-      )}
-    >
-      <div className="flex min-w-0 items-center gap-3">
-        <UserAvatar
-          user={{
-            id: details.user_id,
-            email: details.email,
-            username: details.username,
-            first_name: details.first_name,
-            last_name: details.last_name,
-          }}
-        />
-
-        <div className="min-w-0">
-          <p className="truncate text-sm font-semibold text-text">
-            {displayName}
+    <li className="flex items-center gap-2 py-2.5 sm:gap-4 sm:px-2">
+      <UserAvatar user={user} showDetails={false} />
+      <div className="min-w-0 flex-1">
+        <p className="wrap-anywhere text-sm font-semibold">
+          {name}
+          {level === "owner" && " (you)"}
+        </p>
+        {user.email && user.email !== name && (
+          <p className="w-fit max-w-full wrap-anywhere text-sm text-text-muted">
+            {user.email}
           </p>
-          <p className="truncate text-xs text-text-muted">{details.email}</p>
-        </div>
-      </div>
-
-      <div className="flex shrink-0 items-center gap-2 overflow-visible">
-        {isOwner ? (
-          <select
-            value="owner"
-            disabled
-            className="h-10 rounded-md border border-border bg-surface px-3 text-sm font-semibold text-text outline-none disabled:cursor-not-allowed disabled:opacity-60"
-          >
-            <option value="owner">Owner</option>
-          </select>
-        ) : (
-          <ShareLevelPicker
-            value={details.access_level as ShareableAccessLevel}
-            onChange={onLevelChange}
-            disabled={disabled}
-            dropdownClassName="left-auto right-0"
-          />
         )}
-
-        <button
-          type="button"
-          disabled={disabled || isOwner}
-          onClick={onRevokeAccess}
-          aria-label={`Remove access for ${details.email}`}
-          className="inline-flex h-9 w-9 items-center justify-center rounded-md border border-border text-text-muted transition-colors hover:border-warning-border hover:bg-warning-muted hover:text-warning disabled:cursor-not-allowed disabled:opacity-60"
-        >
-          <Trash2 className="h-4 w-4" aria-hidden="true" />
-        </button>
       </div>
-    </article>
+      {level === "owner" ? (
+        <span className="flex items-center gap-2 text-sm font-semibold text-text-muted">
+          <Crown className="size-4" aria-hidden="true" />
+          Owner
+        </span>
+      ) : (
+        <ShareLevelPicker
+          label={`Role for ${user.email || name}`}
+          resourceType={props.resourceType}
+          value={level}
+          onChange={props.onLevelChange}
+          onRemove={props.onRemove}
+          disabled={props.disabled}
+        />
+      )}
+    </li>
   );
 }

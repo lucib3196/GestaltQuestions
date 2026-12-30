@@ -1,4 +1,4 @@
-import { Edit3, Plus, RotateCcw, Send, Share2 } from "lucide-react";
+import { Edit3, Plus, RotateCcw, Send, Users } from "lucide-react";
 
 import type { Status } from "../../api";
 
@@ -10,7 +10,7 @@ type CollectionDetailHeaderProps = {
   status: Status;
   isUpdatingStatus: boolean;
   onAddQuestions: () => void;
-  onShareCollection: () => void;
+  onManageAccess: () => void;
   onEditDetails: () => void;
   onToggleStatus: () => void;
 };
@@ -22,7 +22,7 @@ export function CollectionDetailHeader({
   status,
   isUpdatingStatus,
   onAddQuestions,
-  onShareCollection,
+  onManageAccess,
   onEditDetails,
   onToggleStatus,
 }: CollectionDetailHeaderProps) {
@@ -42,11 +42,12 @@ export function CollectionDetailHeader({
         {canManageAccess && (
           <button
             type="button"
-            onClick={onShareCollection}
+            aria-haspopup="dialog"
+            onClick={onManageAccess}
             className="inline-flex h-12 items-center justify-center gap-3 rounded-md border border-border bg-surface-secondary px-6 text-sm font-semibold text-text-muted shadow-sm transition hover:border-border-strong hover:text-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
           >
-            <Share2 className="size-5" aria-hidden="true" />
-            Share collection
+            <Users className="size-5" aria-hidden="true" />
+            Manage access
           </button>
         )}
         {canUpdate && (

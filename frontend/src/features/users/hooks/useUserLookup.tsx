@@ -1,53 +1,54 @@
+import { isAxiosError } from "axios";
 import { useEffect, useState } from "react";
 
 import { useAuth } from "../../auth";
 import { type UserDetailRead, UserLookupApi } from "../api";
 
-export function useUserLookup(queryStr: string, excluded?: string[]) {
+type LookupResult = {
+  query: string;
+  excluded?: string[];
+  users: UserDetailRead[];
+  error?: string;
+};
+
+export function useUserLookup(query: string, excluded?: string[]) {
   const { user } = useAuth();
-  const [users, setUsers] = useState<UserDetailRead[]>([]);
-  const [loading, setLoading] = useState<boolean>(false);
-  const [error, setError] = useState<string | null>(null);
-
+  const [result, setResult] = useState<LookupResult | null>(null);
   useEffect(() => {
-    let cancelled = false;
-    const userLookUp = async () => {
-      if (!user) {
-        setUsers([]);
-        setLoading(false);
-        setError("Must be signed in to use Search");
-        return;
-      }
-
-      setLoading(true);
-      setError(null);
-
+    let active = true;
+    setResult(null);
+    if (!query || !user) return;
+    const search = async () => {
       try {
-        const fetched = await UserLookupApi.lookupDevelopers(
+        const users = await UserLookupApi.lookupDevelopers(
           await user.getIdToken(),
-          { query: queryStr, excluded },
+          { query, excluded },
         );
-        if (!cancelled) {
-          setUsers(fetched);
-        }
-      } catch (err) {
-        if (!cancelled) {
-          setError(
-            err instanceof Error ? err.message : "Unable to search for users.",
-          );
-        }
-      } finally {
-        if (!cancelled) {
-          setLoading(false);
-        }
+        if (active) setResult({ query, excluded, users });
+      } catch (error) {
+        if (active)
+          setResult({
+            query,
+            excluded,
+            users: [],
+            error:
+              isAxiosError(error) &&
+              [401, 403].includes(error.response?.status ?? 0)
+                ? "Check your permissions to search developers."
+                : "Search failed. Check your connection and try again.",
+          });
       }
     };
-
-    userLookUp();
+    void search();
     return () => {
-      cancelled = true;
+      active = false;
     };
-  }, [queryStr, user, excluded]);
-
-  return { users, loading, error };
+  }, [query, excluded, user]);
+  const current =
+    result?.query === query && result.excluded === excluded ? result : null;
+  return {
+    users: current?.users ?? [],
+    loading: Boolean(query && user && !current),
+    error: user ? current?.error : "Sign in to search developers.",
+  };
 }

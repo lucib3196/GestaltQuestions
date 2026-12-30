@@ -1,3 +1,4 @@
+import { accessLabel } from "../../../../access/components/accessLevels";
 import type { SharedByMeQuestionTableRow } from "../../api";
 
 export function QuestionAccessLevelsCell({
@@ -5,5 +6,5 @@ export function QuestionAccessLevelsCell({
 }: {
   row: SharedByMeQuestionTableRow;
 }) {
-  return <span>{row.access_levels.join(", ") || "-"}</span>;
+  return <span>{row.access_levels.map(accessLabel).join(", ") || "-"}</span>;
 }

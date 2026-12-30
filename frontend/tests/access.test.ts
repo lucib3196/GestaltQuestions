@@ -1,7 +1,19 @@
 import type { User } from "firebase/auth";
 import { beforeEach, expect, test, vi } from "vitest";
 
+import {
+  accessDescriptions,
+  accessLabel,
+  editableAccessLevels,
+} from "../src/features/access/components/accessLevels";
 import ResourceAccessApi from "../src/features/access/resourceAccessApi";
+import {
+  type AccessChange,
+  accessFailure,
+  questionSharingLabel,
+  saveAccessChange,
+} from "../src/features/access/sharing/sharing";
+import type { BatchShare } from "../src/features/access/types";
 import { UserAPI } from "../src/features/auth/api";
 import type { UserRead } from "../src/features/auth/types";
 import { buildCollectionCapabilities } from "../src/features/collections/detail/access/capabilities";
@@ -111,4 +123,110 @@ test("full access has different limits for questions and collections", () => {
   expect(buildQuestionCapabilities("view").canEdit).toBe(false);
   expect(buildQuestionCapabilities("owner").canManageAccess).toBe(true);
   expect(buildCollectionCapabilities("owner").canManageAccess).toBe(true);
+});
+
+test("only owners manage sharing on either resource", () => {
+  for (const level of ["view", "edit", "full", "owner"] as const) {
+    expect(buildQuestionCapabilities(level).canManageAccess).toBe(
+      level === "owner",
+    );
+    expect(buildCollectionCapabilities(level).canManageAccess).toBe(
+      level === "owner",
+    );
+  }
+  expect(editableAccessLevels).toEqual(["view", "edit", "full"]);
+  expect(editableAccessLevels.map(accessLabel)).toEqual([
+    "Viewer",
+    "Editor",
+    "Full access",
+  ]);
+  expect(accessDescriptions.question.full).toContain(
+    "delete the original question",
+  );
+  expect(accessDescriptions.collection.full).toContain(
+    "create child collections",
+  );
+  expect(accessDescriptions.collection.full).not.toContain("delete");
+});
+
+test.each([
+  [0, "Manage access"],
+  [1, "Manage access"],
+  [7, "Share 7 questions"],
+] as const)(
+  "the sharing action reflects %i selected questions",
+  (count, label) => {
+    expect(questionSharingLabel(count)).toBe(label);
+  },
+);
+
+test("role and removal requests address the recipient account and only the grant", async () => {
+  const patch = vi.spyOn(api, "patch").mockResolvedValue({ data: {} });
+  const remove = vi.spyOn(api, "delete").mockResolvedValue({ status: 204 });
+  const grant = { resourceId: "q", userId: "account" };
+  expect(
+    await saveAccessChange("token", {
+      ...grant,
+      kind: "update",
+      level: "full",
+    }),
+  ).toBe("Role updated.");
+  expect(patch).toHaveBeenCalledExactlyOnceWith(
+    "/resource-access/q/shares/account",
+    { level: "full" },
+    auth,
+  );
+  expect(remove).not.toHaveBeenCalled();
+  expect(await saveAccessChange("token", { ...grant, kind: "remove" })).toBe(
+    "Direct access removed.",
+  );
+  expect(remove).toHaveBeenCalledExactlyOnceWith(
+    "/resource-access/q/shares/account",
+    auth,
+  );
+});
+
+test("a conflicting share is one rejected transaction with distinct recovery instructions", async () => {
+  const conflict = {
+    isAxiosError: true,
+    response: {
+      status: 400,
+      data: {
+        detail: "Invalid resource access request: Access already exists",
+      },
+    },
+  };
+  const post = vi.spyOn(api, "post").mockRejectedValue(conflict);
+  const patch = vi.spyOn(api, "patch");
+  const payload: BatchShare = {
+    resource_ids: ["q", "q2"],
+    target_user_ids: ["account", "another"],
+    level: "view",
+  };
+  const invite: AccessChange = { kind: "invite", payload };
+  await expect(saveAccessChange("token", invite)).rejects.toBe(conflict);
+  expect(post).toHaveBeenCalledExactlyOnceWith(
+    "/resource-access/shares/batch",
+    payload,
+    auth,
+  );
+  expect(patch).not.toHaveBeenCalled();
+  expect(accessFailure(conflict, invite).message).toContain(
+    "Adjust the people or questions",
+  );
+  expect(
+    accessFailure(conflict, {
+      kind: "invite",
+      payload: { ...invite.payload, resource_ids: ["q"] },
+    }).message,
+  ).toContain("role menu");
+  expect(
+    accessFailure({ isAxiosError: true, response: { status: 400 } }, invite)
+      .reason,
+  ).toBe("request");
+  expect(
+    accessFailure({ isAxiosError: true, response: { status: 403 } }, invite)
+      .reason,
+  ).toBe("permission");
+  expect(accessFailure(new Error("offline"), invite).reason).toBe("network");
 });

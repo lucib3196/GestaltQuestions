@@ -13,12 +13,10 @@ import { Settings, X } from "lucide-react";
 import { type Dispatch, useState } from "react";
 
 import { AccessBadge } from "../../../access/components";
-import { UserLookupProvider } from "../../../users/instance/UserLookupProvider";
 import type { QuestionRead } from "../../api";
 import { QuestionMetadataEditorPanel } from "../../metadata";
 import { getStatusLabel } from "../../metadata/utils";
 import { useQuestionAccess } from "../access/context";
-import { ManageAccessPanel } from "../manage-access/ManageAccessPanel";
 
 type QuestionSettingsActionProps = {
   qid: string;
@@ -109,17 +107,13 @@ export function QuestionSettingsAction({
                     )}
                   </TabPanel>
                   <TabPanel>
-                    <div className="flex items-center gap-2 px-4 pt-4">
+                    <div className="flex items-center gap-2 px-4 py-4">
                       <h2 className="text-sm font-semibold text-text">
                         Your access
                       </h2>
                       <AccessBadge level={level} />
                     </div>
-                    {canManageAccess ? (
-                      <UserLookupProvider>
-                        <ManageAccessPanel questionId={qid} />
-                      </UserLookupProvider>
-                    ) : (
+                    {!canManageAccess && (
                       <p className="px-4 pb-4 pt-2 text-sm text-text-muted">
                         The question owner manages sharing.
                       </p>

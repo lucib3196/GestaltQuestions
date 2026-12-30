@@ -19,7 +19,7 @@ export function SharedByMeView() {
             </p>
           </div>
         </div>
-        <ManageableQuestionsToolbar />
+        <ManageableQuestionsToolbar sharedByMe />
         <TableBaseView
           config={sharedByMe}
           onRowSelect={(rowId) =>

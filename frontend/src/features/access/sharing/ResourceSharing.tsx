@@ -1,113 +1,85 @@
-import { type ReactNode, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 import { UserLookupCombobox } from "../../users/components";
 import { useUserLookupStore } from "../../users/instance/context";
-import { UserLookupProvider } from "../../users/instance/UserLookupProvider";
-import type { ShareableAccessLevel } from "..";
 import { ShareLevelPicker } from "../components";
-import { useShareResources } from "../hooks";
-
-type ResourceSharingVariant = "bordered" | "borderless";
+import type {
+  BatchShare,
+  GrantRecipientRead,
+  ResourceType,
+  ShareableAccessLevel,
+} from "../types";
 
 type ResourceSharingProps = {
-  title: string;
   resourceIds: string[];
-  preview?: ReactNode;
-  variant?: ResourceSharingVariant;
-  onClose?: () => void;
-  onShared?: () => void;
+  resourceType: ResourceType;
+  grants: GrantRecipientRead[];
+  disabled: boolean;
+  onShare: (payload: BatchShare) => Promise<boolean>;
 };
 
-function ResourceSharingForm({
-  title,
+export default function ResourceSharing({
   resourceIds,
-  preview,
-  variant = "bordered",
-  onClose,
-  onShared,
+  resourceType,
+  grants,
+  disabled,
+  onShare,
 }: ResourceSharingProps) {
-  const { share, loading, error } = useShareResources();
-  const [accessLevel, setAccessLevel] = useState<ShareableAccessLevel>("view");
-  const selectedUsers = useUserLookupStore((s) => s.selectedUsersById);
-  const clearSelectedUsers = useUserLookupStore((s) => s.clearSelectedUsers);
-  const userIds = Object.values(selectedUsers).map((user) => user.id);
-  const variantClassName =
-    variant === "bordered"
-      ? "rounded-lg border border-border bg-surface p-5 shadow-soft"
-      : "bg-transparent p-0";
+  const [level, setLevel] = useState<ShareableAccessLevel>("view");
+  const selected = useUserLookupStore((s) => s.selectedUsersById);
+  const remove = useUserLookupStore((s) => s.removeSelectedUser);
+  const clear = useUserLookupStore((s) => s.clearSelectedUsers);
+  const excluded = useMemo(
+    () => grants.map((grant) => grant.granted_to_id),
+    [grants],
+  );
+  // A conflicting invitation can become a direct grant during the refresh.
+  useEffect(() => {
+    for (const grant of grants)
+      if (Object.hasOwn(selected, grant.user_id)) remove(grant.user_id);
+  }, [grants, remove, selected]);
 
-  const handleShare = async () => {
-    const result = await share({
+  const ids = Object.values(selected).map((person) => person.id);
+  const ready =
+    !disabled &&
+    ids.length > 0 &&
+    resourceIds.length > 0 &&
+    !grants.some((grant) => ids.includes(grant.user_id));
+
+  async function invite() {
+    if (!ready) return;
+    const saved = await onShare({
       resource_ids: resourceIds,
-      target_user_ids: userIds,
-      level: accessLevel,
+      target_user_ids: ids,
+      level,
     });
-    if (result) {
-      clearSelectedUsers();
-      onShared?.();
-      onClose?.();
+    if (saved) {
+      clear();
+      setLevel("view");
     }
-  };
+  }
 
   return (
-    <section className={`w-full text-text ${variantClassName}`}>
-      <div className="mb-5 flex items-center justify-between gap-3">
-        <h2 className="text-base font-semibold">{title}</h2>
-        {onClose && (
-          <button
-            type="button"
-            onClick={onClose}
-            className="rounded-md border border-border bg-button-secondary px-3 py-1.5 text-sm text-text-muted transition hover:border-border-strong hover:text-text"
-          >
-            Close
-          </button>
-        )}
-      </div>
-
-      {preview}
-
-      <div className="space-y-5">
-        <div className="space-y-2">
-          <label className="text-sm font-medium text-text-muted">
-            Add people
-          </label>
-          <UserLookupCombobox maxResults={3} />
-        </div>
-
-        <div className="space-y-2">
-          <label
-            htmlFor="question-share-access-level"
-            className="text-sm font-medium text-text-muted"
-          >
-            Permissions
-          </label>
-
-          <ShareLevelPicker
-            value={accessLevel}
-            onChange={setAccessLevel}
-            disabled={loading}
-          />
-        </div>
-      </div>
-      {error && <p role="alert">{error}</p>}
-      <div className="mt-6 flex justify-end gap-3">
+    <fieldset disabled={disabled} className="min-w-0">
+      <legend className="mb-2 font-semibold">Add people</legend>
+      <div className="grid items-start gap-3 sm:grid-cols-[minmax(0,1fr)_8.5rem_auto]">
+        <UserLookupCombobox excluded={excluded} disabled={disabled} />
+        <ShareLevelPicker
+          label="Role for new people"
+          resourceType={resourceType}
+          value={level}
+          onChange={setLevel}
+          disabled={disabled}
+        />
         <button
           type="button"
-          onClick={handleShare}
-          disabled={loading || !resourceIds.length || !userIds.length}
-          className="rounded-md bg-accent px-4 py-2 text-sm font-semibold text-bg transition hover:bg-accent-strong disabled:cursor-not-allowed disabled:opacity-60"
+          disabled={!ready}
+          onClick={invite}
+          className="h-10 rounded-md bg-accent px-5 text-sm font-bold text-bg hover:brightness-110 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:cursor-not-allowed disabled:opacity-65"
         >
-          {loading ? "Sharing..." : "Share"}
+          Share
         </button>
       </div>
-    </section>
-  );
-}
-
-export default function ResourceSharing({ ...props }: ResourceSharingProps) {
-  return (
-    <UserLookupProvider>
-      <ResourceSharingForm {...props} />
-    </UserLookupProvider>
+    </fieldset>
   );
 }

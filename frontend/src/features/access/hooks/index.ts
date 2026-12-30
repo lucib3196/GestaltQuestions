@@ -1,36 +1,43 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { useAuth } from "../../auth";
-import { type BatchShare, ResourceAccessApi, type ResourceType } from "..";
+import {
+  type GrantRecipientRead,
+  ResourceAccessApi,
+  type ResourceType,
+} from "..";
+import {
+  type AccessChange,
+  accessFailure,
+  saveAccessChange,
+} from "../sharing/sharing";
 
 function useAccessRequest<T>(
   resourceId: string,
   load: (token: string, id: string) => Promise<T>,
 ) {
   const { user } = useAuth();
-  const [access, setAccess] = useState<T | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
   const [revision, setRevision] = useState(0);
+  const [result, setResult] = useState<{
+    user: typeof user;
+    id: string;
+    revision: number;
+    data: T | null;
+    error: unknown;
+  } | null>(null);
 
   useEffect(() => {
     let active = true;
     async function request() {
-      setLoading(true);
-      setError(null);
-      setAccess(null);
       try {
         if (!user || !resourceId)
           throw new Error("Sign in and select a resource.");
         const data = await load(await user.getIdToken(), resourceId);
-        if (active) setAccess(data);
-      } catch (err) {
         if (active)
-          setError(
-            err instanceof Error ? err.message : "Unable to load access.",
-          );
-      } finally {
-        if (active) setLoading(false);
+          setResult({ user, id: resourceId, revision, data, error: null });
+      } catch (error) {
+        if (active)
+          setResult({ user, id: resourceId, revision, data: null, error });
       }
     }
     void request();
@@ -38,10 +45,17 @@ function useAccessRequest<T>(
       active = false;
     };
   }, [user, resourceId, load, revision]);
+
+  const current =
+    result?.id === resourceId &&
+    result.user === user &&
+    result.revision === revision
+      ? result
+      : null;
   return {
-    access,
-    loading,
-    error,
+    access: current?.data ?? null,
+    error: current?.error,
+    loading: !current,
     refresh: () => setRevision((current) => current + 1),
   };
 }
@@ -54,46 +68,65 @@ const readers = {
 };
 
 export function useResourceAccess(id: string, type: ResourceType) {
-  return useAccessRequest(id, readers[type]);
+  const { error, ...state } = useAccessRequest(id, readers[type]);
+  return {
+    ...state,
+    error: error
+      ? error instanceof Error
+        ? error.message
+        : "Unable to load access."
+      : null,
+  };
 }
 
+const emptyGrants: GrantRecipientRead[] = [];
+
 export function useResourceGrants(id: string) {
-  const { access, ...state } = useAccessRequest(
+  const { access, error, ...state } = useAccessRequest(
     id,
     ResourceAccessApi.listAccessDetails,
   );
-  return { access: access ?? [], ...state };
+  return {
+    access: access ?? emptyGrants,
+    error: error ? accessFailure(error).message : null,
+    ...state,
+  };
 }
 
-export function useShareResources() {
+export function useShareResources(onChanged: (change: AccessChange) => void) {
   const { user } = useAuth();
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const lock = useRef(false);
+  const [saving, setSaving] = useState(false);
+  const [failure, setFailure] = useState<ReturnType<
+    typeof accessFailure
+  > | null>(null);
+  const [success, setSuccess] = useState("");
 
-  async function share(payload: BatchShare) {
-    if (
-      !user ||
-      !payload.resource_ids.length ||
-      !payload.target_user_ids.length
-    ) {
-      setError("Select a resource and at least one person to share with.");
-      return null;
-    }
-    setLoading(true);
-    setError(null);
+  async function save(change: AccessChange) {
+    if (!user || lock.current) return false;
+    lock.current = true;
+    setSaving(true);
+    setFailure(null);
+    setSuccess("");
     try {
-      return await ResourceAccessApi.shareBatch(
-        await user.getIdToken(),
-        payload,
-      );
-    } catch (err) {
-      setError(
-        err instanceof Error ? err.message : "Unable to share this resource.",
-      );
-      return null;
+      const message = await saveAccessChange(await user.getIdToken(), change);
+      setSuccess(message);
+    } catch (error) {
+      const issue = accessFailure(error, change);
+      setFailure(issue);
+      if (
+        issue.reason === "duplicate" &&
+        change.kind === "invite" &&
+        change.payload.resource_ids.length === 1
+      )
+        onChanged(change);
+      return false;
     } finally {
-      setLoading(false);
+      lock.current = false;
+      setSaving(false);
     }
+    onChanged(change);
+    return true;
   }
-  return { share, loading, error };
+  return { save, saving, failure, success };
 }

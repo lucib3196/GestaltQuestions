@@ -20,7 +20,7 @@ export const QUESTION_LIBRARY_TOOLBAR_ACTION_CONFIGS = {
   },
   shareQuestion: {
     id: "shareQuestion",
-    label: "Share Question",
+    label: "Manage access",
     requiresSelection: true,
     placement: "primary",
     visible: true,
