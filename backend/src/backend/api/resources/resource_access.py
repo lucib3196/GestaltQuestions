@@ -10,6 +10,7 @@ from backend.accounts import User
 from backend.api.accounts.dependencies import CurrentUser
 from backend.api.dependencies import SessionDep
 from backend.api.developer.dependencies import DeveloperProfileDependency
+from backend.api.question.dependencies import ManagementQuestionAccessResolverDep
 from backend.authorization.profiles.exceptions import ProfileAccessDenied, ProfileNotSet
 from backend.developer.model import DeveloperProfile
 from backend.resources import (
@@ -120,11 +121,24 @@ def get_current_access(
     actor: ActorDep,
     grants: ResourceAccessRepoDep,
     resources: ResourceRepoDep,
+    question_access: ManagementQuestionAccessResolverDep,
 ) -> CurrentAccessRead:
-    """Return access derived from the resource owner or a direct grant."""
+    """Return the caller's effective resource permission."""
     resource = resources.get_for_authorization(resource_id)
     if resource is None:
         raise HTTPException(status_code=404, detail="Resource does not exist")
+
+    if resource.type == ResourceType.QUESTION:
+        access = question_access.resolve(actor, resource_id)
+        if access is None:
+            raise HTTPException(status_code=403, detail="Access not allowed")
+
+        return CurrentAccessRead(
+            resource_id=resource_id,
+            resource_type=resource.type,
+            access_level=access.level,
+            source=access.source,
+        )
 
     provider = DirectAccessProvider[DeveloperProfile](
         resources, grants, resource_type=resource.type
@@ -185,10 +199,10 @@ async def share_batch(
     access: ResourceGrantsDep,
     profiles: DeveloperProfileDependency,
 ) -> list[ResourceAccess]:
-    """Create or update grants for each resource and recipient pair."""
+    """Create direct grants without modifying existing permissions."""
     recipients = await get_batch_recipients(payload, profiles)
     return await write_grants(
-        access.upsert_for_resources,
+        access.grant_for_resources,
         actor,
         recipients,
         payload.resource_ids,

@@ -101,6 +101,23 @@ class ResourceGrantManager[ActorT: Actor]:
             granter, grantees, resource_ids, level, allow_create=True
         )
 
+    def grant_for_resources(
+        self,
+        granter: ActorT,
+        grantees: Sequence[ActorT],
+        resource_ids: Sequence[UUID],
+        level: AccessLevel,
+    ) -> list[ResourceAccess]:
+        """Create direct grants without modifying existing permissions."""
+        return self._save_grants(
+            granter,
+            grantees,
+            resource_ids,
+            level,
+            allow_create=True,
+            allow_update=False,
+        )
+
     def update_many(
         self,
         granter: ActorT,

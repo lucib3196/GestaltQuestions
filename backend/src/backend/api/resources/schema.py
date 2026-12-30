@@ -67,4 +67,4 @@ class CurrentAccessRead(BaseModel):
     resource_id: UUID
     resource_type: ResourceType
     access_level: AccessLevel
-    source: Literal["owner", "direct"]
+    source: Literal["owner", "direct", "collection"]

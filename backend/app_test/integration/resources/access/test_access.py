@@ -129,6 +129,31 @@ def test_batch_share_upserts_each_unique_pair(
     assert stored.id == original_id
 
 
+def test_duplicate_invitation_rolls_back_new_grants(
+    access: ResourceGrantManager[DeveloperProfile],
+    make_resource: MakeResource,
+    dev_owner: DeveloperActor,
+    dev_other: DeveloperActor,
+) -> None:
+    """Roll back the whole batch if a later resource already has a grant."""
+    owner, recipient = dev_owner.profile, dev_other.profile
+    question_id = make_resource(owner, ResourceType.QUESTION).id
+    collection_id = make_resource(owner, ResourceType.COLLECTION).id
+    original = access.grant(owner, recipient, collection_id, AccessLevel.EDIT)
+    original_id = original.id
+
+    with pytest.raises(ResourceAccessValidationError, match="Access already exists"):
+        access.grant_for_resources(
+            owner, [recipient], [question_id, collection_id], AccessLevel.VIEW
+        )
+
+    assert access.get(recipient, question_id) is None
+    stored = access.get(recipient, collection_id)
+    assert stored is not None
+    assert stored.id == original_id
+    assert stored.access_level is AccessLevel.EDIT
+
+
 def test_batch_share_rolls_back_inserts_and_updates_on_commit_failure(
     access: ResourceGrantManager[DeveloperProfile],
     test_engine: Engine,
