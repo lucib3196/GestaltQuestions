@@ -12,6 +12,8 @@ from backend.api.developer.dependencies import DeveloperActorDep
 from backend.api.resources.dependencies import ResourceAccessRepoDep, ResourceRepoDep
 from backend.api.storage.dependencies import StorageDependency
 from backend.developer.model import DeveloperProfile
+from backend.question.access_breakdown.reader import QuestionAccessReader
+from backend.question.access_breakdown.service import QuestionAccessBreakdownService
 from backend.question.download.download import QuestionDownload
 from backend.question.importer.service import QuestionImportService
 from backend.question.manager import QuestionManager
@@ -90,6 +92,42 @@ def get_management_question_authorizer(
 
 ManagementQuestionAuthorizerDep = Annotated[
     QuestionAuthorizer, Depends(get_management_question_authorizer)
+]
+
+# =============================================================================
+# Question access breakdown and direct grant previews
+# =============================================================================
+
+
+def get_question_access_reader(
+    session: SessionDep,
+) -> QuestionAccessReader:
+    """Build the question access reader for this request."""
+    return QuestionAccessReader(session)
+
+
+QuestionAccessReaderDep = Annotated[
+    QuestionAccessReader,
+    Depends(get_question_access_reader),
+]
+
+
+def get_question_access_breakdown(
+    resources: ResourceRepoDep,
+    grants: ResourceAccessRepoDep,
+    reader: QuestionAccessReaderDep,
+) -> QuestionAccessBreakdownService:
+    """Build the service for explaining and previewing question access."""
+    return QuestionAccessBreakdownService(
+        resources=resources,
+        grants=grants,
+        reader=reader,
+    )
+
+
+QuestionAccessBreakdownDep = Annotated[
+    QuestionAccessBreakdownService,
+    Depends(get_question_access_breakdown),
 ]
 
 # =============================================================================
