@@ -1,4 +1,4 @@
-"""Exercise owner-only question access explanations."""
+"""Exercise question access explanations and direct grant previews."""
 
 from uuid import uuid4
 
@@ -24,8 +24,9 @@ def test_breakdown_groups_paths_and_separates_direct_grants(
     owner = dev_owner_with_question
     overrides = api_client.app.dependency_overrides
     overrides[get_current_user_id] = lambda: str(owner.user.id)
-    base = f"/resource-access/{owner.question.id}"
-    path = f"{base}/breakdown"
+    resource = f"/resource-access/{owner.question.id}"
+    access = f"/questions/{owner.question.id}/access"
+    path = f"{access}/breakdown"
     empty = api_client.get(path)
     assert empty.status_code == 200
     assert "no-store" in empty.headers["cache-control"]
@@ -35,13 +36,13 @@ def test_breakdown_groups_paths_and_separates_direct_grants(
         "direct_count": 0,
         "people": [],
     }
-    assert api_client.get(f"/resource-access/{uuid4()}/breakdown").status_code == 404
+    assert api_client.get(f"/questions/{uuid4()}/access/breakdown").status_code == 404
     recipient = f"/shares/{dev_other.user.id}"
     for title, level in [("Statics", "full"), ("Dynamics", "view")]:
         created = api_client.post("/collections/", json={"title": title})
         assert created.status_code == 201
         cid = created.json()["id"]
-        assert api_client.get(f"/resource-access/{cid}/breakdown").status_code == 404
+        assert api_client.get(f"/questions/{cid}/access/breakdown").status_code == 404
         link = api_client.post(
             f"/collections/{cid}/questions",
             json={"question_id": str(owner.question.id)},
@@ -52,7 +53,9 @@ def test_breakdown_groups_paths_and_separates_direct_grants(
         )
         assert grant.status_code == 201
 
-    assert api_client.post(base + recipient, json={"level": "view"}).status_code == 201
+    assert (
+        api_client.post(resource + recipient, json={"level": "view"}).status_code == 201
+    )
     result = api_client.get(path).json()
     assert result["direct_count"] == 1
     (person,) = result["people"]
@@ -65,9 +68,12 @@ def test_breakdown_groups_paths_and_separates_direct_grants(
         "Statics": "edit",
         "Dynamics": "view",
     }
-    assert api_client.patch(base + recipient, json={"level": "edit"}).status_code == 200
+    assert (
+        api_client.patch(resource + recipient, json={"level": "edit"}).status_code
+        == 200
+    )
     assert api_client.get(path).json()["people"][0]["source"] == "direct"
-    assert api_client.delete(base + recipient).status_code == 204
+    assert api_client.delete(resource + recipient).status_code == 204
     inherited = api_client.get(path).json()
     assert inherited["direct_count"] == 0
     assert inherited["people"] == [{**person, "direct": None}]
@@ -110,11 +116,12 @@ def test_breakdown_omits_private_rosters_and_redacts_known_recipients(
         ]
     )
     db_session.commit()
-    base = f"/resource-access/{owner.question.id}"
-    path = f"{base}/breakdown"
+    resource = f"/resource-access/{owner.question.id}"
+    access = f"/questions/{owner.question.id}/access"
+    path = f"{access}/breakdown"
     assert api_client.get(path).json()["people"] == []
 
-    recipient = f"{base}/shares/{dev_other.user.id}"
+    recipient = f"{resource}/shares/{dev_other.user.id}"
     assert api_client.post(recipient, json={"level": "view"}).status_code == 201
     assert (
         api_client.patch(
@@ -141,7 +148,7 @@ def test_breakdown_omits_private_rosters_and_redacts_known_recipients(
         ],
     }
     preview = api_client.post(
-        f"{base}/share-preview",
+        f"{access}/share-preview",
         json={"target_user_id": str(dev_other.user.id), "proposed_direct": None},
     )
     assert preview.status_code == 200
@@ -160,7 +167,7 @@ def test_breakdown_omits_private_rosters_and_redacts_known_recipients(
     }
     assert (
         api_client.post(
-            f"{base}/share-preview",
+            f"{access}/share-preview",
             json={"target_user_id": str(hidden.user_id), "proposed_direct": None},
         ).status_code
         == 404
@@ -181,9 +188,10 @@ def test_preview_last_grant_is_read_only(
     owner = dev_owner_with_question
     overrides = api_client.app.dependency_overrides
     overrides[get_current_user_id] = lambda: str(owner.user.id)
-    base = f"/resource-access/{owner.question.id}"
+    resource = f"/resource-access/{owner.question.id}"
+    access = f"/questions/{owner.question.id}/access"
     target = str(dev_other.user.id)
-    url = f"{base}/share-preview"
+    url = f"{access}/share-preview"
     payload = {"target_user_id": target, "proposed_direct": None}
     if published:
         assert (
@@ -193,10 +201,12 @@ def test_preview_last_grant_is_read_only(
             == 200
         )
     assert (
-        api_client.post(f"{base}/shares/{target}", json={"level": "full"}).status_code
+        api_client.post(
+            f"{resource}/shares/{target}", json={"level": "full"}
+        ).status_code
         == 201
     )
-    stored = api_client.get(f"{base}/shares").json()
+    stored = api_client.get(f"{resource}/shares").json()
     statements: list[str] = []
 
     def collect_sql(_conn: object, _cursor: object, sql: str, *_args: object) -> None:
@@ -226,8 +236,8 @@ def test_preview_last_grant_is_read_only(
         "source_restricted": False,
         "remaining": [],
     }
-    assert api_client.get(f"{base}/shares").json() == stored
-    assert api_client.get(f"{base}/me").json()["source"] == "owner"
+    assert api_client.get(f"{resource}/shares").json() == stored
+    assert api_client.get(f"{access}/me").json()["source"] == "owner"
     for invalid in (
         {"target_user_id": target},
         {**payload, "proposed_direct": "owner"},
@@ -244,12 +254,12 @@ def test_preview_last_grant_is_read_only(
 
     overrides[get_current_user_id] = lambda: str(dev_other.user.id)
     assert api_client.post(url, json=payload).status_code == 403
-    assert api_client.get(f"{base}/me").json()["effective"] == "full"
+    assert api_client.get(f"{access}/me").json()["effective"] == "full"
     overrides[get_current_user_id] = lambda: str(owner.user.id)
-    assert api_client.delete(f"{base}/shares/{target}").status_code == 204
+    assert api_client.delete(f"{resource}/shares/{target}").status_code == 204
     assert api_client.post(url, json=payload).status_code == 404
     overrides[get_current_user_id] = lambda: str(dev_other.user.id)
-    assert api_client.get(f"{base}/me").status_code == 403
+    assert api_client.get(f"{access}/me").status_code == 403
 
 
 def test_caller_and_owner_see_the_same_effective_level(
@@ -261,11 +271,12 @@ def test_caller_and_owner_see_the_same_effective_level(
     owner = dev_owner_with_question
     overrides = api_client.app.dependency_overrides
     overrides[get_current_user_id] = lambda: str(owner.user.id)
-    base = f"/resource-access/{owner.question.id}"
+    resource = f"/resource-access/{owner.question.id}"
+    access = f"/questions/{owner.question.id}/access"
     target = str(dev_other.user.id)
     created = api_client.post("/collections/", json={"title": "Statics"})
     cid = created.json()["id"]
-    assert api_client.get(f"/resource-access/{cid}/me").status_code == 404
+    assert api_client.get(f"/questions/{cid}/access/me").status_code == 404
     assert (
         api_client.post(
             f"/collections/{cid}/questions",
@@ -280,12 +291,14 @@ def test_caller_and_owner_see_the_same_effective_level(
         == 201
     )
     assert (
-        api_client.post(f"{base}/shares/{target}", json={"level": "view"}).status_code
+        api_client.post(
+            f"{resource}/shares/{target}", json={"level": "view"}
+        ).status_code
         == 201
     )
     paths = [{"id": cid, "title": "Statics", "level": "edit"}]
     overrides[get_current_user_id] = lambda: str(dev_other.user.id)
-    mine = api_client.get(f"{base}/me", params={"target_user_id": str(owner.user.id)})
+    mine = api_client.get(f"{access}/me", params={"target_user_id": str(owner.user.id)})
     assert mine.status_code == 200
     assert "no-store" in mine.headers["cache-control"]
     assert mine.json() == {
@@ -296,7 +309,7 @@ def test_caller_and_owner_see_the_same_effective_level(
         "paths": paths,
     }
     overrides[get_current_user_id] = lambda: str(owner.user.id)
-    url = f"{base}/share-preview"
+    url = f"{access}/share-preview"
     removal = {"target_user_id": target, "proposed_direct": None}
     assert api_client.post(url, json=removal).json()["outcome"] == "unchanged"
     assert (
@@ -306,7 +319,9 @@ def test_caller_and_owner_see_the_same_effective_level(
         == "increased"
     )
     assert (
-        api_client.patch(f"{base}/shares/{target}", json={"level": "edit"}).status_code
+        api_client.patch(
+            f"{resource}/shares/{target}", json={"level": "edit"}
+        ).status_code
         == 200
     )
     tie = api_client.post(url, json=removal).json()
@@ -314,7 +329,9 @@ def test_caller_and_owner_see_the_same_effective_level(
     assert tie["after_source"] == "collection"
     assert tie["effective_changed"] is False
     assert (
-        api_client.patch(f"{base}/shares/{target}", json={"level": "full"}).status_code
+        api_client.patch(
+            f"{resource}/shares/{target}", json={"level": "full"}
+        ).status_code
         == 200
     )
     downgrade = api_client.post(url, json={**removal, "proposed_direct": "view"}).json()
@@ -322,7 +339,7 @@ def test_caller_and_owner_see_the_same_effective_level(
     assert downgrade["after"] == "edit"
     assert downgrade["outcome"] == "reduced"
     assert downgrade["remaining"] == paths
-    assert api_client.delete(f"{base}/shares/{target}").status_code == 204
+    assert api_client.delete(f"{resource}/shares/{target}").status_code == 204
     assert api_client.post(url, json=removal).status_code == 404
     overrides[get_current_user_id] = lambda: str(dev_other.user.id)
-    assert api_client.get(f"{base}/me").json() == {**mine.json(), "direct": None}
+    assert api_client.get(f"{access}/me").json() == {**mine.json(), "direct": None}

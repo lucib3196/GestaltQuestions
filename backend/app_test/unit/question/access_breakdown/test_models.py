@@ -4,11 +4,10 @@ from uuid import uuid4
 
 import pytest
 
-from backend.question.resolvers.access_breakdown import (
+from backend.question.access_breakdown.models import (
     AccessChangePreview,
     CollectionAccessPath,
     QuestionAccessBreakdown,
-    preview_access_change,
 )
 from backend.question.resolvers.question_access import ResolvedQuestionAccess
 from backend.resources import AccessLevel
@@ -73,9 +72,10 @@ def test_preview_with_inherited_access(
         direct, (path,), is_owner=False, is_published=False
     )
 
-    preview = preview_access_change(breakdown, proposed)
+    preview = breakdown.preview_change(proposed)
 
-    assert preview == AccessChangePreview(before, after, changed, is_published=False)
+    assert preview == AccessChangePreview(before, after, is_published=False)
+    assert preview.effective_changed is changed
     assert breakdown.direct == direct
 
 
@@ -86,12 +86,15 @@ def test_removing_last_grant_preserves_publication(published: bool) -> None:
         AccessLevel.VIEW, (), is_owner=False, is_published=published
     )
 
-    assert preview_access_change(breakdown, None) == AccessChangePreview(
+    preview = breakdown.preview_change(None)
+
+    assert preview == AccessChangePreview(
         current=ResolvedQuestionAccess(level=AccessLevel.VIEW, source="direct"),
         proposed=None,
-        effective_changed=True,
         is_published=published,
     )
+    assert preview.effective_changed is True
+    assert preview.outcome == ("public_only" if published else "none")
 
 
 def test_preview_keeps_equal_and_weaker_paths() -> None:
@@ -105,7 +108,7 @@ def test_preview_keeps_equal_and_weaker_paths() -> None:
         AccessLevel.FULL, paths, is_owner=False, is_published=False
     )
 
-    preview = preview_access_change(breakdown, None)
+    preview = breakdown.preview_change(None)
 
     assert preview.proposed == ResolvedQuestionAccess(
         level=AccessLevel.EDIT, source="collection"
@@ -134,4 +137,4 @@ def test_preview_rejects_invalid_changes(
     )
 
     with pytest.raises(ValueError, match=message):
-        preview_access_change(breakdown, proposed)
+        breakdown.preview_change(proposed)

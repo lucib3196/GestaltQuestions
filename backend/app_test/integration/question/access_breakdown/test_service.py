@@ -6,11 +6,13 @@ from sqlmodel import Session
 from app_test.factories.developer_factory import MakeDeveloperProfile
 from app_test.factories.user_factory import MakeUser
 from app_test.support.actors import DeveloperActor, DeveloperWithQuestion
-from backend.api.resources.access_breakdown import QuestionAccessBreakdownService
 from backend.api.resources.dependencies import begin_access_snapshot
 from backend.collections.manager.manager import CollectionManager
 from backend.collections.models import QuestionCollectionCreate, QuestionCollectionLink
+from backend.question.access_breakdown.reader import QuestionAccessReader
+from backend.question.access_breakdown.service import QuestionAccessBreakdownService
 from backend.resources import AccessLevel, ResourceAccess
+from backend.resources.repository import ResourceAccessRepository, ResourceRepository
 
 
 def test_breakdown_excludes_ineligible_links_in_three_reads(
@@ -49,7 +51,11 @@ def test_breakdown_excludes_ineligible_links_in_three_reads(
         )
     db_session.commit()
     begin_access_snapshot(db_session)
-    service = QuestionAccessBreakdownService(db_session)
+    service = QuestionAccessBreakdownService(
+        resources=ResourceRepository(db_session),
+        grants=ResourceAccessRepository(db_session),
+        reader=QuestionAccessReader(db_session),
+    )
     statements: list[str] = []
 
     def record_sql(_conn: object, _cursor: object, sql: str, *_args: object) -> None:
