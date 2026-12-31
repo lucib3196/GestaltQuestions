@@ -19,7 +19,7 @@ from backend.question.resolvers.access_breakdown import (
     preview_access_change,
 )
 from backend.question.resolvers.collection_access import CollectionInheritancePolicy
-from backend.question.resolvers.question_access import resolve_effective_access
+from backend.question.resolvers.question_access import select_strongest_access
 from backend.resources import AccessLevel, Resource, ResourceStatus, ResourceType
 from backend.resources.access.authorizer import ACCESS_RANK
 from backend.resources.exceptions import ResourceAccessDenied, ResourceNotFound
@@ -72,7 +72,7 @@ class QuestionAccessBreakdownService:
                 is_owner=False,
                 is_published=published,
             )
-            access = resolve_effective_access(
+            access = select_strongest_access(
                 breakdown.direct, breakdown.inherited_level
             )
             if access is None or access.source == "owner":
@@ -110,7 +110,7 @@ class QuestionAccessBreakdownService:
         ).one_or_none()
         direct = grant.access_level if grant and not is_owner else None
         breakdown, _ = self._person_access(question, actor.id, direct)
-        access = resolve_effective_access(
+        access = select_strongest_access(
             AccessLevel.OWNER if is_owner else direct, breakdown.inherited_level
         )
         if access is None:

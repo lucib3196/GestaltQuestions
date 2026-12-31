@@ -21,40 +21,40 @@ from backend.resources import AccessLevel
             AccessLevel.VIEW,
             AccessLevel.EDIT,
             None,
-            ResolvedQuestionAccess(AccessLevel.EDIT, "collection"),
-            ResolvedQuestionAccess(AccessLevel.EDIT, "collection"),
+            ResolvedQuestionAccess(level=AccessLevel.EDIT, source="collection"),
+            ResolvedQuestionAccess(level=AccessLevel.EDIT, source="collection"),
             False,
         ),
         (
             AccessLevel.FULL,
             AccessLevel.EDIT,
             None,
-            ResolvedQuestionAccess(AccessLevel.FULL, "direct"),
-            ResolvedQuestionAccess(AccessLevel.EDIT, "collection"),
+            ResolvedQuestionAccess(level=AccessLevel.FULL, source="direct"),
+            ResolvedQuestionAccess(level=AccessLevel.EDIT, source="collection"),
             True,
         ),
         (
             AccessLevel.EDIT,
             AccessLevel.VIEW,
             None,
-            ResolvedQuestionAccess(AccessLevel.EDIT, "direct"),
-            ResolvedQuestionAccess(AccessLevel.VIEW, "collection"),
+            ResolvedQuestionAccess(level=AccessLevel.EDIT, source="direct"),
+            ResolvedQuestionAccess(level=AccessLevel.VIEW, source="collection"),
             True,
         ),
         (
             AccessLevel.EDIT,
             AccessLevel.EDIT,
             None,
-            ResolvedQuestionAccess(AccessLevel.EDIT, "direct"),
-            ResolvedQuestionAccess(AccessLevel.EDIT, "collection"),
+            ResolvedQuestionAccess(level=AccessLevel.EDIT, source="direct"),
+            ResolvedQuestionAccess(level=AccessLevel.EDIT, source="collection"),
             False,
         ),
         (
             AccessLevel.FULL,
             AccessLevel.EDIT,
             AccessLevel.VIEW,
-            ResolvedQuestionAccess(AccessLevel.FULL, "direct"),
-            ResolvedQuestionAccess(AccessLevel.EDIT, "collection"),
+            ResolvedQuestionAccess(level=AccessLevel.FULL, source="direct"),
+            ResolvedQuestionAccess(level=AccessLevel.EDIT, source="collection"),
             True,
         ),
     ],
@@ -87,7 +87,7 @@ def test_removing_last_grant_preserves_publication(published: bool) -> None:
     )
 
     assert preview_access_change(breakdown, None) == AccessChangePreview(
-        current=ResolvedQuestionAccess(AccessLevel.VIEW, "direct"),
+        current=ResolvedQuestionAccess(level=AccessLevel.VIEW, source="direct"),
         proposed=None,
         effective_changed=True,
         is_published=published,
@@ -107,7 +107,9 @@ def test_preview_keeps_equal_and_weaker_paths() -> None:
 
     preview = preview_access_change(breakdown, None)
 
-    assert preview.proposed == ResolvedQuestionAccess(AccessLevel.EDIT, "collection")
+    assert preview.proposed == ResolvedQuestionAccess(
+        level=AccessLevel.EDIT, source="collection"
+    )
     assert breakdown.inherited == paths
 
 

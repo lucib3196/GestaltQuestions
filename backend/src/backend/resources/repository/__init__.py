@@ -1,5 +1,6 @@
 """Repositories for shared resources and direct grants."""
 
-from .repositories import ResourceAccessRepository, ResourceRepository
+from .resource_access import ResourceAccessRepository
+from .resources import ResourceRepository
 
 __all__ = ["ResourceAccessRepository", "ResourceRepository"]

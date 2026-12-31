@@ -10,6 +10,10 @@ from backend.developer.questions.authorizer import DeveloperQuestionAuthorizer
 from backend.question.access.services.question_access_service import (
     QuestionAccessService,
 )
+from backend.resources.repository.repositories import (
+    ResourceAccessRepository,
+    ResourceRepository,
+)
 from gdrive_importer.gdrive_indexer import GoogleDriveIndexer
 from sqlmodel import Session
 
@@ -28,10 +32,6 @@ from backend.question.manager import QuestionManager
 from backend.question.repository import QuestionRepository
 from backend.question.storage import QuestionStorage
 from backend.resources import AccessManager, ResourceStatus
-from backend.resources.repository.repositories import (
-    ResourceAccessRepository,
-    ResourceRepository,
-)
 
 
 def parse_args() -> argparse.Namespace:

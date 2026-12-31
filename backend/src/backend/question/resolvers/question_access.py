@@ -1,33 +1,36 @@
-from typing import Literal, NamedTuple, override
+from typing import Literal, override
 from uuid import UUID
+
+from pydantic import BaseModel, ConfigDict
 
 from backend.developer.model import DeveloperProfile
 from backend.resources import AccessLevel, AccessLevelProvider
 from backend.resources.access.authorizer import ACCESS_RANK
 
 
-class ResolvedQuestionAccess(NamedTuple):
+class ResolvedQuestionAccess(BaseModel):
     """Describe the strongest question permission and its source."""
 
+    model_config = ConfigDict(frozen=True)
     level: AccessLevel
     source: Literal["owner", "direct", "collection"]
 
 
-def resolve_effective_access(
+def select_strongest_access(
     direct: AccessLevel | None,
     inherited: AccessLevel | None,
 ) -> ResolvedQuestionAccess | None:
-    """Resolve the strongest permission, preferring direct ties."""
+    """Select the strongest permission, preferring direct grants on ties."""
     if direct == AccessLevel.OWNER:
-        return ResolvedQuestionAccess(direct, "owner")
+        return ResolvedQuestionAccess(level=direct, source="owner")
 
     if inherited is not None and (
         direct is None or ACCESS_RANK[inherited] > ACCESS_RANK[direct]
     ):
-        return ResolvedQuestionAccess(inherited, "collection")
+        return ResolvedQuestionAccess(level=inherited, source="collection")
 
     if direct is not None:
-        return ResolvedQuestionAccess(direct, "direct")
+        return ResolvedQuestionAccess(level=direct, source="direct")
 
     return None
 
@@ -63,7 +66,7 @@ class QuestionAccessResolver(AccessLevelProvider[DeveloperProfile]):
         direct = self._direct.level_for(actor, resource_id)
 
         if direct in (AccessLevel.OWNER, AccessLevel.FULL):
-            return resolve_effective_access(direct, None)
+            return select_strongest_access(direct, None)
 
         inherited = self._inherited.level_for(actor, resource_id)
-        return resolve_effective_access(direct, inherited)
+        return select_strongest_access(direct, inherited)

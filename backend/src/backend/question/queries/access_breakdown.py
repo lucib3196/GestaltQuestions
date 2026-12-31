@@ -15,31 +15,7 @@ from backend.collections.models import (
 )
 from backend.developer.model import DeveloperProfile
 from backend.question.queries.memberships import QuestionCollectionMemberships
-from backend.resources import Resource, ResourceAccess, ResourceType
-
-
-def get_direct_grants(question_id: UUID, actor_id: UUID) -> Select:
-    """Keep the question row even when there are no direct collaborators."""
-    return (
-        select(
-            col(Resource.owner_id),
-            col(Resource.status),
-            col(ResourceAccess.granted_to_id),
-            col(ResourceAccess.access_level),
-        )
-        .select_from(Resource)
-        .outerjoin(
-            ResourceAccess,
-            and_(
-                col(ResourceAccess.resource_id) == col(Resource.id),
-                col(Resource.owner_id) == actor_id,
-                col(ResourceAccess.granted_to_id) != actor_id,
-            ),
-        )
-        .where(
-            col(Resource.id) == question_id, col(Resource.type) == ResourceType.QUESTION
-        )
-    )
+from backend.resources import Resource, ResourceAccess
 
 
 def _eligible_collections(question_id: UUID, actor_id: UUID) -> Select:

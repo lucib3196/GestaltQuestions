@@ -5,7 +5,7 @@ from uuid import UUID
 
 from backend.question.resolvers.question_access import (
     ResolvedQuestionAccess,
-    resolve_effective_access,
+    select_strongest_access,
 )
 from backend.resources import AccessLevel
 from backend.resources.access.authorizer import ACCESS_RANK
@@ -61,8 +61,8 @@ def preview_access_change(
         raise ValueError("Direct access does not exist")
 
     inherited = breakdown.inherited_level
-    current = resolve_effective_access(breakdown.direct, inherited)
-    proposed = resolve_effective_access(proposed_direct, inherited)
+    current = select_strongest_access(breakdown.direct, inherited)
+    proposed = select_strongest_access(proposed_direct, inherited)
 
     return AccessChangePreview(
         current=current,
