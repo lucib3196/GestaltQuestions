@@ -45,7 +45,7 @@ def begin_access_snapshot(session: SessionDep) -> None:
         )
     elif (
         connection.dialect.name == "sqlite"
-        and not connection.connection.driver_connection.in_transaction # type: ignore
+        and not connection.connection.driver_connection.in_transaction  # type: ignore
     ):
         # SQLite's legacy driver does not begin transactions for SELECT.
         connection.exec_driver_sql("BEGIN")
