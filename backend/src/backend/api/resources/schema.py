@@ -109,17 +109,6 @@ class MyQuestionAccessRead(BaseModel):
     paths: list[CollectionPathRead]
 
 
-class QuestionSharePreviewRequest(BaseModel):
-    """Preview an existing grant change, using explicit null for removal."""
-
-    model_config = ConfigDict(extra="forbid")
-
-    target_user_id: UUID
-    proposed_direct: (
-        Literal[AccessLevel.VIEW, AccessLevel.EDIT, AccessLevel.FULL] | None
-    )
-
-
 class QuestionSharePreviewRead(BaseModel):
     """Explain the result of a proposed change without exposing private paths."""
 

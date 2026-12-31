@@ -1,17 +1,19 @@
 from collections.abc import Callable
-from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, Response
+from fastapi import APIRouter, HTTPException, Response
 from fastapi.concurrency import run_in_threadpool
 from sqlmodel import col, select
 
 from backend.accounts import User
-from backend.api.accounts.dependencies import CurrentUser, get_current_user_id
 from backend.api.dependencies import SessionDep
-from backend.api.developer.dependencies import DeveloperProfileDependency
+from backend.api.developer.dependencies import (
+    DeveloperActorDep,
+    DeveloperProfileDependency,
+    DeveloperRecipientDep,
+    require_developer_profile,
+)
 from backend.api.question.dependencies import ManagementQuestionAccessResolverDep
-from backend.authorization.profiles.exceptions import ProfileAccessDenied, ProfileNotSet
 from backend.developer.model import DeveloperProfile
 from backend.resources import (
     AccessLevel,
@@ -22,16 +24,9 @@ from backend.resources import (
 from backend.resources.exceptions import (
     ResourceAccessDenied,
     ResourceAccessValidationError,
-    ResourceNotFound,
 )
 
-from .access_breakdown import QuestionAccessBreakdownService
-from .dependencies import (
-    ResourceAccessRepoDep,
-    ResourceGrantsDep,
-    ResourceRepoDep,
-    begin_access_snapshot,
-)
+from .dependencies import ResourceAccessRepoDep, ResourceGrantsDep, ResourceRepoDep
 from .schema import (
     BatchShare,
     BatchTargets,
@@ -40,40 +35,10 @@ from .schema import (
     GrantRead,
     GrantRecipientRead,
     ListedGrantRead,
-    MyQuestionAccessRead,
-    QuestionAccessRead,
-    QuestionSharePreviewRead,
-    QuestionSharePreviewRequest,
     ShareLevelPayload,
 )
 
 router = APIRouter(prefix="/resource-access", tags=["Resource Access"])
-
-
-async def require_profile(
-    profiles: DeveloperProfileDependency, user_id: str | UUID
-) -> DeveloperProfile:
-    """Resolve an account to an existing developer profile."""
-    try:
-        return await profiles.get_profile(user_id)
-    except ProfileAccessDenied as exc:
-        raise HTTPException(status_code=403, detail=str(exc)) from exc
-    except ProfileNotSet as exc:
-        raise HTTPException(status_code=404, detail=str(exc)) from exc
-
-
-async def get_actor(
-    current_user: CurrentUser, profiles: DeveloperProfileDependency
-) -> DeveloperProfile:
-    """Resolve the authenticated developer."""
-    return await require_profile(profiles, current_user)
-
-
-async def get_recipient(
-    target_user_id: UUID, profiles: DeveloperProfileDependency
-) -> DeveloperProfile:
-    """Resolve the recipient of a direct grant."""
-    return await require_profile(profiles, target_user_id)
 
 
 async def get_batch_recipients(
@@ -81,7 +46,7 @@ async def get_batch_recipients(
 ) -> list[DeveloperProfile]:
     """Resolve each distinct batch recipient once."""
     return [
-        await require_profile(profiles, user_id)
+        await require_developer_profile(profiles, user_id)
         for user_id in dict.fromkeys(payload.target_user_ids)
     ]
 
@@ -96,13 +61,9 @@ async def write_grants[T](operation: Callable[..., T], *args: object) -> T:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 
 
-ActorDep = Annotated[DeveloperProfile, Depends(get_actor)]
-RecipientDep = Annotated[DeveloperProfile, Depends(get_recipient)]
-
-
 @router.get("/shared-with-me")
 def shared_with_me(
-    actor: ActorDep,
+    actor: DeveloperActorDep,
     access: ResourceGrantsDep,
     resource_type: ResourceType | None = None,
 ) -> list[ListedGrantRead]:
@@ -115,7 +76,7 @@ def shared_with_me(
 
 @router.get("/shared-by-me")
 def shared_by_me(
-    actor: ActorDep,
+    actor: DeveloperActorDep,
     access: ResourceGrantsDep,
     resource_type: ResourceType | None = None,
 ) -> list[ListedGrantRead]:
@@ -129,7 +90,7 @@ def shared_by_me(
 @router.get("/{resource_id}")
 def get_current_access(
     resource_id: UUID,
-    actor: ActorDep,
+    actor: DeveloperActorDep,
     grants: ResourceAccessRepoDep,
     resources: ResourceRepoDep,
     question_access: ManagementQuestionAccessResolverDep,
@@ -166,79 +127,10 @@ def get_current_access(
     )
 
 
-@router.get(
-    "/{resource_id}/breakdown",
-    dependencies=[Depends(get_current_user_id), Depends(begin_access_snapshot)],
-)
-def question_access_breakdown(
-    resource_id: UUID,
-    actor: ActorDep,
-    session: SessionDep,
-    response: Response,
-) -> QuestionAccessRead:
-    """Explain question access to the current owner."""
-    response.headers["Cache-Control"] = "private, no-store"
-    try:
-        return QuestionAccessBreakdownService(session).get_breakdown(actor, resource_id)
-    except ResourceNotFound as exc:
-        raise HTTPException(status_code=404, detail="Question not found") from exc
-    except ResourceAccessDenied as exc:
-        raise HTTPException(
-            status_code=403, detail="Only the owner can inspect access"
-        ) from exc
-
-
-@router.get(
-    "/{resource_id}/me",
-    dependencies=[Depends(get_current_user_id), Depends(begin_access_snapshot)],
-)
-def explain_my_question_access(
-    resource_id: UUID,
-    actor: ActorDep,
-    session: SessionDep,
-    response: Response,
-) -> MyQuestionAccessRead:
-    """Show the authenticated developer their own question access."""
-    response.headers["Cache-Control"] = "private, no-store"
-    try:
-        return QuestionAccessBreakdownService(session).get_my_access(actor, resource_id)
-    except ResourceNotFound as exc:
-        raise HTTPException(status_code=404, detail="Question not found") from exc
-    except ResourceAccessDenied as exc:
-        raise HTTPException(status_code=403, detail="Access not allowed") from exc
-
-
-@router.post(
-    "/{resource_id}/share-preview",
-    dependencies=[Depends(get_current_user_id), Depends(begin_access_snapshot)],
-)
-def preview_question_share(
-    resource_id: UUID,
-    payload: QuestionSharePreviewRequest,
-    actor: ActorDep,
-    session: SessionDep,
-    response: Response,
-) -> QuestionSharePreviewRead:
-    """Preview an owner-requested role change without saving it."""
-    response.headers["Cache-Control"] = "private, no-store"
-    try:
-        return QuestionAccessBreakdownService(session).preview_change(
-            actor, resource_id, payload
-        )
-    except ResourceNotFound as exc:
-        raise HTTPException(
-            status_code=404, detail="Question or direct grant not found"
-        ) from exc
-    except ResourceAccessDenied as exc:
-        raise HTTPException(
-            status_code=403, detail="Only the owner can preview changes"
-        ) from exc
-
-
 @router.get("/{resource_id}/shares")
 def list_resource_shares(
     resource_id: UUID,
-    actor: ActorDep,
+    actor: DeveloperActorDep,
     resources: ResourceRepoDep,
     session: SessionDep,
 ) -> list[GrantRecipientRead]:
@@ -275,7 +167,7 @@ def list_resource_shares(
 @router.post("/shares/batch", response_model=list[GrantRead])
 async def share_batch(
     payload: BatchShare,
-    actor: ActorDep,
+    actor: DeveloperActorDep,
     access: ResourceGrantsDep,
     profiles: DeveloperProfileDependency,
 ) -> list[ResourceAccess]:
@@ -294,7 +186,7 @@ async def share_batch(
 async def update_batch(
     resource_id: UUID,
     payload: BatchUpdate,
-    actor: ActorDep,
+    actor: DeveloperActorDep,
     access: ResourceGrantsDep,
     profiles: DeveloperProfileDependency,
 ) -> list[ResourceAccess]:
@@ -309,7 +201,7 @@ async def update_batch(
 async def revoke_batch(
     resource_id: UUID,
     payload: BatchTargets,
-    actor: ActorDep,
+    actor: DeveloperActorDep,
     access: ResourceGrantsDep,
     profiles: DeveloperProfileDependency,
 ) -> Response:
@@ -325,8 +217,8 @@ async def revoke_batch(
 async def create_share(
     resource_id: UUID,
     payload: ShareLevelPayload,
-    actor: ActorDep,
-    recipient: RecipientDep,
+    actor: DeveloperActorDep,
+    recipient: DeveloperRecipientDep,
     access: ResourceGrantsDep,
 ) -> ResourceAccess:
     """Create a direct grant for a recipient."""
@@ -339,8 +231,8 @@ async def create_share(
 async def update_share(
     resource_id: UUID,
     payload: ShareLevelPayload,
-    actor: ActorDep,
-    recipient: RecipientDep,
+    actor: DeveloperActorDep,
+    recipient: DeveloperRecipientDep,
     access: ResourceGrantsDep,
 ) -> ResourceAccess:
     """Set the level of an existing direct grant."""
@@ -352,8 +244,8 @@ async def update_share(
 @router.delete("/{resource_id}/shares/{target_user_id}", status_code=204)
 async def revoke_share(
     resource_id: UUID,
-    actor: ActorDep,
-    recipient: RecipientDep,
+    actor: DeveloperActorDep,
+    recipient: DeveloperRecipientDep,
     access: ResourceGrantsDep,
 ) -> Response:
     """Revoke an existing direct grant."""
