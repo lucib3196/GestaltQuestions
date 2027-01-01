@@ -6,6 +6,7 @@ import {
   DialogTitle,
 } from "@headlessui/react";
 
+import { accessLabels } from "../components/accessLevels";
 import type { GrantRecipientRead } from "../types";
 
 type ConfirmRemovalDialogProps = {
@@ -35,22 +36,18 @@ export function ConfirmRemovalDialog({
       <div className="fixed inset-0 flex items-center justify-center p-4">
         <DialogPanel className="max-h-[90dvh] w-full max-w-md space-y-4 overflow-y-auto rounded-lg border border-border-strong bg-bg p-5 text-text shadow-soft">
           <DialogTitle className="text-lg font-bold">
-            Remove direct access?
+            Remove permission?
           </DialogTitle>
           <Description className="wrap-anywhere text-sm leading-6">
-            Remove direct access for <strong>{name}</strong>
-            {name !== recipient.email && (
-              <span className="text-text-muted"> ({recipient.email})</span>
-            )}{" "}
-            to <strong>{title}</strong>? They may still have access through a
-            collection or public visibility.
+            Remove {name}’s {accessLabels[recipient.access_level]} role on{" "}
+            <strong>{title}</strong>?
           </Description>
           <div className="flex flex-wrap justify-end gap-3 text-sm font-semibold">
             <button
               type="button"
               data-autofocus
               onClick={onCancel}
-              className="rounded-md border border-border-strong px-4 py-2 hover:bg-surface-secondary"
+              className="rounded-md px-4 py-2 text-text-muted hover:bg-surface-secondary hover:text-text focus-visible:outline-accent"
             >
               Cancel
             </button>
@@ -59,7 +56,7 @@ export function ConfirmRemovalDialog({
               onClick={onConfirm}
               className="rounded-md bg-red-700 px-4 py-2 text-white hover:bg-red-800"
             >
-              Remove direct access
+              Remove permission
             </button>
           </div>
         </DialogPanel>

@@ -48,6 +48,8 @@ export function AccessDetailRow(props: AccessDetailRowProps) {
         </span>
       ) : (
         <ShareLevelPicker
+          variant="ghost"
+          removeLabel="Remove permission"
           label={`Role for ${user.email || name}`}
           resourceType={props.resourceType}
           value={level}

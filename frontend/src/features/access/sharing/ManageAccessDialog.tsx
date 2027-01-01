@@ -139,7 +139,7 @@ function SharingDialog({
             grants &&
             (grants.loading ? (
               <p role="status" className="text-sm text-text-muted">
-                Loading direct access…
+                Loading people with access…
               </p>
             ) : grants.error ? (
               <div role="alert" className="text-sm">
@@ -170,10 +170,12 @@ function SharingDialog({
                 onRemove={setRemoving}
               />
             ))}
-          <footer className="flex items-center gap-2 text-sm text-text-muted">
-            <Lock className="size-4 shrink-0" aria-hidden="true" />
-            Only the owner can manage access.
-          </footer>
+          {!resource && (
+            <footer className="flex items-center gap-2 text-sm text-text-muted">
+              <Lock className="size-4 shrink-0" aria-hidden="true" />
+              Only the owner can manage access.
+            </footer>
+          )}
           {resource && removing && (
             <ConfirmRemovalDialog
               recipient={removing}

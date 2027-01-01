@@ -287,7 +287,7 @@ test("role and removal requests address the recipient account and only the grant
   );
   expect(remove).not.toHaveBeenCalled();
   expect(await saveAccessChange("token", { ...grant, kind: "remove" })).toBe(
-    "Direct access removed.",
+    "Permission removed.",
   );
   expect(remove).toHaveBeenCalledExactlyOnceWith(
     "/resource-access/q/shares/account",
@@ -328,7 +328,10 @@ test("a conflicting share is one rejected transaction with distinct recovery ins
       kind: "invite",
       payload: { ...invite.payload, resource_ids: ["q"] },
     }).message,
-  ).toContain("role menu");
+  ).toContain("Someone already has a role in this collection.");
+  expect(
+    accessFailure({ isAxiosError: true, response: { status: 500 } }).message,
+  ).toBe("Couldn't load people with access. Try again.");
   expect(
     accessFailure({ isAxiosError: true, response: { status: 400 } }, invite)
       .reason,

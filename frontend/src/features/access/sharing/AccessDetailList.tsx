@@ -27,14 +27,14 @@ export default function AccessDetailList({
   onRemove,
 }: AccessDetailListProps) {
   return (
-    <section aria-label="Direct access">
+    <section aria-label="People with access">
       <h3 className="mb-1 flex items-center gap-2 font-semibold">
-        Direct access{" "}
-        <span className="rounded-full border border-border-strong bg-surface-secondary px-2.5 py-0.5 text-xs">
+        People with access{" "}
+        <span className="text-sm font-medium text-text-muted">
           {access.length + 1}
         </span>
       </h3>
-      <ul className="divide-y divide-border-strong">
+      <ul className="mt-2">
         <AccessDetailRow user={owner} level="owner" />
         {access.map(
           (grant) =>

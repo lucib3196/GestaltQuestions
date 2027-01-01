@@ -403,3 +403,46 @@ test("removal names the person and question once when no role remains", async ()
   );
   expect(api.delete).not.toHaveBeenCalled();
 });
+
+test("collection sharing uses the same people and removal labels without a question preview", async () => {
+  const grant = {
+    user_id: "quinn",
+    access_level: "full",
+    first_name: "Quinn",
+    email: "quinn@example.test",
+  };
+  vi.mocked(api.get)
+    .mockResolvedValueOnce({ data: [grant] })
+    .mockResolvedValue({ data: [] });
+  await act(async () =>
+    root.render(
+      <ManageAccessDialog
+        resourceId="collection"
+        resourceType="collection"
+        title="Math101"
+        onClose={close}
+        onAccessChanged={changed}
+      />,
+    ),
+  );
+  const people = doc.querySelector('[aria-label="People with access"]');
+  expect(people?.querySelectorAll("li")).toHaveLength(2);
+  expect(people?.textContent).toContain(grant.email);
+  expect(doc.body.textContent).not.toMatch(/Direct access|Only the owner/);
+  expect(button("Full access").classList.contains("border")).toBe(false);
+  await click("Full access");
+  await click("Remove permission");
+  const dialog = doc.querySelector('[role="alertdialog"]');
+  expect(dialog?.textContent).toContain("Remove permission?");
+  expect(dialog?.textContent).toContain(
+    "Remove Quinn’s Full access role on Math101?",
+  );
+  expect(api.post).not.toHaveBeenCalled();
+  expect(api.delete).not.toHaveBeenCalled();
+  await click("Remove permission");
+  expect(api.delete).toHaveBeenCalledExactlyOnceWith(
+    "/resource-access/collection/shares/quinn",
+    expect.anything(),
+  );
+  expect(doc.body.textContent).toContain("Permission removed.");
+});

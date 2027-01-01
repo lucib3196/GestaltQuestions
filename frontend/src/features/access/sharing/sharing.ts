@@ -32,7 +32,7 @@ export async function saveAccessChange(token: string, change: AccessChange) {
       return "Role updated.";
     case "remove":
       await ResourceAccessApi.revoke(token, change.resourceId, change.userId);
-      return "Direct access removed.";
+      return "Permission removed.";
   }
 }
 
@@ -57,7 +57,7 @@ export function accessFailure(error: unknown, change?: AccessChange) {
       message:
         change.payload.resource_ids.length > 1
           ? "No changes saved. At least one person already has direct access to a selected question. Adjust the people or questions and try again."
-          : "No changes saved. Someone already has direct access. Use their role menu below to change it.",
+          : "No changes saved. Someone already has a role in this collection. Use their role menu below to change it.",
     };
   }
   if (!response)
@@ -70,6 +70,6 @@ export function accessFailure(error: unknown, change?: AccessChange) {
     reason: "request",
     message: change
       ? "Couldn't save changes. Review your selection and try again."
-      : "Couldn't load direct access. Try again.",
+      : "Couldn't load people with access. Try again.",
   };
 }
