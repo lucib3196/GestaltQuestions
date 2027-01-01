@@ -1,26 +1,45 @@
 import { useState } from "react";
 
 import { Modal } from "../../../../shared/components/Modal";
+import { LibraryViews } from "../../../workspace/components/LibraryViews";
+import { useLibraryView } from "../../../workspace/useLibraryView";
 import { CollectionGrid } from "../components/CollectionGrid";
 import CollectionsHeader from "../components/CollectionsHeader";
-import CollectionsTabs from "../components/CollectionsTabs";
 import CreateCollectionForm from "../components/CreateCollectionForm";
-import type { CollectionView } from "../types";
+import { COLLECTION_VIEW_OPTIONS } from "../constants";
+import type { CollectionControls, WorkspaceCollectionView } from "../types";
 
 export default function CollectionLibrary() {
-  const [activeView, setActiveView] = useState<CollectionView>("myCollections");
+  const [activeView, setActiveView] = useLibraryView(COLLECTION_VIEW_OPTIONS);
+  const [controls, setControls] = useState<
+    Partial<Record<WorkspaceCollectionView, CollectionControls>>
+  >({});
+  const current = controls[activeView] ?? { title: "", limit: 4 };
   const [showCreate, setShowCreate] = useState<boolean>(false);
   const [collectionsRefreshKey, setCollectionsRefreshKey] = useState(0);
 
   return (
     <>
-      <div className="flex min-h-0 flex-1 flex-col gap-6 rounded-lg border border-border bg-surface p-5 text-text shadow-soft">
+      <div className="flex min-w-0 flex-col gap-4">
         <CollectionsHeader onCreateCollection={() => setShowCreate(true)} />
-        <CollectionsTabs activeView={activeView} onChange={setActiveView} />
+        <LibraryViews
+          label="Collection views"
+          options={COLLECTION_VIEW_OPTIONS}
+          value={activeView}
+          onChange={setActiveView}
+        />
         <CollectionGrid
           key={activeView}
           activeView={activeView}
           refreshKey={collectionsRefreshKey}
+          workspace={{
+            ...current,
+            update: (patch) =>
+              setControls((previous) => ({
+                ...previous,
+                [activeView]: { ...current, ...patch },
+              })),
+          }}
         />
       </div>
       {showCreate ? (

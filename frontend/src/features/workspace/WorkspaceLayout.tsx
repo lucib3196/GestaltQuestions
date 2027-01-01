@@ -1,6 +1,8 @@
+import { Box, MessageCircle } from "lucide-react";
 import { useState } from "react";
-import { NavLink, Outlet, useMatch } from "react-router-dom";
+import { Link, NavLink, Outlet, useMatch } from "react-router-dom";
 
+import { WorkspaceLinks } from "./components/WorkspaceLinks";
 import WorkspaceSidebar from "./components/WorkspaceSidebar";
 
 const navLinkClassName = ({ isActive }: { isActive: boolean }) =>
@@ -32,6 +34,47 @@ export function WorkspaceLayout() {
     null,
   );
   const sidebarCollapsed = sidebarPreference ?? isQuestionEditor;
+
+  const index = useMatch("/question_builder");
+  const questions = useMatch("/question_builder/questions");
+  const collections = useMatch("/question_builder/collections");
+  const inQuestions = useMatch("/question_builder/questions/*");
+  const inCollections = useMatch("/question_builder/collections/*");
+  const section =
+    index || inQuestions
+      ? "questions"
+      : inCollections
+        ? "collections"
+        : undefined;
+
+  if (index || questions || collections) {
+    return (
+      <div className="mx-auto min-w-0 max-w-7xl space-y-5 text-text">
+        <nav
+          aria-label="Workspace"
+          className="flex flex-wrap items-center gap-2 border-b border-border-strong pb-3 text-sm text-text-muted"
+        >
+          <span className="mr-3 hidden font-semibold md:inline">Workspace</span>
+          <WorkspaceLinks section={section} />
+          <div className="flex w-full flex-wrap items-center gap-4 sm:ml-auto sm:w-auto">
+            <Link
+              className="inline-flex min-h-10 items-center gap-2 hover:text-text focus-visible:outline-accent"
+              to="/question_builder/playground"
+            >
+              <Box className="size-4" aria-hidden="true" /> Component Playground
+            </Link>
+            <Link
+              className="inline-flex min-h-10 items-center gap-2 hover:text-text focus-visible:outline-accent"
+              to="/question_builder/chat"
+            >
+              <MessageCircle className="size-4" aria-hidden="true" /> Chat
+            </Link>
+          </div>
+        </nav>
+        <Outlet />
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-5 text-text">
@@ -65,15 +108,19 @@ export function WorkspaceLayout() {
         </nav>
       </header>
 
-      <main className="flex min-h-0 flex-row gap-2">
+      <nav aria-label="Workspace" className="flex flex-wrap gap-2 lg:hidden">
+        <WorkspaceLinks section={section} />
+      </nav>
+      <div className="flex min-h-0 flex-row gap-2">
         <WorkspaceSidebar
+          section={section}
           collapsed={sidebarCollapsed}
           onToggleCollapsed={() => setSidebarPreference(!sidebarCollapsed)}
         />
         <section className="min-w-0 flex-1">
           <Outlet />
         </section>
-      </main>
+      </div>
     </div>
   );
 }

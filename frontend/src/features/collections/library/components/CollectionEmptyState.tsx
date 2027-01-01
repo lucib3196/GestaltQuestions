@@ -9,6 +9,10 @@ const EMPTY_STATE_COPY: Record<
     description:
       "Create collections to organize your questions and share what you know.",
   },
+  sharedByMe: {
+    title: "You haven’t shared any collections yet",
+    description: "Collections you share with other people will appear here.",
+  },
   sharedWithMe: {
     title: "Nothing shared with you yet",
     description: "Collections other people share with you will appear here.",
