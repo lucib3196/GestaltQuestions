@@ -3,9 +3,11 @@ import { act, type ReactNode, StrictMode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
+import { QuestionAccessContext } from "../src/features/questions/editor/access/context";
 import { useEditorQuestionController } from "../src/features/questions/editor/controllers/useEditorQuestionController";
 import { useQuestionEditorContext } from "../src/features/questions/editor/store/context";
 import { QuestionEditorProvider } from "../src/features/questions/editor/store/QuestionEditorProvider";
+import { QuestionEditorViewControls } from "../src/features/questions/editor/view-controls/QuestionEditorViewControls";
 import {
   QuestionInstanceProvider,
   type QuestionInstanceStore,
@@ -14,21 +16,23 @@ import {
 import QuestionHTMLToReact from "../src/features/questions/engine/render/QuestionHtmlToReact";
 import QuestionView from "../src/features/questions/engine/view/QuestionView";
 import { usePublicQuestionController } from "../src/features/questions/published/controllers/usePublicQuestionController";
+import { QuestionRuntimeApi } from "../src/features/questions/runtime";
 import { deferred } from "./deferred";
 
-const { get, post, getIdToken, useAuth } = vi.hoisted(() => {
+const { get, post, put, getIdToken, useAuth } = vi.hoisted(() => {
   const getIdToken = vi.fn();
   const user = { getIdToken };
   return {
     get: vi.fn(),
     post: vi.fn(),
+    put: vi.fn(),
     getIdToken,
     useAuth: vi.fn(() => ({ user })),
   };
 });
 vi.mock("../src/shared/api/client", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../src/shared/api/client")>()),
-  default: { get, post },
+  default: { get, post, put },
 }));
 vi.mock("../src/features/auth", () => ({ useAuth }));
 vi.mock("../src/config/apiConfig", () => ({
@@ -359,4 +363,121 @@ test("solution panels respect bare and explicit false flags", async () => {
   expect(host.textContent).not.toContain("Second hint");
   await render(panel("show-all"));
   expect(host.textContent).toContain("Second hint");
+});
+
+function Toolbar() {
+  const execution = useEditorQuestionController("draft");
+  return (
+    <QuestionEditorViewControls
+      execution={execution}
+      visiblePanes={["livePreview"]}
+    />
+  );
+}
+
+async function renderToolbar(level: "edit" | "view") {
+  await render(
+    <QuestionEditorProvider>
+      <QuestionAccessContext.Provider value={level}>
+        <Toolbar />
+      </QuestionAccessContext.Provider>
+    </QuestionEditorProvider>,
+  );
+}
+
+function runtimeButton(label: string) {
+  return Array.from(
+    host.querySelectorAll<HTMLButtonElement>(
+      '[role="group"][aria-label="Execution runtime"] button',
+    ),
+  ).find((button) => button.textContent?.startsWith(label))!;
+}
+
+test("previewing a generator and making it default preserves the variant", async () => {
+  const records = [
+    {
+      language: "javascript",
+      enabled: true,
+      is_default: true,
+      entry: "server.js",
+      func_name: "generate",
+    },
+    {
+      language: "python",
+      enabled: true,
+      is_default: false,
+      entry: "custom.py",
+      func_name: "build",
+    },
+  ];
+  get.mockResolvedValueOnce({ data: records });
+  await renderToolbar("edit");
+  expect(runtimeButton("JavaScript").getAttribute("aria-pressed")).toBe("true");
+  await act(async () =>
+    host
+      .querySelector<HTMLButtonElement>('[aria-label="Runtime details"]')!
+      .click(),
+  );
+  expect(host.textContent).toContain("server.js");
+  await act(async () => runtimeButton("Python").click());
+  expect(runtimeButton("Python").getAttribute("aria-pressed")).toBe("true");
+  expect(runtimeButton("JavaScript").textContent).toContain("Default");
+  expect(host.textContent).toContain("custom.py · build()");
+  expect(post.mock.lastCall?.[2].params).toEqual({ language: "python" });
+  expect(put).not.toHaveBeenCalled();
+  const save = Array.from(host.querySelectorAll("button")).find(
+    (button) => button.textContent === "Make Python default",
+  )!;
+  put.mockRejectedValueOnce(new Error("Save unavailable"));
+  await act(async () => save.click());
+  expect(host.querySelector('[role="alert"]')?.textContent).toContain(
+    "Save unavailable",
+  );
+  expect(runtimeButton("JavaScript").textContent).toContain("Default");
+  put.mockResolvedValueOnce({
+    data: records.map((row) => ({ ...row, is_default: !row.is_default })),
+  });
+  await act(async () => save.click());
+  expect(put).toHaveBeenLastCalledWith(
+    "/questions/draft/runtimes/python/default",
+    undefined,
+    { headers: { Authorization: "Bearer token" } },
+  );
+  expect(runtimeButton("Python").textContent).toContain("Default");
+  expect(host.textContent).not.toContain("Make Python default");
+  expect(host.querySelector('[role="alert"]')).toBeNull();
+  expect(post).toHaveBeenCalledTimes(2);
+  expect(get).toHaveBeenCalledTimes(1);
+});
+
+test("viewers can preview another language without edit controls", async () => {
+  await renderToolbar("view");
+  await act(async () => runtimeButton("JavaScript").click());
+  expect(runtimeButton("JavaScript").getAttribute("aria-pressed")).toBe("true");
+  expect(host.textContent).not.toContain("Make JavaScript default");
+  expect(host.querySelector('[aria-label="Runtime details"]')).toBeNull();
+  expect(put).not.toHaveBeenCalled();
+});
+
+test("configuration and reset target a single encoded question and language", async () => {
+  const settings = {
+    entry: "custom.py",
+    func_name: "build",
+    enabled: true,
+    is_default: false,
+  };
+  put.mockResolvedValueOnce({ data: runtimes });
+  const headers = { Authorization: "Bearer token" };
+  await QuestionRuntimeApi.configureRuntime("token", "a/b", "python", settings);
+  expect(put).toHaveBeenCalledWith(
+    "/questions/a%2Fb/runtimes/python",
+    settings,
+    { headers },
+  );
+  await QuestionRuntimeApi.resetRuntime("token", "a/b", "python");
+  expect(post).toHaveBeenCalledWith(
+    "/questions/a%2Fb/runtimes/python/reset",
+    undefined,
+    { headers },
+  );
 });
