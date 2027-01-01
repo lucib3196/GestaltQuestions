@@ -1,6 +1,7 @@
 from datetime import UTC, datetime
 from uuid import uuid4
 
+from sqlalchemy import event
 from sqlmodel import Session
 
 from app_test.factories.developer_factory import MakeDeveloperProfile
@@ -13,11 +14,13 @@ from app_test.support.tables import (
     make_table_question as make_table_question,
 )
 from backend.accounts import ValidInstitutions
+from backend.collections.models import QuestionCollectionLink
 from backend.question.models import QType, QuestionType, Topic
 from backend.question.tables import QuestionTables
 from backend.question.tables.lists.in_collection import CollectionQuestionSearch
 from backend.question.tables.lists.owned import OwnedQuestionSearch
 from backend.question.tables.lists.published import PublishedQuestionSearch
+from backend.question.tables.lists.shared_with_me import SharedWithMeQuestionSearch
 from backend.resources import AccessLevel, ResourceAccess, ResourceStatus, ResourceType
 from backend.runtime import RuntimeLanguage
 from backend.runtime.models import QuestionRuntime
@@ -204,7 +207,7 @@ def test_shared_search_scopes_grants_by_direction_and_groups_mixed_levels(
     third_id = make_developer_profile(third_user).id
     unrelated_id = make_developer_profile(make_user()).id
     outgoing = make_table_question(owner_id)
-    incoming = make_table_question(owner_id)
+    incoming = make_table_question(other_id)
     missing_grantor = make_table_question(other_id)
     first_shared_at = datetime(2026, 2, 1, tzinfo=UTC)
     second_shared_at = datetime(2026, 2, 2, tzinfo=UTC)
@@ -263,6 +266,12 @@ def test_shared_search_scopes_grants_by_direction_and_groups_mixed_levels(
     assert received[incoming.id].granted_to_emails == [dev_owner.user.email]
     assert received[incoming.id].access_levels == [AccessLevel.EDIT]
     assert received[missing_grantor.id].granted_by_email is None
+    assert received[missing_grantor.id].access.direct == AccessLevel.VIEW
+    assert received[missing_grantor.id].shared_at is not None
+    (other_row,) = tables.shared_with_me(other_id)
+    assert other_row.question_id == outgoing.id
+    assert other_row.granted_to_emails == [dev_other.user.email]
+    assert other_row.access_levels == [AccessLevel.VIEW]
 
 
 def test_shared_by_me_requires_current_visibility_after_ownership_changes(
@@ -300,3 +309,141 @@ def test_shared_by_me_requires_current_visibility_after_ownership_changes(
     question.resource.status = ResourceStatus.PUBLISHED
     db_session.commit()
     assert [row.question_id for row in tables.shared_by_me(grantor_id)] == [question.id]
+
+
+def test_incoming_requires_current_owner_contribution_and_caller_access(
+    db_session: Session,
+    dev_owner: DeveloperActor,
+    dev_other: DeveloperActor,
+    make_user: MakeUser,
+    make_developer_profile: MakeDeveloperProfile,
+    make_table_question: MakeTableQuestion,
+    make_table_collection: MakeTableCollection,
+) -> None:
+    """Exclude stale grants, invalid contributions and unrelated collections."""
+    owner = dev_owner.profile.id
+    actor = dev_other.profile.id
+    third = make_developer_profile(make_user()).id
+    question = make_table_question(owner)
+    own = make_table_question(actor)
+    public = make_table_question(owner, status=ResourceStatus.PUBLISHED)
+    mine = make_table_collection(actor)
+    unrelated = make_table_collection(owner, status=ResourceStatus.PUBLISHED)
+    link = QuestionCollectionLink(
+        question_id=question.id, collection_id=mine.id, contributed_by_id=third
+    )
+    db_session.add_all(
+        [
+            link,
+            QuestionCollectionLink(
+                question_id=own.id, collection_id=mine.id, contributed_by_id=actor
+            ),
+            QuestionCollectionLink(
+                question_id=question.id,
+                collection_id=unrelated.id,
+                contributed_by_id=owner,
+            ),
+            QuestionCollectionLink(
+                question_id=public.id,
+                collection_id=unrelated.id,
+                contributed_by_id=owner,
+            ),
+            ResourceAccess(
+                resource_id=own.id, granted_to_id=actor, access_level=AccessLevel.VIEW
+            ),
+            ResourceAccess(
+                resource_id=unrelated.id,
+                granted_to_id=third,
+                access_level=AccessLevel.FULL,
+            ),
+        ]
+    )
+    db_session.commit()
+    tables = QuestionTables(db_session)
+    assert tables.shared_with_me(actor) == []
+
+    link.contributed_by_id = owner
+    db_session.commit()
+    (row,) = tables.shared_with_me(actor)
+    assert row.question_id == question.id
+    assert row.access.direct is None
+    assert row.access.effective == AccessLevel.EDIT
+    assert [path.id for path in row.access.paths] == [mine.id]
+
+    question.resource.owner_id = third
+    db_session.commit()
+    assert tables.shared_with_me(actor) == []
+
+
+def test_incoming_pages_are_stable_and_use_at_most_two_reads(
+    db_session: Session,
+    dev_owner: DeveloperActor,
+    dev_other: DeveloperActor,
+    make_table_question: MakeTableQuestion,
+    make_table_collection: MakeTableCollection,
+) -> None:
+    """Page by question ID on equal dates, regardless of overlapping shares."""
+    owner = dev_owner.profile.id
+    actor = dev_other.profile.id
+    stamp = datetime(2026, 1, 1, tzinfo=UTC)
+    questions = [
+        make_table_question(
+            owner, title=f"Beam {i}", created_at=stamp, updated_at=stamp
+        )
+        for i in range(26)
+    ]
+    ids = sorted(q.id for q in questions)
+    for level in (AccessLevel.VIEW, AccessLevel.EDIT, AccessLevel.FULL):
+        collection = make_table_collection(owner)
+        db_session.add(
+            ResourceAccess(
+                resource_id=collection.id, granted_to_id=actor, access_level=level
+            )
+        )
+        db_session.add_all(
+            QuestionCollectionLink(
+                question_id=qid, collection_id=collection.id, contributed_by_id=owner
+            )
+            for qid in ids
+        )
+    db_session.add(
+        ResourceAccess(
+            resource_id=ids[0], granted_to_id=actor, access_level=AccessLevel.VIEW
+        )
+    )
+    db_session.commit()
+    tables = QuestionTables(db_session)
+    statements: list[str] = []
+
+    def record(_conn: object, _cursor: object, sql: str, *_args: object) -> None:
+        """Count statements only during the table call."""
+        statements.append(sql.lstrip().split()[0].upper())
+
+    connection = db_session.connection()
+    event.listen(connection, "before_cursor_execute", record)
+    try:
+        for offset, expected in [(0, ids[:25]), (25, ids[25:]), (26, [])]:
+            statements.clear()
+            page = tables.shared_with_me(
+                actor, SharedWithMeQuestionSearch(offset=offset)
+            )
+            assert statements == ["SELECT"] * (2 if expected else 1)
+            assert [row.question_id for row in page] == expected
+            for row in page:
+                assert row.access.effective == AccessLevel.EDIT
+                assert row.access.source == "collection"
+                assert sorted(path.level for path in row.access.paths) == [
+                    "edit",
+                    "edit",
+                    "view",
+                ]
+    finally:
+        event.remove(connection, "before_cursor_execute", record)
+
+    params = SharedWithMeQuestionSearch(
+        question_ids=[questions[0].id, questions[1].id], search="beam 1", limit=1
+    )
+    (match,) = tables.shared_with_me(actor, params)
+    assert match.question_id == questions[1].id
+    params.status = ResourceStatus.PUBLISHED
+    assert tables.shared_with_me(actor, params) == []

@@ -4,6 +4,9 @@ from uuid import UUID
 
 from sqlmodel import Session
 
+from backend.question.queries.shared_access import read_shared_paths
+from backend.question.resolvers.collection_access import CollectionInheritancePolicy
+from backend.question.resolvers.question_access import select_strongest_access
 from backend.question.tables.lists.accessible import (
     AccessibleQuestionRow,
     AccessibleQuestionSearch,
@@ -35,11 +38,14 @@ from backend.question.tables.lists.shared_by_me import (
     shared_by_me_questions_statement,
 )
 from backend.question.tables.lists.shared_with_me import (
+    IncomingQuestionRow,
+    SharedQuestionAccessRead,
     SharedWithMeQuestionSearch,
     SharedWithMeQuestionTableRow,
     shared_with_me_questions_statement,
 )
 from backend.tables import Table
+from backend.tables.exceptions import TableRowValidationError
 
 
 class QuestionTables:
@@ -47,10 +53,11 @@ class QuestionTables:
 
     def __init__(self, session: Session) -> None:
         """Configure response validation for the request's database session."""
+        self._session = session
         self._dialect = session.get_bind().dialect.name
         self._owned_rows = Table(session, OwnedQuestionRow)
         self._published_rows = Table(session, PublishedQuestionRow)
-        self._incoming_rows = Table(session, SharedWithMeQuestionTableRow)
+        self._incoming_rows = Table(session, IncomingQuestionRow)
         self._outgoing_rows = Table(session, SharedByMeQuestionTableRow)
         self._collection_rows = Table(session, CollectionQuestionRow)
         self._accessible_rows = Table(session, AccessibleQuestionRow)
@@ -77,11 +84,35 @@ class QuestionTables:
     def shared_with_me(
         self, actor_id: UUID, params: SharedWithMeQuestionSearch | None = None
     ) -> list[SharedWithMeQuestionTableRow]:
-        """Search questions with direct grants to this developer."""
+        """Return one row per shared question with all of the caller's paths."""
         statement = shared_with_me_questions_statement(
             actor_id, params or SharedWithMeQuestionSearch(), dialect=self._dialect
         )
-        return self._incoming_rows.execute(statement)
+        rows = self._incoming_rows.execute(statement)
+        by_question = read_shared_paths(
+            self._session, actor_id, [row.question_id for row in rows]
+        )
+        result: list[SharedWithMeQuestionTableRow] = []
+        for row in rows:
+            paths = by_question.get(row.question_id, [])
+            direct = next(iter(row.access_levels), None)
+            inherited = CollectionInheritancePolicy.strongest_level(
+                path.level for path in paths
+            )
+            resolved = select_strongest_access(direct, inherited)
+            if resolved is None or resolved.source == "owner":
+                raise TableRowValidationError("Inconsistent incoming question access")
+
+            access = SharedQuestionAccessRead(
+                direct=direct,
+                effective=resolved.level,
+                source=resolved.source,
+                paths=paths,
+            )
+            result.append(
+                SharedWithMeQuestionTableRow(**row.model_dump(), access=access)
+            )
+        return result
 
     def shared_by_me(
         self, actor_id: UUID, params: SharedByMeQuestionSearch | None = None
