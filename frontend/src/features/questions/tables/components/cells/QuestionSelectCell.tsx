@@ -15,6 +15,7 @@ export function QuestionSelectCell({
   return (
     <input
       type="checkbox"
+      aria-label={`Select ${row.title ?? "Untitled question"}`}
       className={styles.checkbox}
       checked={checked}
       onChange={(event) => onSelect?.(row.question_id, event.target.checked)}

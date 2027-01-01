@@ -1,4 +1,4 @@
-import { useEffect, useMemo } from "react";
+import { type ComponentProps, type ReactNode, useEffect, useMemo } from "react";
 
 import { TableBaseDataTable } from "../components";
 import type { TableConfig } from "../config/types";
@@ -8,13 +8,19 @@ import type { RowId } from "../types";
 import type { AnyTableSchema, PartialQuery, TableRow } from "../types";
 import { buildQuery } from "./buildQuery";
 
+export type TableResults<Schema extends AnyTableSchema> = ComponentProps<
+  typeof TableBaseDataTable<Schema>
+>;
+
 type Props<Schema extends AnyTableSchema = AnyTableSchema> = {
   config: TableConfig<Schema>;
+  renderResults?: (results: TableResults<Schema>) => ReactNode;
   baseQuery?: PartialQuery<Schema>;
   onRowSelect?: (_rowId: RowId, row: TableRow<Schema>) => void;
 };
 export function TableBaseView<Schema extends AnyTableSchema = AnyTableSchema>({
   config,
+  renderResults,
   baseQuery,
   onRowSelect,
 }: Props<Schema>) {
@@ -51,15 +57,18 @@ export function TableBaseView<Schema extends AnyTableSchema = AnyTableSchema>({
   // Load rows for the current query, using refreshKey to force a refetch.
   const { rows, loading, error } = config.useRows(query, refreshKey);
 
-  return (
-    <TableBaseDataTable
-      loading={loading}
-      error={error}
-      data={loading || error ? [] : rows.slice(0, rowsPerPage)}
-      hasNextPage={rows.length > rowsPerPage}
-      columnDefs={columnsDef}
-      getRowId={config.getRowId}
-      onRowSelect={onRowSelect}
-    />
+  const results: TableResults<Schema> = {
+    loading,
+    error,
+    data: loading || error ? [] : rows.slice(0, rowsPerPage),
+    hasNextPage: rows.length > rowsPerPage,
+    columnDefs: columnsDef,
+    getRowId: config.getRowId,
+    onRowSelect,
+  };
+  return renderResults ? (
+    renderResults(results)
+  ) : (
+    <TableBaseDataTable<Schema> {...results} />
   );
 }

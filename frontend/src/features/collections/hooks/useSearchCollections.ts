@@ -3,14 +3,11 @@ import { useEffect, useState } from "react";
 import { ResourceAccessApi } from "../../access";
 import { useAuth } from "../../auth";
 import CollectionsApi from "../api/collectionsApi";
-import type {
-  QuestionCollectionRead,
-  SearchCollectionsParams,
-} from "../api/types";
-import type { CollectionView } from "../library/types";
+import type { SearchCollectionsParams } from "../api/types";
+import type { CollectionView, ListedCollection } from "../library/types";
 
 function filterCollections(
-  results: QuestionCollectionRead[],
+  results: ListedCollection[],
   { title, offset, limit }: SearchCollectionsParams,
 ) {
   const term = title?.trim().toLowerCase();
@@ -30,9 +27,12 @@ export function useSearchCollections(
 ) {
   const { user } = useAuth();
   const reader = view === "publicCollections" ? null : user;
-  const local = view === "sharedWithMe" || view === "bookmarkedCollections";
+  const local =
+    view === "sharedByMe" ||
+    view === "sharedWithMe" ||
+    view === "bookmarkedCollections";
   const serverQuery = local ? undefined : search;
-  const [results, setResults] = useState<QuestionCollectionRead[]>([]);
+  const [results, setResults] = useState<ListedCollection[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -48,16 +48,25 @@ export function useSearchCollections(
       if (view === "bookmarkedCollections") {
         return CollectionsApi.getBookmarkedCollections(token);
       }
-      if (view === "sharedWithMe") {
+      if (view === "sharedByMe" || view === "sharedWithMe") {
+        const incoming = view === "sharedWithMe";
         const grants = await ResourceAccessApi.listGrants(
           token,
-          "shared-with-me",
+          incoming ? "shared-with-me" : "shared-by-me",
           "collection",
         );
         if (cancelled) return [];
+        // Outgoing grants include one record per recipient.
+        const uniqueGrants = new Map(
+          grants.map((grant) => [grant.resource_id, grant]),
+        );
         return Promise.all(
-          grants.map(({ resource_id }) =>
-            CollectionsApi.getCollection(token, resource_id),
+          Array.from(
+            uniqueGrants.values(),
+            async ({ resource_id, access_level }) => ({
+              ...(await CollectionsApi.getCollection(token, resource_id)),
+              recipientRole: incoming ? access_level : undefined,
+            }),
           ),
         );
       }

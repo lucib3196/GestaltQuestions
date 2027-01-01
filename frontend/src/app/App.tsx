@@ -33,7 +33,7 @@ const QuestionEditorPage = lazy(
 const CreateNewQuestion = lazy(
   () => import("../features/questions/create/CreateNewQuestion"),
 );
-const Playground = lazy(() => import("../features/playground/Playground"));
+// const Playground = lazy(() => import("../features/playground/Playground"));
 const ChatPage = lazy(() => import("../features/chat/ChatPage"));
 
 function App() {
@@ -69,7 +69,7 @@ function App() {
                     path="questions/:qid/edit"
                     element={<QuestionEditorPage />}
                   />
-                  <Route path="playground" element={<Playground />} />
+                  {/* <Route path="playground" element={<Playground />} /> */}
                   <Route path="chat" element={<ChatPage />} />
                 </Route>
               </Route>
