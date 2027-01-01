@@ -13,6 +13,7 @@ from .configuration import (
     RuntimeEntryPoint,
     RuntimeLanguage,
     RuntimeSelection,
+    RuntimeSettings,
 )
 from .exceptions import (
     ConfigurationError,
@@ -62,6 +63,7 @@ __all__ = [
     "RuntimeResolutionError",
     "RuntimeResolver",
     "RuntimeSelection",
+    "RuntimeSettings",
     "RuntimeSync",
     "TemplateRenderer",
     "TemplateRendererConfig",

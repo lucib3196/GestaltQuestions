@@ -387,13 +387,16 @@ def test_sync_preserves_inferred_default(
     assert [row.entry for row in stored.values() if row.is_default] == [entry]
 
 
-def test_sync_does_not_guess_initial_default(
-    runtime_sync: RuntimeSync, question_id: UUID
+@pytest.mark.parametrize(
+    "entries", [["server.py", "server.js"], ["server.js", "server.py"]]
+)
+def test_sync_defaults_to_javascript(
+    runtime_sync: RuntimeSync, question_id: UUID, entries: list[str]
 ) -> None:
-    """Two initial generators require an explicit choice."""
-    rows = runtime_sync.sync_from_filenames(question_id, ["server.py", "server.js"])
+    """Prefer JavaScript when both generators are first discovered."""
+    rows = runtime_sync.sync_from_filenames(question_id, entries)
     assert len(rows) == 2
-    assert not any(row.is_default for row in rows)
+    assert [row.entry for row in rows if row.is_default] == ["server.js"]
 
 
 def test_manual_rejects_duplicate_names(

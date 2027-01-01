@@ -4,6 +4,7 @@ from uuid import UUID
 from sqlmodel import Session
 
 from backend.runtime.configuration import (
+    DEFAULT_RUNTIME_LANGUAGE,
     RuntimeConfig,
     RuntimeConfigCreate,
     RuntimeConfigSource,
@@ -221,13 +222,17 @@ class RuntimeSync:
         desired: Sequence[RuntimeConfigCreate],
         preferred: RuntimeLanguage | None,
     ) -> None:
-        """Apply a preferred or sole enabled language, otherwise keep supplied flags."""
+        """Select an explicit, existing, or automatically preferred runtime."""
         enabled = [config for config in desired if config.enabled]
         if preferred is not None:
             if not any(config.language == preferred for config in enabled):
                 raise ConfigurationError(f"No enabled runtime for '{preferred}'.")
         elif len(enabled) == 1:
             preferred = enabled[0].language
+        elif any(config.is_default for config in enabled):
+            return
+        elif any(config.language == DEFAULT_RUNTIME_LANGUAGE for config in enabled):
+            preferred = DEFAULT_RUNTIME_LANGUAGE
         else:
             return
 
