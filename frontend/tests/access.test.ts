@@ -17,6 +17,7 @@ import type { BatchShare } from "../src/features/access/types";
 import { UserAPI } from "../src/features/auth/api";
 import type { UserRead } from "../src/features/auth/types";
 import { buildCollectionCapabilities } from "../src/features/collections/detail/access/capabilities";
+import QuestionAccessApi from "../src/features/questions/api/questionAccessApi";
 import { buildQuestionCapabilities } from "../src/features/questions/editor/access/capabilities";
 import api from "../src/shared/api/client";
 
@@ -81,6 +82,114 @@ test("a grant must match both the requested resource and its type", async () => 
   await expect(
     ResourceAccessApi.retrieve("token", "other", "question"),
   ).rejects.toThrow();
+});
+
+test("loads the question access breakdown", async () => {
+  const data = {
+    owner_user_id: "owner",
+    published: false,
+    direct_count: 0,
+    people: [],
+  };
+
+  const get = vi.spyOn(api, "get").mockResolvedValue({ data });
+
+  const result = await QuestionAccessApi.getBreakdown("token", "question");
+
+  expect(get).toHaveBeenCalledExactlyOnceWith(
+    "/questions/question/access/breakdown",
+    auth,
+  );
+
+  expect(result).toEqual(data);
+});
+
+test("loads the current developer's access", async () => {
+  const data = {
+    direct: "view",
+    effective: "edit",
+    source: "collection",
+    published: false,
+    paths: [
+      {
+        id: "collection",
+        title: "Structural Mechanics",
+        level: "edit",
+      },
+    ],
+  };
+
+  const get = vi.spyOn(api, "get").mockResolvedValue({ data });
+
+  const result = await QuestionAccessApi.getMyAccess("token", "question");
+
+  expect(get).toHaveBeenCalledExactlyOnceWith(
+    "/questions/question/access/me",
+    auth,
+  );
+
+  expect(result).toEqual(data);
+});
+
+test.each(["view", "edit", "full", null] as const)(
+  "previews proposed permission %s",
+  async (level) => {
+    const post = vi.spyOn(api, "post").mockResolvedValue({
+      data: { proposed_direct: level },
+    });
+
+    const payload = {
+      target_user_id: "account",
+      proposed_direct: level,
+    };
+
+    await QuestionAccessApi.previewChange("token", "question", payload);
+
+    expect(post).toHaveBeenCalledExactlyOnceWith(
+      "/questions/question/access/share-preview",
+      payload,
+      { ...auth, signal: undefined },
+    );
+  },
+);
+
+test.each([401, 403, 404, 500])(
+  "preserves question access HTTP %i errors",
+  async (status) => {
+    const error = { response: { status } };
+
+    vi.spyOn(api, "get").mockRejectedValue(error);
+
+    await expect(
+      QuestionAccessApi.getMyAccess("token", "question"),
+    ).rejects.toBe(error);
+  },
+);
+
+test("passes the preview cancellation signal", async () => {
+  const controller = new AbortController();
+
+  const post = vi.spyOn(api, "post").mockResolvedValue({
+    data: {},
+  });
+
+  const payload = {
+    target_user_id: "account",
+    proposed_direct: null,
+  };
+
+  await QuestionAccessApi.previewChange(
+    "token",
+    "question",
+    payload,
+    controller.signal,
+  );
+
+  expect(post).toHaveBeenCalledExactlyOnceWith(
+    "/questions/question/access/share-preview",
+    payload,
+    { ...auth, signal: controller.signal },
+  );
 });
 
 test("sharing sends account IDs and returns the backend grant array", async () => {

@@ -3,6 +3,7 @@ export * from "./useCreateQuestion";
 export * from "./useDeleteFile";
 export * from "./useDeleteQuestion";
 export * from "./useDownloadQuestions";
+export * from "./useQuestionAccessDetails";
 export * from "./useQuestionFileData";
 export * from "./useQuestionMetadata";
 export * from "./useSaveFile";

@@ -12,7 +12,7 @@ import {
   saveAccessChange,
 } from "../sharing/sharing";
 
-function useAccessRequest<T>(
+export function useAccessRequest<T>(
   resourceId: string,
   load: (token: string, id: string) => Promise<T>,
 ) {
@@ -21,6 +21,7 @@ function useAccessRequest<T>(
   const [result, setResult] = useState<{
     user: typeof user;
     id: string;
+    load: typeof load;
     revision: number;
     data: T | null;
     error: unknown;
@@ -34,10 +35,24 @@ function useAccessRequest<T>(
           throw new Error("Sign in and select a resource.");
         const data = await load(await user.getIdToken(), resourceId);
         if (active)
-          setResult({ user, id: resourceId, revision, data, error: null });
+          setResult({
+            user,
+            id: resourceId,
+            load,
+            revision,
+            data,
+            error: null,
+          });
       } catch (error) {
         if (active)
-          setResult({ user, id: resourceId, revision, data: null, error });
+          setResult({
+            user,
+            id: resourceId,
+            load,
+            revision,
+            data: null,
+            error,
+          });
       }
     }
     void request();
@@ -49,6 +64,7 @@ function useAccessRequest<T>(
   const current =
     result?.id === resourceId &&
     result.user === user &&
+    result.load === load &&
     result.revision === revision
       ? result
       : null;
