@@ -14,6 +14,9 @@ class RuntimeLanguage(StrEnum):
     PYTHON = "python"
 
 
+DEFAULT_RUNTIME_LANGUAGE = RuntimeLanguage.JAVASCRIPT
+
+
 class RuntimeConfigSource(StrEnum):
     """Identify where a runtime configuration originated."""
 
@@ -49,6 +52,15 @@ class RuntimeConfigCreate(RuntimeConfig):
     """Describe a runtime configuration to create or synchronize."""
 
     source: RuntimeConfigSource = RuntimeConfigSource.MANUAL
+
+
+class RuntimeSettings(BaseModel):
+    """Define settings for a runtime identified by its language."""
+
+    entry: str
+    func_name: str = "generate"
+    enabled: bool = True
+    is_default: bool = False
 
 
 class RuntimeConfigUpdate(BaseModel):

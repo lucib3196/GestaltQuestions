@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 
 import { useAuth } from "../../../auth";
 import type { QuestionSource } from "../../engine/execution/types";
@@ -35,5 +35,34 @@ export function useEditorQuestionController(qid: string, adaptive = true) {
         ),
     };
   }, [qid, user]);
-  return useQuestionExecution(source, adaptive, sourceRevision);
+  const execution = useQuestionExecution(source, adaptive, sourceRevision);
+  const [savingDefault, setSavingDefault] = useState(false);
+  const [defaultError, setDefaultError] = useState<string | null>(null);
+
+  async function makeDefault() {
+    const runtime = execution.activeRuntime;
+    if (!user || !runtime || runtime.is_default || savingDefault) return;
+    setSavingDefault(true);
+    setDefaultError(null);
+    try {
+      const token = await user.getIdToken();
+      const updated = await QuestionRuntimeApi.setDefaultRuntime(
+        token,
+        qid,
+        runtime.language,
+      );
+      // Keep the explicit preview selection so saving does not generate a new variant.
+      execution.applyRuntimes(updated);
+    } catch (error) {
+      setDefaultError(
+        error instanceof Error
+          ? error.message
+          : "Unable to save the default runtime.",
+      );
+    } finally {
+      setSavingDefault(false);
+    }
+  }
+
+  return { ...execution, savingDefault, defaultError, makeDefault };
 }

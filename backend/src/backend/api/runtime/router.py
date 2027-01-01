@@ -17,6 +17,7 @@ from backend.runtime import (
     RuntimeConfig,
     RuntimeConfigRead,
     RuntimeLanguage,
+    RuntimeSettings,
 )
 
 from .dependencies import QuestionRunnerDep, RuntimeRepositoryDep
@@ -104,6 +105,68 @@ async def sync_runtimes(
         records = await manager.sync_runtimes(
             actor, question_id, overwrite_manual=overwrite_manual
         )
+        return [
+            RuntimeConfigRead.model_validate(record, from_attributes=True)
+            for record in records
+        ]
+
+
+@router.put(
+    "/{language}/default",
+    response_model=list[RuntimeConfigRead],
+    dependencies=[Depends(require_question_action(QuestionAction.CONFIGURE_RUNTIMES))],
+)
+def set_default_runtime(
+    question_id: UUID,
+    language: RuntimeLanguage,
+    actor: DeveloperActorDep,
+    manager: QuestionManagerDependency,
+) -> list[RuntimeConfigRead]:
+    """Set the default runtime without changing its configuration."""
+    with runtime_http_errors():
+        records = manager.set_default_runtime(actor, question_id, language)
+        return [
+            RuntimeConfigRead.model_validate(record, from_attributes=True)
+            for record in records
+        ]
+
+
+@router.put(
+    "/{language}",
+    response_model=list[RuntimeConfigRead],
+    dependencies=[Depends(require_question_action(QuestionAction.CONFIGURE_RUNTIMES))],
+)
+async def configure_runtime(
+    question_id: UUID,
+    language: RuntimeLanguage,
+    payload: RuntimeSettings,
+    actor: DeveloperActorDep,
+    manager: QuestionManagerDependency,
+) -> list[RuntimeConfigRead]:
+    """Create or replace one manual runtime configuration."""
+    with runtime_http_errors():
+        configuration = RuntimeConfig(language=language, **payload.model_dump())
+        records = await manager.configure_runtime(actor, question_id, configuration)
+        return [
+            RuntimeConfigRead.model_validate(record, from_attributes=True)
+            for record in records
+        ]
+
+
+@router.post(
+    "/{language}/reset",
+    response_model=list[RuntimeConfigRead],
+    dependencies=[Depends(require_question_action(QuestionAction.CONFIGURE_RUNTIMES))],
+)
+async def reset_runtime(
+    question_id: UUID,
+    language: RuntimeLanguage,
+    actor: DeveloperActorDep,
+    manager: QuestionManagerDependency,
+) -> list[RuntimeConfigRead]:
+    """Restore the conventional generator for one language."""
+    with runtime_http_errors():
+        records = await manager.reset_runtime(actor, question_id, language)
         return [
             RuntimeConfigRead.model_validate(record, from_attributes=True)
             for record in records

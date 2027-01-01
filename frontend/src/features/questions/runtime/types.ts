@@ -24,14 +24,14 @@ export type QuestionRuntimeDefinition = {
   enabled?: boolean;
 };
 
-export type QuestionRuntimeResponse = {
+export type QuestionRuntimeSettings = Required<
+  Omit<QuestionRuntimeDefinition, "language">
+>;
+
+export type QuestionRuntimeResponse = QuestionRuntimeSettings & {
   id: string;
   question_id: string;
   language: QuestionRuntimeLanguage;
-  entry: string;
-  func_name: string;
-  is_default: boolean;
-  enabled: boolean;
   source: RuntimeConfigSource;
 };
 

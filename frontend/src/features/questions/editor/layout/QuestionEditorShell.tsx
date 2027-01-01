@@ -19,7 +19,7 @@ export function QuestionEditorShell({ qid }: QuestionEditorShellProps) {
   const { questionMetadata, loading: metadataLoading } =
     useQuestionMetadata(qid);
   const metadata = savedMetadata ?? questionMetadata;
-  const { toggle, runtimeListError } = useEditorQuestionController(
+  const execution = useEditorQuestionController(
     qid,
     metadata?.isAdaptive !== false,
   );
@@ -40,11 +40,15 @@ export function QuestionEditorShell({ qid }: QuestionEditorShellProps) {
       />
       <QuestionEditorCollections qid={qid} />
       <QuestionEditorViewControls
-        runtimeToggle={toggle}
+        qid={qid}
+        adaptive={metadata?.isAdaptive === true}
+        execution={execution}
         visiblePanes={panesToRender}
       />
-      {runtimeListError && (
-        <p role="alert">Could not load runtimes. {runtimeListError}</p>
+      {execution.runtimeListError && (
+        <p role="alert">
+          Could not load runtimes. {execution.runtimeListError}
+        </p>
       )}
       <QuestionEditorPaneGroup
         layoutMode={layoutMode}

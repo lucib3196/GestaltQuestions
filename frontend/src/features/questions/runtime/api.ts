@@ -6,6 +6,7 @@ import type {
   QuestionRuntimeDefinition,
   QuestionRuntimeLanguage,
   QuestionRuntimeResponse,
+  QuestionRuntimeSettings,
 } from "./types";
 
 type RuntimeErrorDetail = {
@@ -141,6 +142,52 @@ export default class QuestionRuntimeApi {
         params: { include_disabled: includeDisabled },
         signal,
       }),
+    );
+  }
+
+  /** Change the saved default without modifying generator settings. */
+  static async setDefaultRuntime(
+    token: string,
+    qid: string,
+    language: QuestionRuntimeLanguage,
+  ): Promise<QuestionRuntimeResponse[]> {
+    return runtimeRequest(
+      api.put<QuestionRuntimeResponse[]>(
+        `${this.runtimeBase(qid)}/${language}/default`,
+        undefined,
+        { headers: authHeaders(token) },
+      ),
+    );
+  }
+
+  /** Save one manual generator configuration. */
+  static async configureRuntime(
+    token: string,
+    qid: string,
+    language: QuestionRuntimeLanguage,
+    settings: QuestionRuntimeSettings,
+  ): Promise<QuestionRuntimeResponse[]> {
+    return runtimeRequest(
+      api.put<QuestionRuntimeResponse[]>(
+        `${this.runtimeBase(qid)}/${language}`,
+        settings,
+        { headers: authHeaders(token) },
+      ),
+    );
+  }
+
+  /** Restore the conventional entry for one language. */
+  static async resetRuntime(
+    token: string,
+    qid: string,
+    language: QuestionRuntimeLanguage,
+  ): Promise<QuestionRuntimeResponse[]> {
+    return runtimeRequest(
+      api.post<QuestionRuntimeResponse[]>(
+        `${this.runtimeBase(qid)}/${language}/reset`,
+        undefined,
+        { headers: authHeaders(token) },
+      ),
     );
   }
 
