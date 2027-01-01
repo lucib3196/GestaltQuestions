@@ -11,6 +11,7 @@ export { QuestionInstitutionCell } from "./QuestionInstitutionCell";
 export { QuestionRuntimesCell } from "./QuestionRuntimesCell";
 export { QuestionSelectCell } from "./QuestionSelectCell";
 export { QuestionSharedAtCell } from "./QuestionSharedAtCell";
+export { QuestionSharedThroughCell } from "./QuestionSharedThroughCell";
 export { QuestionStatusCell } from "./QuestionStatusCell";
 export { QuestionTitleCell } from "./QuestionTitleCell";
 export { QuestionTopicsCell } from "./QuestionTopicsCell";

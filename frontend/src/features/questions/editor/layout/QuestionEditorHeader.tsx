@@ -1,9 +1,11 @@
-import { Bookmark } from "lucide-react";
-import type { Dispatch } from "react";
+import { Bookmark, Users } from "lucide-react";
+import { type Dispatch, useState } from "react";
 import { FiTarget } from "react-icons/fi";
 
+import { ManageAccessDialog } from "../../../access/sharing/ManageAccessDialog";
 import type { QuestionRead } from "../../api";
 import { useQuestionBookmarks } from "../../bookmarks/questionBookmarksContext";
+import { useQuestionAccess } from "../access/context";
 import { QuestionSettingsAction } from "../settings/QuestionSettingsAction";
 
 type QuestionEditorHeaderProps = {
@@ -25,6 +27,10 @@ export function QuestionEditorHeader({
     pendingQuestionIds,
     toggleBookmark,
   } = useQuestionBookmarks();
+  const {
+    capabilities: { canManageAccess },
+  } = useQuestionAccess();
+  const [accessOpen, setAccessOpen] = useState(false);
   const isBookmarked = bookmarkedQuestionIds.has(qid);
   const bookmarkDisabled = bookmarksLoading || pendingQuestionIds.has(qid);
   const bookmarkLabel = isBookmarked ? "Remove bookmark" : "Bookmark";
@@ -60,6 +66,28 @@ export function QuestionEditorHeader({
           />
           {bookmarkLabel}
         </button>
+        {canManageAccess && (
+          <>
+            <button
+              type="button"
+              aria-haspopup="dialog"
+              disabled={!metadata || metadata.id !== qid || metadataLoading}
+              onClick={() => setAccessOpen(true)}
+              className="inline-flex items-center gap-1.5 rounded-md border border-border-strong bg-surface-secondary px-2.5 py-2 text-xs font-semibold text-text-muted transition-colors hover:bg-surface-muted hover:text-text disabled:opacity-60"
+            >
+              <Users className="size-3.5" aria-hidden="true" /> Manage access
+            </button>
+            {accessOpen && metadata?.id === qid && (
+              <ManageAccessDialog
+                key={qid}
+                resourceId={qid}
+                resourceType="question"
+                title={metadata.title || "Untitled question"}
+                onClose={() => setAccessOpen(false)}
+              />
+            )}
+          </>
+        )}
         <QuestionSettingsAction
           qid={qid}
           metadata={metadata}

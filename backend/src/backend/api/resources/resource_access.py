@@ -1,17 +1,19 @@
 from collections.abc import Callable
-from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, Response
+from fastapi import APIRouter, HTTPException, Response
 from fastapi.concurrency import run_in_threadpool
 from sqlmodel import col, select
 
 from backend.accounts import User
-from backend.api.accounts.dependencies import CurrentUser
 from backend.api.dependencies import SessionDep
-from backend.api.developer.dependencies import DeveloperProfileDependency
+from backend.api.developer.dependencies import (
+    DeveloperActorDep,
+    DeveloperProfileDependency,
+    DeveloperRecipientDep,
+    require_developer_profile,
+)
 from backend.api.question.dependencies import ManagementQuestionAccessResolverDep
-from backend.authorization.profiles.exceptions import ProfileAccessDenied, ProfileNotSet
 from backend.developer.model import DeveloperProfile
 from backend.resources import (
     AccessLevel,
@@ -39,38 +41,12 @@ from .schema import (
 router = APIRouter(prefix="/resource-access", tags=["Resource Access"])
 
 
-async def require_profile(
-    profiles: DeveloperProfileDependency, user_id: str | UUID
-) -> DeveloperProfile:
-    """Resolve an account to an existing developer profile."""
-    try:
-        return await profiles.get_profile(user_id)
-    except ProfileAccessDenied as exc:
-        raise HTTPException(status_code=403, detail=str(exc)) from exc
-    except ProfileNotSet as exc:
-        raise HTTPException(status_code=404, detail=str(exc)) from exc
-
-
-async def get_actor(
-    current_user: CurrentUser, profiles: DeveloperProfileDependency
-) -> DeveloperProfile:
-    """Resolve the authenticated developer."""
-    return await require_profile(profiles, current_user)
-
-
-async def get_recipient(
-    target_user_id: UUID, profiles: DeveloperProfileDependency
-) -> DeveloperProfile:
-    """Resolve the recipient of a direct grant."""
-    return await require_profile(profiles, target_user_id)
-
-
 async def get_batch_recipients(
     payload: BatchTargets, profiles: DeveloperProfileDependency
 ) -> list[DeveloperProfile]:
     """Resolve each distinct batch recipient once."""
     return [
-        await require_profile(profiles, user_id)
+        await require_developer_profile(profiles, user_id)
         for user_id in dict.fromkeys(payload.target_user_ids)
     ]
 
@@ -85,13 +61,9 @@ async def write_grants[T](operation: Callable[..., T], *args: object) -> T:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 
 
-ActorDep = Annotated[DeveloperProfile, Depends(get_actor)]
-RecipientDep = Annotated[DeveloperProfile, Depends(get_recipient)]
-
-
 @router.get("/shared-with-me")
 def shared_with_me(
-    actor: ActorDep,
+    actor: DeveloperActorDep,
     access: ResourceGrantsDep,
     resource_type: ResourceType | None = None,
 ) -> list[ListedGrantRead]:
@@ -104,7 +76,7 @@ def shared_with_me(
 
 @router.get("/shared-by-me")
 def shared_by_me(
-    actor: ActorDep,
+    actor: DeveloperActorDep,
     access: ResourceGrantsDep,
     resource_type: ResourceType | None = None,
 ) -> list[ListedGrantRead]:
@@ -118,7 +90,7 @@ def shared_by_me(
 @router.get("/{resource_id}")
 def get_current_access(
     resource_id: UUID,
-    actor: ActorDep,
+    actor: DeveloperActorDep,
     grants: ResourceAccessRepoDep,
     resources: ResourceRepoDep,
     question_access: ManagementQuestionAccessResolverDep,
@@ -158,7 +130,7 @@ def get_current_access(
 @router.get("/{resource_id}/shares")
 def list_resource_shares(
     resource_id: UUID,
-    actor: ActorDep,
+    actor: DeveloperActorDep,
     resources: ResourceRepoDep,
     session: SessionDep,
 ) -> list[GrantRecipientRead]:
@@ -195,7 +167,7 @@ def list_resource_shares(
 @router.post("/shares/batch", response_model=list[GrantRead])
 async def share_batch(
     payload: BatchShare,
-    actor: ActorDep,
+    actor: DeveloperActorDep,
     access: ResourceGrantsDep,
     profiles: DeveloperProfileDependency,
 ) -> list[ResourceAccess]:
@@ -214,7 +186,7 @@ async def share_batch(
 async def update_batch(
     resource_id: UUID,
     payload: BatchUpdate,
-    actor: ActorDep,
+    actor: DeveloperActorDep,
     access: ResourceGrantsDep,
     profiles: DeveloperProfileDependency,
 ) -> list[ResourceAccess]:
@@ -229,7 +201,7 @@ async def update_batch(
 async def revoke_batch(
     resource_id: UUID,
     payload: BatchTargets,
-    actor: ActorDep,
+    actor: DeveloperActorDep,
     access: ResourceGrantsDep,
     profiles: DeveloperProfileDependency,
 ) -> Response:
@@ -245,8 +217,8 @@ async def revoke_batch(
 async def create_share(
     resource_id: UUID,
     payload: ShareLevelPayload,
-    actor: ActorDep,
-    recipient: RecipientDep,
+    actor: DeveloperActorDep,
+    recipient: DeveloperRecipientDep,
     access: ResourceGrantsDep,
 ) -> ResourceAccess:
     """Create a direct grant for a recipient."""
@@ -259,8 +231,8 @@ async def create_share(
 async def update_share(
     resource_id: UUID,
     payload: ShareLevelPayload,
-    actor: ActorDep,
-    recipient: RecipientDep,
+    actor: DeveloperActorDep,
+    recipient: DeveloperRecipientDep,
     access: ResourceGrantsDep,
 ) -> ResourceAccess:
     """Set the level of an existing direct grant."""
@@ -272,8 +244,8 @@ async def update_share(
 @router.delete("/{resource_id}/shares/{target_user_id}", status_code=204)
 async def revoke_share(
     resource_id: UUID,
-    actor: ActorDep,
-    recipient: RecipientDep,
+    actor: DeveloperActorDep,
+    recipient: DeveloperRecipientDep,
     access: ResourceGrantsDep,
 ) -> Response:
     """Revoke an existing direct grant."""

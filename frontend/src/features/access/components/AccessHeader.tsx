@@ -1,20 +1,53 @@
-import { FiUsers } from "react-icons/fi";
+import { DialogTitle } from "@headlessui/react";
+import { File, Folder, Users, X } from "lucide-react";
 
-type Variant = "compact" | "default";
-export function AccessHeader({ variant = "default" }: { variant?: Variant }) {
+import type { ResourceType } from "../types";
+
+type AccessHeaderProps = {
+  heading: string;
+  resource?: { title: string; type: ResourceType };
+  onClose: () => void;
+  disabled: boolean;
+};
+
+export function AccessHeader({
+  heading,
+  resource,
+  onClose,
+  disabled,
+}: AccessHeaderProps) {
+  const Icon = resource?.type === "collection" ? Folder : File;
   return (
-    <header className="mb-5 flex items-start justify-between gap-4">
-      <div className="min-w-0 flex flex-row gap-5 items-baseline m-2 ">
-        <FiUsers className="h-4 w-4" aria-hidden="true" />{" "}
-        <div>
-          <h1 className="text-xl font-semibold">Manage Access</h1>
-          {variant === "default" && (
-            <p className="mt-1 text-sm text-text-muted">
-              Review and adjust sharing permissions.
-            </p>
-          )}
-        </div>
+    <header className="space-y-4 border-b border-border-strong pb-4">
+      <div className="flex items-center justify-between gap-3">
+        <DialogTitle className="flex items-center gap-3 text-xl font-bold sm:text-2xl">
+          <Users
+            className="size-6 shrink-0 text-accent sm:size-7"
+            aria-hidden="true"
+          />
+          {heading}
+        </DialogTitle>
+        <button
+          type="button"
+          disabled={disabled}
+          onClick={onClose}
+          aria-label="Close sharing dialog"
+          className="rounded-md p-2 text-text-muted hover:bg-surface-secondary hover:text-text focus-visible:outline-accent"
+        >
+          <X className="size-5" aria-hidden="true" />
+        </button>
       </div>
+      {resource && (
+        <div className="flex items-center gap-3">
+          <Icon className="size-5 shrink-0" aria-hidden="true" />
+          <span className="min-w-0 wrap-anywhere font-semibold">
+            {resource.title}
+          </span>
+          <span className="shrink-0 rounded-full border border-border bg-surface-secondary px-2.5 py-0.5 text-xs capitalize text-text-muted">
+            {resource.type}
+          </span>
+        </div>
+      )}
     </header>
   );
 }

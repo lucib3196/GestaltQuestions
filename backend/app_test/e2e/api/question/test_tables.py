@@ -1,6 +1,7 @@
 from datetime import UTC, datetime
 from uuid import uuid4
 
+import pytest
 from fastapi.testclient import TestClient
 from sqlmodel import Session
 
@@ -78,6 +79,7 @@ def test_question_table_routes_resolve_with_the_expected_authentication(
     overrides = api_client.app.dependency_overrides
     overrides[get_current_user_id] = lambda: str(student_user.id)
     assert api_client.post(f"{TABLES}/search").status_code == 403
+    assert api_client.post(f"{TABLES}/shared-with-me/search").status_code == 403
 
     overrides[get_current_user_id] = lambda: str(dev_owner.user.id)
     owned = api_client.post(f"{TABLES}/search")
@@ -101,7 +103,17 @@ def test_question_table_routes_resolve_with_the_expected_authentication(
     assert incoming.status_code == 200
     assert [row["question_id"] for row in incoming.json()] == [str(question.id)]
     assert incoming.json()[0]["granted_by_email"] == dev_owner.user.email
+    assert incoming.headers["cache-control"] == "private, no-store"
+    assert incoming.json()[0]["access"] == {
+        "direct": "view",
+        "effective": "view",
+        "source": "direct",
+        "paths": [],
+    }
+    personal = api_client.get(f"/questions/{question.id}/access/me")
+    assert personal.json() == {**incoming.json()[0]["access"], "published": True}
     assert set(incoming.json()[0]) == BASE_ROW_FIELDS | {
+        "access",
         "access_levels",
         "granted_by_email",
         "granted_to_emails",
@@ -250,3 +262,99 @@ def test_accessible_and_bookmarked_search_use_the_authenticated_readers_context(
         response = api_client.post(f"{TABLES}/{path}")
         assert response.status_code == 200
         assert [row["question_id"] for row in response.json()] == [str(published.id)]
+
+
+@pytest.mark.parametrize(
+    ("role", "effective", "source"),
+    [
+        (AccessLevel.VIEW, "edit", "collection"),
+        (AccessLevel.EDIT, "edit", "direct"),
+        (AccessLevel.FULL, "full", "direct"),
+    ],
+)
+def test_incoming_access_matches_my_access_until_last_share_is_removed(
+    api_client: TestClient,
+    db_session: Session,
+    dev_owner: DeveloperActor,
+    dev_other: DeveloperActor,
+    make_table_question: MakeTableQuestion,
+    make_table_collection: MakeTableCollection,
+    role: AccessLevel,
+    effective: str,
+    source: str,
+) -> None:
+    """Keep the published question only while a qualifying permission remains."""
+    owner = dev_owner.profile.id
+    actor = dev_other.profile.id
+    question = make_table_question(
+        owner, title="Beam Deflection", status=ResourceStatus.PUBLISHED
+    )
+    collection = make_table_collection(owner)
+    collection.title = "Structural Mechanics"
+    direct = ResourceAccess(
+        resource_id=question.id,
+        granted_to_id=actor,
+        granted_by_id=None if role == AccessLevel.EDIT else owner,
+        access_level=role,
+    )
+    shared = ResourceAccess(
+        resource_id=collection.id,
+        granted_to_id=actor,
+        granted_by_id=owner,
+        access_level=AccessLevel.EDIT,
+    )
+    db_session.add_all(
+        [
+            direct,
+            shared,
+            QuestionCollectionLink(
+                question_id=question.id,
+                collection_id=collection.id,
+                contributed_by_id=owner,
+            ),
+        ]
+    )
+    db_session.commit()
+    overrides = api_client.app.dependency_overrides
+    overrides[get_current_user_id] = lambda: str(dev_other.user.id)
+    search = f"{TABLES}/shared-with-me/search"
+    params = {"question_id": str(question.id)}
+
+    def incoming() -> dict:
+        """Compare the complete incoming explanation with the personal route."""
+        response = api_client.post(search, json=params)
+        assert response.status_code == 200
+        (row,) = response.json()
+        assert row["question_id"] == str(question.id)
+        personal = api_client.get(f"/questions/{question.id}/access/me")
+        assert personal.status_code == 200
+        assert personal.json() == {**row["access"], "published": True}
+        assert row["access"]["paths"] == [
+            {"id": str(collection.id), "title": "Structural Mechanics", "level": "edit"}
+        ]
+        return row
+
+    mixed = incoming()
+    assert mixed["access_levels"] == [role.value]
+    assert mixed["access"]["direct"] == role.value
+    assert mixed["access"]["effective"] == effective
+    assert mixed["access"]["source"] == source
+    expected_grantor = None if role == AccessLevel.EDIT else dev_owner.user.email
+    assert mixed["granted_by_email"] == expected_grantor
+    assert mixed["granted_to_emails"] == [dev_other.user.email]
+    assert mixed["shared_at"] is not None
+
+    db_session.delete(direct)
+    db_session.commit()
+    inherited = incoming()
+    assert inherited["access"]["direct"] is None
+    assert inherited["access"]["effective"] == "edit"
+    assert inherited["access"]["source"] == "collection"
+    assert inherited["access_levels"] == []
+    assert inherited["granted_to_emails"] == []
+    assert inherited["granted_by_email"] is None
+    assert inherited["shared_at"] is None
+
+    db_session.delete(shared)
+    db_session.commit()
+    assert api_client.post(search, json=params).json() == []

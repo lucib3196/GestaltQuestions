@@ -1,122 +1,56 @@
-import clsx from "clsx";
-import type { ReactNode } from "react";
-import { useState } from "react";
-
-import { useAuth } from "../../auth";
-import {
-  type GrantRecipientRead,
-  ResourceAccessApi,
-  type ShareableAccessLevel,
-} from "..";
-import {
-  accessDetailContainerStyles,
-  AccessDetailRow,
-  type AccessDetailVariant,
-} from "../components";
+import type { UserRead } from "../../auth";
+import { AccessDetailRow } from "../components";
+import type {
+  GrantRecipientRead,
+  ResourceType,
+  ShareableAccessLevel,
+} from "../types";
 
 type AccessDetailListProps = {
-  resourceId: string;
+  owner: UserRead;
+  resourceType: ResourceType;
   access: GrantRecipientRead[];
-  loading?: boolean;
-  error?: string | null;
-  variant?: AccessDetailVariant;
-  onAccessChanged?: () => unknown;
+  disabled: boolean;
+  onUpdate: (
+    recipient: GrantRecipientRead,
+    level: ShareableAccessLevel,
+  ) => void;
+  onRemove: (recipient: GrantRecipientRead) => void;
 };
 
-function AccessDetailStatus({
-  children,
-  warning = false,
-}: {
-  children: ReactNode;
-  warning?: boolean;
-}) {
-  return (
-    <div
-      className={clsx("text-sm", warning ? "text-warning" : "text-text-muted")}
-    >
-      {children}
-    </div>
-  );
-}
-
 export default function AccessDetailList({
-  resourceId,
+  owner,
+  resourceType,
   access,
-  loading = false,
-  error = null,
-  variant = "compact",
-  onAccessChanged,
+  disabled,
+  onUpdate,
+  onRemove,
 }: AccessDetailListProps) {
-  const styles = accessDetailContainerStyles[variant];
-  const { user } = useAuth();
-  const [saving, setSaving] = useState(false);
-  const [mutationError, setMutationError] = useState<string | null>(null);
-  const isBusy = loading || saving || !user;
-
-  async function changeAccess(userId: string, level?: ShareableAccessLevel) {
-    if (!user || isBusy) return;
-    setSaving(true);
-    setMutationError(null);
-    try {
-      const token = await user.getIdToken();
-      if (level)
-        await ResourceAccessApi.update(token, resourceId, userId, level);
-      else await ResourceAccessApi.revoke(token, resourceId, userId);
-      onAccessChanged?.();
-    } catch (err) {
-      setMutationError(
-        err instanceof Error ? err.message : "Unable to update access.",
-      );
-    } finally {
-      setSaving(false);
-    }
-  }
-
   return (
-    <section className={clsx(styles.section, "overflow-visible")}>
-      <header
-        className={clsx(
-          "flex items-center justify-between gap-3",
-          styles.header,
-        )}
-      >
-        <div className="min-w-0">
-          <h2 className="text-sm font-semibold text-text">Who has access</h2>
-          <p className="mt-0.5 text-xs text-text-muted">
-            Review collaborators and update their permission level.
-          </p>
-        </div>
-        {!loading && !error ? (
-          <span className="shrink-0 rounded-md border border-border bg-surface px-2 py-1 text-xs font-semibold text-text-muted">
-            {access.length} {access.length === 1 ? "person" : "people"}
-          </span>
-        ) : null}
-      </header>
-
-      <div className={clsx(styles.body, "overflow-visible")}>
-        {mutationError && <p role="alert">{mutationError}</p>}
-        {loading ? (
-          <AccessDetailStatus>Loading shared access...</AccessDetailStatus>
-        ) : null}
-        {!loading && error ? (
-          <AccessDetailStatus warning>{error}</AccessDetailStatus>
-        ) : null}
-        {!loading && !error && access.length === 0 ? (
-          <AccessDetailStatus>No one else has access yet.</AccessDetailStatus>
-        ) : null}
-        {!loading && !error
-          ? access.map((details) => (
+    <section aria-label="People with access">
+      <h3 className="mb-1 flex items-center gap-2 font-semibold">
+        People with access{" "}
+        <span className="text-sm font-medium text-text-muted">
+          {access.length + 1}
+        </span>
+      </h3>
+      <ul className="mt-2">
+        <AccessDetailRow user={owner} level="owner" />
+        {access.map(
+          (grant) =>
+            grant.access_level !== "owner" && (
               <AccessDetailRow
-                key={details.id}
-                details={details}
-                disabled={isBusy}
-                variant={variant}
-                onLevelChange={(level) => changeAccess(details.user_id, level)}
-                onRevokeAccess={() => changeAccess(details.user_id)}
+                key={grant.user_id}
+                user={{ ...grant, id: grant.user_id }}
+                level={grant.access_level}
+                resourceType={resourceType}
+                disabled={disabled}
+                onLevelChange={(level) => onUpdate(grant, level)}
+                onRemove={() => onRemove(grant)}
               />
-            ))
-          : null}
-      </div>
+            ),
+        )}
+      </ul>
     </section>
   );
 }

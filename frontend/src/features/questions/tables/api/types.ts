@@ -1,5 +1,10 @@
+import type { ShareableAccessLevel } from "../../../access/types";
 import type { ValidInstitutions } from "../../../auth";
 import type { QuestionStatus, QuestionType } from "../../api";
+import type {
+  CollectionPathRead,
+  QuestionAccessSource,
+} from "../../api/questionAccessTypes";
 import type { QuestionRuntimeLanguage } from "../../runtime";
 
 export type { QuestionType };
@@ -45,10 +50,16 @@ export type QuestionTableRowBase = {
 };
 
 export type SharedQuestionTableRow = QuestionTableRowBase & {
+  access: {
+    direct: ShareableAccessLevel | null;
+    effective: ShareableAccessLevel;
+    source: QuestionAccessSource;
+    paths: CollectionPathRead[];
+  };
   access_levels: string[];
   granted_by_email: string | null;
   granted_to_emails: string[];
-  shared_at: string;
+  shared_at: string | null;
 };
 
 export type SharedByMeQuestionTableRow = QuestionTableRowBase & {

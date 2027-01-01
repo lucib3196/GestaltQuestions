@@ -8,6 +8,7 @@ import type { ManageableQuestionsActionId } from "../config/manageableQuestionsT
 
 export function useManageableQuestionsToolbarActions(
   selectedIds: string[],
+  onShare: () => void,
   onOpenPopUp: (val: ManageableQuestionsActionId) => void,
 ) {
   const clearSelectedIds = useTableBaseContext((s) => s.clearSelectedIds);
@@ -26,9 +27,7 @@ export function useManageableQuestionsToolbarActions(
         toggleBookmark,
       );
     },
-    shareQuestion: async () => {
-      onOpenPopUp("shareQuestion");
-    },
+    shareQuestion: onShare,
     download: async () => {
       await downloadQuestions(selectedIds);
       clearSelectedIds();

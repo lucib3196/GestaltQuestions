@@ -30,6 +30,7 @@ from backend.shared import ID
 from backend.storage import FilePayload, UploadFileDataConverter, download_zip
 from backend.utils import convert_uuid
 
+from .access import router as access_router
 from .dependencies import (
     QuestionAuthorizerDep,
     QuestionBookmarkDep,
@@ -42,6 +43,7 @@ from .tables import router as tables_router
 
 router = APIRouter(prefix="/questions", tags=["Questions"])
 router.include_router(tables_router)
+router.include_router(access_router)
 download_router = APIRouter(tags=["Export"])
 import_router = APIRouter(tags=["Import"])
 

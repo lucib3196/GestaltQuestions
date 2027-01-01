@@ -1,3 +1,4 @@
+from collections.abc import Iterable
 from typing import ClassVar, override
 from uuid import UUID
 
@@ -11,7 +12,7 @@ from backend.resources.access.authorizer import ACCESS_RANK
 
 
 class CollectionInheritancePolicy:
-    """Map collection permissions to question permissions."""
+    """Define how collection permissions apply to questions."""
 
     _levels: ClassVar[dict[AccessLevel, AccessLevel]] = {
         AccessLevel.VIEW: AccessLevel.VIEW,
@@ -22,8 +23,19 @@ class CollectionInheritancePolicy:
 
     @classmethod
     def resolve(cls, level: AccessLevel | None) -> AccessLevel | None:
-        """Return the permission delegated by this collection level."""
+        """Translate a collection role into a question permission."""
         return cls._levels.get(level) if level is not None else None
+
+    @staticmethod
+    def strongest_level(
+        levels: Iterable[AccessLevel | None],
+    ) -> AccessLevel | None:
+        """Select the strongest already-translated question permission."""
+        return max(
+            (level for level in levels if level is not None),
+            key=ACCESS_RANK.__getitem__,
+            default=None,
+        )
 
 
 class CollectionQuestionAccessResolver(AccessLevelProvider[DeveloperProfile]):
@@ -51,8 +63,4 @@ class CollectionQuestionAccessResolver(AccessLevelProvider[DeveloperProfile]):
             CollectionInheritancePolicy.resolve(AccessLevel.OWNER if owner else level)
             for _, owner, level in self._session.exec(statement)
         )
-        return max(
-            (level for level in inherited_levels if level is not None),
-            key=ACCESS_RANK.__getitem__,
-            default=None,
-        )
+        return CollectionInheritancePolicy.strongest_level(inherited_levels)

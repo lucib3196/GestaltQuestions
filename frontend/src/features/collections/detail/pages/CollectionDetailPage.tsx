@@ -5,11 +5,11 @@ import { Modal } from "../../../../shared/components/Modal";
 import { normalizeStatus } from "../../../../shared/status";
 import { AccessBadge } from "../../../access/components";
 import { useResourceAccess } from "../../../access/hooks";
+import { ManageAccessDialog } from "../../../access/sharing/ManageAccessDialog";
 import AddQuestionsToCollection from "../../add-questions";
 import type { Status } from "../../api";
 import { useFetchCollection } from "../../hooks";
 import { buildCollectionCapabilities } from "../access/capabilities";
-import ShareCollection from "../access-management/ShareCollection";
 import { CollectionDetailHeader } from "../components/CollectionDetailHeader";
 import {
   CollectionDetailEmpty,
@@ -96,7 +96,7 @@ function CollectionViewData({ collectionId }: { collectionId: string }) {
 
   return (
     <section className="min-h-180 rounded-lg border border-border bg-surface p-6 text-text shadow-soft">
-      <AccessBadge level={level} />
+      <AccessBadge level={level} resourceType="collection" />
       <CollectionDetailHeader
         title={collection.title}
         canAddQuestions={capabilities.canAddQuestions}
@@ -105,7 +105,7 @@ function CollectionViewData({ collectionId }: { collectionId: string }) {
         status={status}
         isUpdatingStatus={isUpdatingStatus}
         onAddQuestions={() => setShowQuestion((prev) => !prev)}
-        onShareCollection={() => setShowShare(true)}
+        onManageAccess={() => setShowShare(true)}
         onEditDetails={() => setIsEditingCollection(true)}
         onToggleStatus={handleStatusToggle}
       />
@@ -114,10 +114,13 @@ function CollectionViewData({ collectionId }: { collectionId: string }) {
           {statusUpdateError}
         </p>
       )}
-      {showShare && (
-        <Modal setShowModal={setShowShare}>
-          <ShareCollection collection={collection} />
-        </Modal>
+      {showShare && capabilities.canManageAccess && (
+        <ManageAccessDialog
+          resourceId={collectionId}
+          resourceType="collection"
+          title={collection.title}
+          onClose={() => setShowShare(false)}
+        />
       )}
 
       <div className="mt-8 flex flex-col gap-6 xl:flex-row xl:items-center">
@@ -143,11 +146,7 @@ function CollectionViewData({ collectionId }: { collectionId: string }) {
         onCollectionChanged={refresh}
       />
 
-      <CollectionVisibilityFooter
-        status={status}
-        canManageAccess={capabilities.canManageAccess}
-        onManageSharing={() => setShowShare(true)}
-      />
+      <CollectionVisibilityFooter status={status} />
 
       {showQuestion && (
         <Modal setShowModal={(val) => setShowQuestion(val)} variant="default">

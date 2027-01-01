@@ -1,3 +1,4 @@
+import { accessLabels } from "../../../../access/components/accessLevels";
 import type { SharedQuestionTableRow } from "../../api";
 
 export function QuestionAccessLevelCell({
@@ -5,5 +6,5 @@ export function QuestionAccessLevelCell({
 }: {
   row: SharedQuestionTableRow;
 }) {
-  return <span>{row.access_levels?.at(0) || "-"}</span>;
+  return <span>{accessLabels[row.access.effective]}</span>;
 }

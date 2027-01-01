@@ -1,12 +1,13 @@
 """Expose question-list searches with their declared request and response models."""
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Depends, Response
 
-from backend.api.accounts.dependencies import CurrentUser
+from backend.api.accounts.dependencies import CurrentUser, get_current_user_id
 from backend.api.collections.dependencies import CollectionManagerDep
 from backend.api.collections.http_errors import collection_http_errors
 from backend.api.developer.dependencies import DeveloperActorDep, DeveloperReaderDep
 from backend.api.question.dependencies import QuestionTablesDep
+from backend.api.resources.dependencies import begin_access_snapshot
 from backend.question.tables.lists.accessible import (
     AccessibleQuestionRow,
     AccessibleQuestionSearch,
@@ -67,14 +68,18 @@ def search_shared_by_me_questions(
 
 
 @router.post(
-    "/shared-with-me/search", response_model=list[SharedWithMeQuestionTableRow]
+    "/shared-with-me/search",
+    response_model=list[SharedWithMeQuestionTableRow],
+    dependencies=[Depends(get_current_user_id), Depends(begin_access_snapshot)],
 )
 def search_shared_with_me_questions(
+    response: Response,
     actor: DeveloperActorDep,
     tables: QuestionTablesDep,
     params: SharedWithMeQuestionSearch | None = None,
 ) -> list[SharedWithMeQuestionTableRow]:
-    """Search questions directly shared with the signed-in developer."""
+    """Search questions shared individually or through collections."""
+    response.headers["Cache-Control"] = "private, no-store"
     return tables.shared_with_me(actor.id, params)
 
 
