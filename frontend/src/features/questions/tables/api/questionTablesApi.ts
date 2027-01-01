@@ -79,16 +79,20 @@ export default class QuestionTablesApi {
     );
   }
 
-  /** List incoming direct grants. */
-  static searchSharedWithMe(
+  /** List questions shared individually or through collections. */
+  static async searchSharedWithMe(
     token: string,
     params: QuestionTableSearchParams = {},
   ) {
-    return search<SharedQuestionTableRow>(
+    const rows = await search<SharedQuestionTableRow>(
       "/questions/tables/shared-with-me/search",
       token,
       params,
     );
+    if (rows.some((row) => !row.access)) {
+      throw new Error("Couldn’t load your question roles. Try again later.");
+    }
+    return rows;
   }
 
   /** List outgoing direct grants. */

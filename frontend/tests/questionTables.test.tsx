@@ -7,12 +7,21 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { useSearchCollections } from "../src/features/collections/hooks/useSearchCollections";
 import { CollectionGrid } from "../src/features/collections/library/components/CollectionGrid";
 import PublishedCollectionPage from "../src/features/collections/published/PublishedCollectionPage";
-import { QuestionTablesApi } from "../src/features/questions/tables/api";
+import { QuestionBookmarksContext } from "../src/features/questions/bookmarks/questionBookmarksContext";
+import { SharedWithMeView } from "../src/features/questions/library/views/SharedWithMeView";
+import {
+  QuestionTablesApi,
+  type SharedQuestionTableRow,
+} from "../src/features/questions/tables/api";
+import { createSharedByMeQuestionTableColumns } from "../src/features/questions/tables/columnConfig";
+import { QuestionSharedThroughCell } from "../src/features/questions/tables/components/cells";
 import api from "../src/shared/api/client";
 
 const { useAuth } = vi.hoisted(() => ({
   useAuth:
-    vi.fn<() => { user: null | { getIdToken: () => Promise<string> } }>(),
+    vi.fn<
+      () => { user: null | { uid?: string; getIdToken: () => Promise<string> } }
+    >(),
 }));
 vi.mock("../src/features/auth", async () => ({
   ...(await import("../src/features/auth/types")),
@@ -102,6 +111,7 @@ test("an empty public bookmark filter never searches the entire catalog", async 
 });
 
 test.each([
+  ["shared-with-me", QuestionTablesApi.searchSharedWithMe],
   ["bookmarked", QuestionTablesApi.searchBookmarkedQuestions],
   ["accessible", QuestionTablesApi.searchAccessibleQuestions],
 ] as const)(
@@ -165,4 +175,205 @@ test("published items in My collections show the current bookmark state", async 
   });
   expect(button?.getAttribute("aria-pressed")).toBe("false");
   expect(get).toHaveBeenCalledTimes(2);
+});
+
+const editorPath = {
+  id: "structural",
+  title: "Structural Mechanics",
+  level: "edit",
+} as const;
+const viewerPath = { id: "design", title: "Design", level: "view" } as const;
+const beam: SharedQuestionTableRow = {
+  question_id: "beam",
+  title: "Beam Deflection",
+  isAdaptive: false,
+  ai_generated: false,
+  status: "draft",
+  topics: [],
+  question_type: [],
+  available_runtimes: [],
+  created_at: null,
+  updated_at: null,
+  access_levels: ["view"],
+  granted_to_emails: ["quinn@example.test"],
+  granted_by_email: "river@example.test",
+  shared_at: "2026-12-31T12:00:00Z",
+  access: {
+    direct: "view",
+    effective: "edit",
+    source: "collection",
+    paths: [viewerPath, editorPath],
+  },
+};
+
+function renderIncoming() {
+  root.render(
+    <MemoryRouter>
+      <QuestionBookmarksContext.Provider
+        value={{
+          bookmarkedQuestionIds: new Set(),
+          loading: false,
+          pendingQuestionIds: new Set(),
+          toggleBookmark: vi.fn(),
+        }}
+      >
+        <Routes>
+          <Route path="/" element={<SharedWithMeView />} />
+          <Route
+            path="/question_builder/questions/beam/edit"
+            element={<div>Editor opened</div>}
+          />
+        </Routes>
+      </QuestionBookmarksContext.Provider>
+    </MemoryRouter>,
+  );
+}
+
+test("an older response cannot supply the displayed role", async () => {
+  vi.spyOn(api, "post").mockResolvedValue({
+    data: [{ access_levels: ["view"] }],
+  });
+  await expect(QuestionTablesApi.searchSharedWithMe("token")).rejects.toThrow(
+    "Couldn’t load your question roles",
+  );
+});
+
+test("the incoming table shows the winning collection and keeps selection and navigation separate", async () => {
+  useAuth.mockReturnValue({
+    user: { uid: "quinn", getIdToken: async () => "token" },
+  });
+  const post = vi.spyOn(api, "post").mockResolvedValue({ data: [beam] });
+  await act(async () => renderIncoming());
+  expect(host.textContent).toContain("Your role");
+  expect(host.textContent).toContain("Shared through");
+  const cells = host.querySelectorAll("tbody td");
+  expect(cells[cells.length - 2].textContent).toBe("Editor");
+  const summary = host.querySelector("summary")!;
+  expect(summary.textContent).toBe("Structural Mechanics");
+  expect(summary.getAttribute("aria-label")).toContain("Beam Deflection");
+  const checkbox = host.querySelector<HTMLInputElement>(
+    "tbody input[type=checkbox]",
+  )!;
+  await act(async () => checkbox.click());
+  await act(async () => summary.click());
+  expect(host.querySelector("details")?.open).toBe(true);
+  expect(
+    [...host.querySelectorAll("dl > div")].map((row) => row.textContent),
+  ).toEqual([
+    "This questionViewer",
+    "DesignViewer",
+    "Structural MechanicsEditor",
+  ]);
+  expect(checkbox.checked).toBe(true);
+  expect(host.textContent).not.toContain("Editor opened");
+  expect(post).toHaveBeenCalledTimes(1);
+  await act(async () =>
+    host.querySelector<HTMLButtonElement>("tbody button")!.click(),
+  );
+  expect(host.textContent).toBe("Editor opened");
+});
+
+test("only collections providing the displayed role count, and the question wins a tie", async () => {
+  const paths = [
+    viewerPath,
+    editorPath,
+    { ...editorPath, id: "statics", title: "Statics" },
+  ];
+  const row = { ...beam, access: { ...beam.access, direct: null, paths } };
+  await act(async () => root.render(<QuestionSharedThroughCell row={row} />));
+  expect(host.querySelector("summary")?.textContent).toBe("2 collections");
+  expect(host.querySelector("summary")?.getAttribute("aria-label")).toBe(
+    "2 collections give you Editor access to Beam Deflection",
+  );
+  expect(host.querySelectorAll("dt")).toHaveLength(3);
+  expect(host.textContent).not.toContain("This question");
+  await act(async () =>
+    root.render(
+      <QuestionSharedThroughCell
+        row={{
+          ...row,
+          access: { ...row.access, direct: "edit", source: "direct" },
+        }}
+      />,
+    ),
+  );
+  expect(host.querySelector("summary")?.textContent).toBe("This question");
+  expect(host.querySelectorAll("dt")).toHaveLength(4);
+});
+
+test("saved visibility, collection-only metadata, paging and account changes", async () => {
+  localStorage.setItem(
+    "shared-with-me-question-table-settings",
+    JSON.stringify({
+      version: 0,
+      state: {
+        columnVisibility: {
+          access_levels: false,
+          granted_by_email: true,
+          granted_to_emails: true,
+          shared_at: true,
+        },
+      },
+    }),
+  );
+  const inherited = {
+    ...beam,
+    access_levels: [],
+    granted_by_email: null,
+    granted_to_emails: [],
+    shared_at: null,
+    access: { ...beam.access, direct: null, paths: [editorPath] },
+  };
+  useAuth.mockReturnValue({
+    user: { uid: "quinn", getIdToken: async () => "first" },
+  });
+  const post = vi
+    .spyOn(api, "post")
+    .mockResolvedValueOnce({
+      data: Array.from({ length: 6 }, (_, i) => ({
+        ...inherited,
+        question_id: String(i),
+      })),
+    })
+    .mockResolvedValueOnce({ data: [inherited] })
+    .mockImplementationOnce(() => new Promise(() => {}));
+  await act(async () => renderIncoming());
+  expect(host.textContent).not.toContain("Your role");
+  expect(host.textContent).toContain("Shared through");
+  expect(host.querySelector("summary")).toBeNull();
+  expect(
+    [...host.querySelectorAll("tbody tr:first-child td")]
+      .slice(-4)
+      .map((cell) => cell.textContent),
+  ).toEqual(["Structural Mechanics", "-", "-", "-"]);
+  const next = [...host.querySelectorAll("button")].find(
+    (button) => button.textContent === "Next",
+  )!;
+  await act(async () => next.click());
+  expect(post).toHaveBeenCalledTimes(2);
+  expect(post).toHaveBeenLastCalledWith(
+    "/questions/tables/shared-with-me/search",
+    expect.objectContaining({ offset: 5, limit: 6 }),
+    { headers: { Authorization: "Bearer first" } },
+  );
+  expect(host.textContent).toContain("Structural Mechanics");
+  useAuth.mockReturnValue({
+    user: { uid: "river", getIdToken: async () => "second" },
+  });
+  await act(async () => renderIncoming());
+  expect(host.textContent).not.toContain("Structural Mechanics");
+  expect(host.textContent).not.toContain("Beam Deflection");
+  expect(post).toHaveBeenLastCalledWith(
+    "/questions/tables/shared-with-me/search",
+    expect.objectContaining({ offset: 0 }),
+    { headers: { Authorization: "Bearer second" } },
+  );
+});
+
+test("outgoing columns describe individually assigned roles", () => {
+  expect(
+    createSharedByMeQuestionTableColumns()
+      .slice(-4)
+      .map((column) => column.label),
+  ).toEqual(["Assigned roles", "Shared with", "Shared by", "Shared on"]);
 });

@@ -56,7 +56,7 @@ export function accessFailure(error: unknown, change?: AccessChange) {
       reason: "duplicate",
       message:
         change.payload.resource_ids.length > 1
-          ? "No changes saved. At least one person already has direct access to a selected question. Adjust the people or questions and try again."
+          ? "No changes saved. Someone already has a role on one of the selected questions. Adjust the people or questions and try again."
           : "No changes saved. Someone already has a role in this collection. Use their role menu below to change it.",
     };
   }

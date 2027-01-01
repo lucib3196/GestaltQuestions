@@ -13,25 +13,25 @@ import type {
 const sharedByMeQuestionColumnRegistry = {
   access_levels: {
     key: "access_levels",
-    label: "Access",
+    label: "Assigned roles",
     render: (row) => <QuestionAccessLevelsCell row={row} />,
     defaultVisible: true,
   },
   granted_to_emails: {
     key: "granted_to_emails",
-    label: "Members",
+    label: "Shared with",
     render: (row) => <QuestionGrantedToEmailsCell row={row} />,
     defaultVisible: true,
   },
   granted_by_email: {
     key: "granted_by_email",
-    label: "Shared By",
+    label: "Shared by",
     render: (row) => <QuestionGrantedByCell row={row} />,
     defaultVisible: false,
   },
   shared_at: {
     key: "shared_at",
-    label: "Shared",
+    label: "Shared on",
     render: (row) => <QuestionSharedAtCell row={row} />,
   },
 } satisfies Record<string, QuestionTableColumn<SharedByMeQuestionTableSchema>>;

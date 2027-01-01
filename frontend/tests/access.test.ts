@@ -320,8 +320,8 @@ test("a conflicting share is one rejected transaction with distinct recovery ins
     auth,
   );
   expect(patch).not.toHaveBeenCalled();
-  expect(accessFailure(conflict, invite).message).toContain(
-    "Adjust the people or questions",
+  expect(accessFailure(conflict, invite).message).toBe(
+    "No changes saved. Someone already has a role on one of the selected questions. Adjust the people or questions and try again.",
   );
   expect(
     accessFailure(conflict, {
