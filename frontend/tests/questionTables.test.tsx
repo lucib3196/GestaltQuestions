@@ -206,7 +206,7 @@ const beam: SharedQuestionTableRow = {
   },
 };
 
-function renderIncoming() {
+function renderIncoming(toggleBookmark = vi.fn()) {
   root.render(
     <MemoryRouter>
       <QuestionBookmarksContext.Provider
@@ -214,7 +214,7 @@ function renderIncoming() {
           bookmarkedQuestionIds: new Set(),
           loading: false,
           pendingQuestionIds: new Set(),
-          toggleBookmark: vi.fn(),
+          toggleBookmark,
         }}
       >
         <Routes>
@@ -376,4 +376,184 @@ test("outgoing columns describe individually assigned roles", () => {
       .slice(-4)
       .map((column) => column.label),
   ).toEqual(["Assigned roles", "Shared with", "Shared by", "Shared on"]);
+});
+
+test.each([
+  ["sharedByMe", "shared-by-me"],
+  ["sharedWithMe", "shared-with-me"],
+] as const)(
+  "workspace %s loads each collection once and only labels incoming roles",
+  async (view, direction) => {
+    useAuth.mockReturnValue({ user: { getIdToken: async () => "token" } });
+    const grant = {
+      resource_id: "statics",
+      resource_type: "collection",
+      access_level: "edit",
+    };
+    const get = vi
+      .spyOn(api, "get")
+      .mockResolvedValueOnce({
+        data:
+          view === "sharedByMe"
+            ? [grant, { ...grant, access_level: "view" }]
+            : [grant],
+      })
+      .mockResolvedValueOnce({
+        data: {
+          id: "statics",
+          title: "Statics",
+          status: "draft",
+          question_ids: [],
+          description: null,
+        },
+      });
+    await act(async () =>
+      root.render(
+        <MemoryRouter>
+          <Routes>
+            <Route
+              path="/"
+              element={
+                <CollectionGrid
+                  activeView={view}
+                  refreshKey={0}
+                  workspace={{ title: "", limit: 4, update: vi.fn() }}
+                />
+              }
+            />
+            <Route
+              path="/question_builder/collections/statics"
+              element={<div>Opened Statics</div>}
+            />
+          </Routes>
+        </MemoryRouter>,
+      ),
+    );
+    expect(get).toHaveBeenNthCalledWith(
+      1,
+      `/resource-access/${direction}`,
+      expect.objectContaining({ params: { resource_type: "collection" } }),
+    );
+    expect(get).toHaveBeenCalledTimes(2);
+    expect(host.querySelectorAll("article")).toHaveLength(1);
+    const card = host.querySelector("article")!;
+    expect(card.textContent).toContain("0 questions");
+    expect(card.textContent?.match(/Draft/g)).toHaveLength(1);
+    expect(card.textContent?.includes("Editor")).toBe(view === "sharedWithMe");
+    expect(card.textContent).not.toContain("Viewer");
+    await act(async () => card.querySelector("button")!.click());
+    expect(host.textContent).toBe("Opened Statics");
+  },
+);
+
+test("compact sharing, selection, bookmark and navigation remain independent across resize", async () => {
+  const listeners = new Set<() => void>();
+  let matches = true;
+  vi.stubGlobal("matchMedia", () => ({
+    matches,
+    addEventListener: (_: string, listener: () => void) =>
+      listeners.add(listener),
+    removeEventListener: (_: string, listener: () => void) =>
+      listeners.delete(listener),
+  }));
+  useAuth.mockReturnValue({
+    user: { uid: "reader", getIdToken: async () => "token" },
+  });
+  const post = vi.spyOn(api, "post").mockResolvedValue({ data: [beam] });
+  const toggle = vi.fn().mockResolvedValue(undefined);
+  await act(async () => renderIncoming(toggle));
+  const key = "shared-with-me-question-table-settings";
+  const before = localStorage.getItem(key);
+  const click = async (selector: string) =>
+    act(async () => host.querySelector<HTMLElement>(selector)!.click());
+  await click("li input");
+  await click("li summary");
+  expect(host.querySelector("li details")?.open).toBe(true);
+  await click('li button[aria-label="Bookmark Beam Deflection"]');
+  expect(toggle).toHaveBeenCalledExactlyOnceWith("beam");
+  expect(host.textContent).toContain("1 selected");
+  expect(host.textContent).not.toContain("Manage access");
+  expect(host.textContent).not.toContain("Editor opened");
+  await act(async () => {
+    matches = false;
+    listeners.forEach((listener) => listener());
+  });
+  expect(host.querySelector<HTMLInputElement>("tbody input")?.checked).toBe(
+    true,
+  );
+  expect(localStorage.getItem(key)).toBe(before);
+  await act(async () => {
+    matches = true;
+    listeners.forEach((listener) => listener());
+  });
+  expect(post).toHaveBeenCalledTimes(1);
+  await click("li button");
+  expect(host.textContent).toBe("Editor opened");
+});
+
+test("a delayed incoming request shows loading, then an error with retry and a distinct empty state", async () => {
+  useAuth.mockReturnValue({
+    user: { uid: "reader", getIdToken: async () => "token" },
+  });
+  let rejectRequest!: (error: Error) => void;
+  vi.spyOn(api, "post")
+    .mockImplementationOnce(
+      () =>
+        new Promise((_, reject) => {
+          rejectRequest = reject;
+        }),
+    )
+    .mockResolvedValueOnce({ data: [] });
+  await act(async () => renderIncoming());
+  expect(host.textContent).toContain("Loading questions");
+  expect(host.textContent).not.toContain("No questions");
+  await act(async () => rejectRequest(new Error("Offline")));
+  expect(host.querySelector('[role="alert"]')?.textContent).toContain(
+    "Offline",
+  );
+  await act(async () =>
+    host.querySelector<HTMLButtonElement>('[role="alert"] button')!.click(),
+  );
+  expect(host.textContent).toContain(
+    "No questions have been shared with you yet",
+  );
+});
+
+test("a hidden column's saved filter can be cleared without losing search or visibility", async () => {
+  const key = "shared-with-me-question-table-settings";
+  localStorage.setItem(
+    key,
+    JSON.stringify({
+      version: 0,
+      state: {
+        columnVisibility: { status: false },
+        columnFilters: { status: "draft" },
+        search: "beam",
+        rowsPerPage: 3,
+      },
+    }),
+  );
+  useAuth.mockReturnValue({
+    user: { uid: "reader", getIdToken: async () => "token" },
+  });
+  const post = vi.spyOn(api, "post").mockResolvedValue({ data: [beam] });
+  await act(async () => renderIncoming());
+  expect(host.querySelector("thead")?.textContent).not.toContain("Status");
+  expect(host.textContent).toContain("Status · draft");
+  const clear = [...host.querySelectorAll("button")].find(
+    (button) => button.textContent === "Clear filters",
+  )!;
+  await act(async () => clear.click());
+  expect(post).toHaveBeenLastCalledWith(
+    "/questions/tables/shared-with-me/search",
+    expect.objectContaining({
+      status: null,
+      search: "beam",
+      offset: 0,
+      limit: 4,
+    }),
+    expect.anything(),
+  );
+  expect(host.querySelector("thead")?.textContent).not.toContain("Status");
+  expect(host.textContent).not.toContain("Clear filters");
 });

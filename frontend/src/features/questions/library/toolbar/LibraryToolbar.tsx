@@ -49,7 +49,6 @@ export function LibraryToolbar<S extends AnyTableSchema>({
 
     return () => {
       document.removeEventListener("click", dismiss);
-
     };
   }, [panel]);
 
@@ -172,7 +171,12 @@ export function LibraryToolbar<S extends AnyTableSchema>({
               <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,11rem),1fr))] gap-x-4">
                 {columns.map((c) => {
                   const key = String(c.key);
-                  if (narrow && !wideTable && (key === "select" || key === "title")) return null;
+                  if (
+                    narrow &&
+                    !wideTable &&
+                    (key === "select" || key === "title")
+                  )
+                    return null;
                   return (
                     <label
                       key={key}

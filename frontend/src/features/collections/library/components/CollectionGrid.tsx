@@ -269,7 +269,10 @@ export function CollectionGrid({
           )}
         </div>
       ) : collections.length === 0 && hasSearch ? (
-        <div role="status" className="flex min-h-72 flex-wrap items-center justify-center rounded-md border border-dashed border-border bg-surface px-6 text-center text-sm font-medium text-text-muted">
+        <div
+          role="status"
+          className="flex min-h-72 flex-wrap items-center justify-center rounded-md border border-dashed border-border bg-surface px-6 text-center text-sm font-medium text-text-muted"
+        >
           No collections match your search.
           {workspace && (
             <button

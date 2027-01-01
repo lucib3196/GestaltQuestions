@@ -56,7 +56,7 @@ export function LibraryResults<S extends QuestionTableBaseSchema>({
   const search = useTableBaseContext((s) => s.search);
   const filters = useTableBaseContext((s) => s.columnFilters);
   const page = useTableBaseContext((s) => s.page);
-  const clearSearch = useTableBaseContext(s=>s.setSearch);
+  const clearSearch = useTableBaseContext((s) => s.setSearch);
   const retry = useTableBaseContext((s) => s.refreshRows);
   const columns = libraryColumns(columnDefs, view);
   const visible = getVisibleColumns(columns, visibility);
@@ -118,8 +118,14 @@ export function LibraryResults<S extends QuestionTableBaseSchema>({
             : filtered
               ? "No matching questions."
               : messages[view]}
-          {page===0 && search.trim() && (
-            <button type="button" className="ml-2 text-accent underline" onClick={()=>clearSearch("")}>Clear search</button>
+          {page === 0 && search.trim() && (
+            <button
+              type="button"
+              className="ml-2 text-accent underline"
+              onClick={() => clearSearch("")}
+            >
+              Clear search
+            </button>
           )}
         </p>
       );
