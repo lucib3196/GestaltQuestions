@@ -1,4 +1,5 @@
 import { ChevronRight } from "lucide-react";
+import type { ReactNode } from "react";
 
 import { UserAvatar } from "../../../shared/components/User";
 import { AccessBadge, ShareLevelPicker } from "../../access/components";
@@ -10,6 +11,7 @@ import { getQuestionAccessSource, hasAccessDetails } from "./questionAccess";
 type QuestionAccessRowProps = {
   person: QuestionCollaboratorRead;
   disabled: boolean;
+  reviewPanel?: ReactNode;
   onReview: (
     person: QuestionCollaboratorRead,
     level: ShareableAccessLevel | null,
@@ -20,12 +22,13 @@ export function QuestionAccessRow({
   person,
   disabled,
   onReview,
+  reviewPanel,
 }: QuestionAccessRowProps) {
   const name = person.name.trim() || "Unnamed collaborator";
   const source = getQuestionAccessSource(person);
 
   return (
-    <li className="space-y-3 py-4">
+    <li data-user-id={person.user_id} className="space-y-3 py-4">
       <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-start gap-3 sm:grid-cols-[minmax(0,1fr)_9rem_10rem] sm:items-center">
         <div className="flex min-w-0 items-start gap-3">
           <UserAvatar
@@ -94,6 +97,7 @@ export function QuestionAccessRow({
           </dl>
         </details>
       )}
+      {reviewPanel}
     </li>
   );
 }

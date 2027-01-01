@@ -3,6 +3,7 @@ import { Lock } from "lucide-react";
 import { useState } from "react";
 
 import { useAuth } from "../../auth";
+import { QuestionSharingDialog } from "../../questions/access/QuestionSharingDialog";
 import { UserLookupProvider } from "../../users/instance/UserLookupProvider";
 import { AccessHeader } from "../components";
 import { useResourceGrants, useShareResources } from "../hooks";
@@ -23,7 +24,20 @@ type ManageAccessDialogProps = DialogActions & {
   title: string;
 };
 
-export function ManageAccessDialog({
+export function ManageAccessDialog(props: ManageAccessDialogProps) {
+  const { user, userData } = useAuth();
+  if (props.resourceType === "question") {
+    return (
+      <QuestionSharingDialog
+        key={`${user?.uid}:${userData?.id}:${props.resourceId}`}
+        {...props}
+      />
+    );
+  }
+  return <CollectionSharingDialog {...props} />;
+}
+
+function CollectionSharingDialog({
   resourceId,
   resourceType,
   title,

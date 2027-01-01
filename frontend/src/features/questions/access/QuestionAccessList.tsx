@@ -1,4 +1,5 @@
 import { Info } from "lucide-react";
+import type { ReactNode } from "react";
 
 import { UserAvatar } from "../../../shared/components/User";
 import { AccessBadge } from "../../access/components";
@@ -11,6 +12,8 @@ type QuestionAccessListProps = {
   owner: UserRead;
   breakdown: QuestionAccessRead;
   disabled: boolean;
+  reviewPanel?: ReactNode;
+  reviewUserId?: string;
   onReview: (
     person: QuestionCollaboratorRead,
     level: ShareableAccessLevel | null,
@@ -22,6 +25,8 @@ export function QuestionAccessList({
   breakdown,
   disabled,
   onReview,
+  reviewPanel,
+  reviewUserId,
 }: QuestionAccessListProps) {
   const count = breakdown.people.length + 1;
   const ownerName =
@@ -31,7 +36,7 @@ export function QuestionAccessList({
 
   return (
     <section aria-label="People with access">
-      <h3 className="flex items-center gap-2 font-semibold">
+      <h3 tabIndex={-1} className="flex items-center gap-2 font-semibold">
         People with access
         <span className="rounded-full border border-border-strong bg-surface-secondary px-2.5 py-0.5 text-xs">
           <span aria-hidden="true">{count}</span>
@@ -72,6 +77,9 @@ export function QuestionAccessList({
             person={person}
             disabled={disabled}
             onReview={onReview}
+            reviewPanel={
+              reviewUserId === person.user_id ? reviewPanel : undefined
+            }
           />
         ))}
       </ul>
