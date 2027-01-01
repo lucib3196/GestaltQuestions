@@ -10,12 +10,13 @@ export function useQuestionExecution(
   adaptive = true,
   sourceRevision = 0,
 ) {
+  const revision = useQuestionInstance((s) => s.runRevision);
   const { language, ...options } = useRuntimeOptions(
     source,
     adaptive,
     sourceRevision,
+    revision,
   );
-  const revision = useQuestionInstance((s) => s.runRevision);
   const startRun = useQuestionInstance((s) => s.startRun);
   const commitRun = useQuestionInstance((s) => s.commitRun);
   const failRun = useQuestionInstance((s) => s.failRun);

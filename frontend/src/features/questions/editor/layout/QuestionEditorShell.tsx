@@ -40,6 +40,8 @@ export function QuestionEditorShell({ qid }: QuestionEditorShellProps) {
       />
       <QuestionEditorCollections qid={qid} />
       <QuestionEditorViewControls
+        qid={qid}
+        adaptive={metadata?.isAdaptive === true}
         execution={execution}
         visiblePanes={panesToRender}
       />

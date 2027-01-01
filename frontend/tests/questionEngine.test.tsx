@@ -369,6 +369,8 @@ function Toolbar() {
   const execution = useEditorQuestionController("draft");
   return (
     <QuestionEditorViewControls
+      qid="draft"
+      adaptive
       execution={execution}
       visiblePanes={["livePreview"]}
     />
@@ -413,12 +415,6 @@ test("previewing a generator and making it default preserves the variant", async
   get.mockResolvedValueOnce({ data: records });
   await renderToolbar("edit");
   expect(runtimeButton("JavaScript").getAttribute("aria-pressed")).toBe("true");
-  await act(async () =>
-    host
-      .querySelector<HTMLButtonElement>('[aria-label="Runtime details"]')!
-      .click(),
-  );
-  expect(host.textContent).toContain("server.js");
   await act(async () => runtimeButton("Python").click());
   expect(runtimeButton("Python").getAttribute("aria-pressed")).toBe("true");
   expect(runtimeButton("JavaScript").textContent).toContain("Default");
@@ -455,7 +451,7 @@ test("viewers can preview another language without edit controls", async () => {
   await act(async () => runtimeButton("JavaScript").click());
   expect(runtimeButton("JavaScript").getAttribute("aria-pressed")).toBe("true");
   expect(host.textContent).not.toContain("Make JavaScript default");
-  expect(host.querySelector('[aria-label="Runtime details"]')).toBeNull();
+  expect(host.querySelector('[aria-label="Runtime settings"]')).toBeNull();
   expect(put).not.toHaveBeenCalled();
 });
 
@@ -480,4 +476,182 @@ test("configuration and reset target a single encoded question and language", as
     undefined,
     { headers },
   );
+});
+
+async function openSettings(records: unknown[]) {
+  get.mockImplementation(async (url: string) => ({
+    data: url.endsWith("/filedata")
+      ? ["custom.py", "server.py", "server.js"].map((filename) => ({
+          filename,
+          content: "",
+        }))
+      : records,
+  }));
+  await renderToolbar("edit");
+  await act(async () =>
+    host
+      .querySelector<HTMLButtonElement>('[aria-label="Runtime settings"]')!
+      .click(),
+  );
+  expect(get).toHaveBeenCalledWith(
+    "/questions/draft/runtimes/",
+    expect.objectContaining({ params: { include_disabled: true } }),
+  );
+  return globalThis.document.querySelector<HTMLElement>('[role="dialog"]')!;
+}
+
+function clickInDialog(dialog: HTMLElement, text: string) {
+  const button = Array.from(dialog.querySelectorAll("button")).find(
+    (b) => b.textContent === text,
+  )!;
+  return act(async () => button.click());
+}
+
+async function selectOption(select: HTMLSelectElement, value: string) {
+  await act(async () => {
+    select.value = value;
+    select.dispatchEvent(new globalThis.Event("change", { bubbles: true }));
+  });
+}
+
+test("settings change the default without relabelling the current variant", async () => {
+  const records = [
+    {
+      language: "python",
+      enabled: true,
+      is_default: true,
+      entry: "server.py",
+      func_name: "generate",
+      source: "inferred",
+    },
+    {
+      language: "javascript",
+      enabled: true,
+      is_default: false,
+      entry: "server.js",
+      func_name: "generate",
+      source: "inferred",
+    },
+  ];
+  const dialog = await openSettings(records);
+  await selectOption(dialog.querySelector("select")!, "javascript");
+  put.mockResolvedValueOnce({
+    data: records.map((row) => ({ ...row, is_default: !row.is_default })),
+  });
+  await clickInDialog(dialog, "Apply");
+  expect(put.mock.lastCall?.[0]).toBe(
+    "/questions/draft/runtimes/javascript/default",
+  );
+  expect(runtimeButton("Python").getAttribute("aria-pressed")).toBe("true");
+  expect(runtimeButton("JavaScript").textContent).toContain("Default");
+  expect(post).toHaveBeenCalledTimes(1);
+});
+
+test("create a custom generator from an empty configuration and retain failed edits", async () => {
+  const dialog = await openSettings([]);
+  await clickInDialog(dialog, "Python");
+  const entry = dialog.querySelectorAll("select")[1];
+  expect(Array.from(entry.options).map((o) => o.value)).toEqual([
+    "",
+    "custom.py",
+    "server.py",
+  ]);
+  await selectOption(entry, "custom.py");
+  const confirm = vi.spyOn(globalThis, "confirm").mockReturnValue(false);
+  await clickInDialog(dialog, "JavaScript");
+  expect(confirm).toHaveBeenCalled();
+  put.mockRejectedValueOnce(new Error("Invalid generator"));
+  await clickInDialog(dialog, "Save Python settings");
+  expect(dialog.textContent).toContain("Invalid generator");
+  expect(entry.value).toBe("custom.py");
+  expect(put).toHaveBeenCalledWith(
+    "/questions/draft/runtimes/python",
+    {
+      entry: "custom.py",
+      func_name: "generate",
+      enabled: true,
+      is_default: false,
+    },
+    expect.anything(),
+  );
+  put.mockResolvedValueOnce({
+    data: [
+      {
+        language: "python",
+        enabled: true,
+        is_default: true,
+        entry: "custom.py",
+        func_name: "generate",
+        source: "manual",
+      },
+    ],
+  });
+  await clickInDialog(dialog, "Save Python settings");
+  expect(dialog.textContent).toContain("Custom configuration");
+  expect(post).toHaveBeenCalledTimes(2);
+});
+
+test("disabled manual definitions can be reset to automatic discovery", async () => {
+  const dialog = await openSettings([
+    {
+      language: "javascript",
+      enabled: false,
+      is_default: false,
+      entry: "server.js",
+      func_name: "build",
+      source: "manual",
+    },
+  ]);
+  expect(
+    dialog.querySelector<HTMLInputElement>('input[type="checkbox"]')?.checked,
+  ).toBe(false);
+  vi.spyOn(globalThis, "confirm").mockReturnValue(true);
+  post.mockResolvedValueOnce({
+    data: [
+      {
+        language: "javascript",
+        enabled: true,
+        is_default: true,
+        entry: "server.js",
+        func_name: "generate",
+        source: "inferred",
+      },
+    ],
+  });
+  await clickInDialog(dialog, "Restore automatic settings");
+  expect(post.mock.calls[1][0]).toBe(
+    "/questions/draft/runtimes/javascript/reset",
+  );
+  expect(dialog.textContent).toContain("Automatically detected");
+});
+
+test("disabling the default submits one language without a default flag", async () => {
+  const python = {
+    language: "python",
+    enabled: true,
+    is_default: true,
+    entry: "server.py",
+    func_name: "generate",
+    source: "inferred",
+  };
+  const dialog = await openSettings([python]);
+  await act(async () =>
+    dialog.querySelector<HTMLInputElement>('input[type="checkbox"]')!.click(),
+  );
+  expect(dialog.querySelector("select")!.disabled).toBe(true);
+  put.mockResolvedValueOnce({
+    data: [{ ...python, enabled: false, is_default: false, source: "manual" }],
+  });
+  await clickInDialog(dialog, "Save Python settings");
+  expect(put).toHaveBeenCalledExactlyOnceWith(
+    "/questions/draft/runtimes/python",
+    {
+      entry: "server.py",
+      func_name: "generate",
+      enabled: false,
+      is_default: false,
+    },
+    expect.anything(),
+  );
+  expect(dialog.textContent).toContain("No enabled runtimes");
 });

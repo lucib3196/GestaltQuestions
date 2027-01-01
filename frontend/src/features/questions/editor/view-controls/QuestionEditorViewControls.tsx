@@ -1,10 +1,7 @@
-import { SlidersHorizontal } from "lucide-react";
-import { useState } from "react";
-
 import { RuntimeToggle } from "../../engine";
 import { useQuestionAccess } from "../access/context";
 import type { useEditorQuestionController } from "../controllers/useEditorQuestionController";
-import { RuntimePreviewStatus } from "../runtime/RuntimePreviewStatus";
+import { RuntimePreviewStatus, RuntimeSettingsAction } from "../runtime";
 import { useQuestionEditorContext } from "../store/context";
 import type { QuestionEditorPane } from "../store/types";
 import { ActivePanesToggle } from "./ActivePanesToggle";
@@ -12,11 +9,15 @@ import { LayoutToggle } from "./LayoutToggle";
 import { getAvailableQuestionEditorPanes } from "./questionEditorPaneAccess";
 
 type QuestionEditorViewControlsProps = {
+  qid: string;
+  adaptive: boolean;
   execution: ReturnType<typeof useEditorQuestionController>;
   visiblePanes: QuestionEditorPane[];
 };
 
 export function QuestionEditorViewControls({
+  qid,
+  adaptive,
   execution,
   visiblePanes,
 }: QuestionEditorViewControlsProps) {
@@ -34,9 +35,9 @@ export function QuestionEditorViewControls({
     defaultError,
     makeDefault,
   } = execution;
-  const [showDetails, setShowDetails] = useState<boolean | null>(null);
-  const editableRuntime = capabilities.canEdit ? activeRuntime : null;
-  const expanded = showDetails ?? !isUsingDefault;
+  const refreshSource = useQuestionEditorContext((s) => s.refreshSource);
+  const canConfigure = adaptive && capabilities.canEdit;
+  const editableRuntime = canConfigure ? activeRuntime : null;
 
   const availablePanes = getAvailableQuestionEditorPanes(capabilities);
 
@@ -46,26 +47,19 @@ export function QuestionEditorViewControls({
         {availablePanes.length > 1 && (
           <LayoutToggle value={layoutMode} onChange={setLayoutMode} />
         )}
-        {toggle.options.length > 0 && (
+        {(toggle.options.length > 0 || canConfigure) && (
           <div className="flex items-center gap-1.5">
-            <RuntimeToggle
-              {...toggle}
-              onChange={(next) => {
-                setShowDetails(null);
-                toggle.onChange(next);
-              }}
-            />
-            {editableRuntime && (
-              <button
-                type="button"
-                aria-label="Runtime details"
-                title="Runtime details"
-                aria-expanded={expanded}
-                onClick={() => setShowDetails(!expanded)}
-                className="rounded-md p-2 text-text-muted hover:bg-surface-muted hover:text-text"
-              >
-                <SlidersHorizontal aria-hidden="true" className="size-4" />
-              </button>
+            <RuntimeToggle {...toggle} />
+            {canConfigure && (
+              <RuntimeSettingsAction
+                qid={qid}
+                activeLanguage={toggle.value}
+                disabled={savingDefault}
+                onUpdated={(records, refresh) => {
+                  execution.applyRuntimes(records, !refresh);
+                  if (refresh) refreshSource();
+                }}
+              />
             )}
           </div>
         )}
@@ -75,12 +69,11 @@ export function QuestionEditorViewControls({
           onTogglePane={layoutMode === "single" ? showSinglePane : togglePane}
         />
       </section>
-      {editableRuntime && expanded && (
+      {editableRuntime && !isUsingDefault && (
         <RuntimePreviewStatus
           runtime={editableRuntime}
           saving={savingDefault}
           onMakeDefault={() => {
-            setShowDetails(null);
             void makeDefault();
           }}
         />
