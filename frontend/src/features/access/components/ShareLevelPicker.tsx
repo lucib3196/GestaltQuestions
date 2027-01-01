@@ -31,6 +31,7 @@ type ShareLevelPickerProps = {
   onChange: (level: ShareableAccessLevel) => void;
   onRemove?: () => void;
   removeLabel?: string;
+  variant?: "default" | "ghost";
   disabled: boolean;
 };
 
@@ -42,13 +43,19 @@ export function ShareLevelPicker({
   onRemove,
   removeLabel = "Remove direct access",
   disabled,
+  variant = "default",
 }: ShareLevelPickerProps) {
   return (
     <Menu>
       <MenuButton
         disabled={disabled}
         aria-label={`${label}: ${accessLabels[value]}`}
-        className="group inline-flex h-10 min-w-32 items-center justify-between gap-2 rounded-md border border-text-soft/60 px-3 text-sm font-semibold text-text hover:bg-surface-secondary focus-visible:outline-2 focus-visible:outline-accent data-open:ring-2 data-open:ring-accent disabled:opacity-60"
+        className={clsx(
+          "group inline-flex h-10 items-center justify-between gap-2 rounded-md px-3 text-sm font-semibold text-text hover:bg-surface-secondary focus-visible:outline-2 focus-visible:outline-accent data-open:ring-2 data-open:ring-accent disabled:opacity-60",
+          variant === "default"
+            ? "min-w-32 border border-text-soft/60"
+            : "shrink-0",
+        )}
       >
         {accessLabels[value]}
         <ChevronDown

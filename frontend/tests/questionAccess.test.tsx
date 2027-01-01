@@ -99,15 +99,15 @@ async function show(data = breakdown) {
 }
 
 test("uses the collection providing the effective role", () => {
-  expect(getQuestionAccessSource(person)).toBe("Through Structural Mechanics");
+  expect(getQuestionAccessSource(person)).toBe(
+    "Can edit through Structural Mechanics",
+  );
 });
 
 test("respects the server's question source for direct-only and tied roles", () => {
   const direct = { ...person, source: "direct", direct: "edit" } as const;
-  expect(getQuestionAccessSource({ ...direct, paths: [] })).toBe(
-    "This question",
-  );
-  expect(getQuestionAccessSource(direct)).toBe("This question");
+  expect(getQuestionAccessSource({ ...direct, paths: [] })).toBeNull();
+  expect(getQuestionAccessSource(direct)).toBeNull();
 });
 
 test("keeps a weaker visible path separate from the private explanation", async () => {
@@ -145,18 +145,18 @@ test("collection-only collaborators count as people and have no picker", async (
   });
   expect(host.textContent).toContain("2 people shown");
   expect(host.textContent).toContain("Unnamed collaborator");
-  expect(host.textContent).toContain("Collection only");
+  expect(host.textContent).toContain("Through Structural Mechanics");
   expect(host.querySelector("button")).toBeNull();
   expect(host.querySelector("details")?.textContent).not.toContain(
     "This question",
   );
 });
 
-test("shows Editor alongside the saved Viewer role and discloses every path", async () => {
+test("explains editing alongside the saved Viewer role and discloses every path", async () => {
   await show();
-  expect(host.querySelector('[aria-label^="Editor:"]')).toBeTruthy();
+  expect(host.textContent).toContain("Can edit through Structural Mechanics");
   expect(host.querySelector("button")?.getAttribute("aria-label")).toBe(
-    "Role granted here for Quinn: Viewer",
+    "Question role for Quinn: Viewer",
   );
   host.querySelector("summary")!.click();
   expect(host.querySelector("details")?.open).toBe(true);
@@ -171,7 +171,7 @@ test("shows Editor alongside the saved Viewer role and discloses every path", as
 
 test.each([
   ["Editor", "edit"],
-  ["Remove question permission", null],
+  ["Remove permission", null],
 ])(
   "requests review for %s without changing the saved role",
   async (label, level) => {
@@ -243,3 +243,17 @@ test.each([
     });
   },
 );
+
+test("a question-only role appears once with no redundant source or headers", async () => {
+  await show({
+    ...breakdown,
+    people: [{ ...person, direct: "edit", source: "direct", paths: [] }],
+  });
+  expect(host.textContent?.match(/Editor/g)).toHaveLength(1);
+  expect(host.textContent).not.toMatch(
+    /Role granted here|What they can do|This question/,
+  );
+  expect(host.querySelector("button")?.classList.contains("border")).toBe(
+    false,
+  );
+});

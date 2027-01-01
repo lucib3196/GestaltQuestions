@@ -137,7 +137,7 @@ afterEach(async () => {
 });
 
 test("explains each server outcome and protects restricted titles", () => {
-  expect(getQuestionShareOutcome("Quinn", preview)?.explanation).toContain(
+  expect(getQuestionShareOutcome("Quinn", preview)?.summary).toContain(
     "Statics",
   );
   expect(
@@ -145,26 +145,29 @@ test("explains each server outcome and protects restricted titles", () => {
       ...preview,
       source_restricted: true,
       remaining: [{ ...path, level: "view" }],
-    })?.explanation,
-  ).toBe("They can edit this question through a private collection.");
+    })?.summary,
+  ).toBe("Quinn can still edit through a private collection.");
   expect(
     getQuestionShareOutcome("Quinn", {
       ...preview,
+      direct: "full",
       before: "full",
+      before_source: "direct",
+      proposed_direct: "view",
       outcome: "reduced",
     })?.summary,
-  ).toContain("Full access to Editor");
+  ).toContain("can still edit through Statics");
   expect(
     getQuestionShareOutcome("Quinn", {
       ...update,
       before: "view",
       outcome: "increased",
     })?.summary,
-  ).toContain("Viewer to Editor");
+  ).toContain("able to edit and publish");
   const lost = { ...preview, after: null, after_source: null };
   expect(
-    getQuestionShareOutcome("Quinn", { ...lost, outcome: "none" })?.summary,
-  ).toContain("lose access");
+    getQuestionShareOutcome("Quinn", { ...lost, outcome: "none" }),
+  ).not.toBeNull();
   expect(
     getQuestionShareOutcome("Quinn", {
       ...lost,
@@ -180,7 +183,9 @@ test("only confirms the reviewed role once", async () => {
   expect(api.patch).not.toHaveBeenCalled();
   expect(button("Viewer").disabled).toBe(true);
   expect(button("Invite").disabled).toBe(true);
-  expect(doc.body.textContent).toContain("Review changes");
+  expect(doc.body.textContent).toContain(
+    "What they can do will stay the same.",
+  );
   await act(async () => {
     button("Save change").click();
     button("Save change").click();
@@ -196,14 +201,16 @@ test("only confirms the reviewed role once", async () => {
 
 test("previews removal, clears last question grant and retains collection row", async () => {
   vi.mocked(api.post).mockResolvedValue({ data: preview });
-  await choose("Remove question permission");
+  await choose("Remove permission");
   expect(api.post).toHaveBeenCalledWith(
     "/questions/q/access/share-preview",
     { target_user_id: "quinn", proposed_direct: null },
     expect.anything(),
   );
   expect(api.delete).not.toHaveBeenCalled();
-  expect(doc.body.textContent).toContain("Quinn will keep Editor access.");
+  expect(doc.body.textContent).toContain(
+    "Quinn can still edit through Statics.",
+  );
   vi.mocked(api.get).mockImplementation(async (url) => ({
     data: url.endsWith("/shares")
       ? []
@@ -215,7 +222,7 @@ test("previews removal, clears last question grant and retains collection row", 
     expect.anything(),
   );
   expect(changed).toHaveBeenCalledExactlyOnceWith(true);
-  expect(doc.body.textContent).toContain("Collection only");
+  expect(doc.body.textContent).toContain("Through Statics");
   expect(doc.body.textContent).toContain("Question permission removed.");
 });
 
@@ -230,7 +237,7 @@ test("cancel aborts the old request even if it resolves after a new selection", 
   expect(vi.mocked(api.post).mock.calls[0][2]?.signal?.aborted).toBe(true);
   expect(doc.activeElement).toBe(button("Viewer"));
   await click("Viewer");
-  await click("Remove question permission");
+  await click("Remove permission");
   await act(async () => late.resolve({ data: update }));
   expect(button("Save change")).toBeUndefined();
   expect(button("Remove permission").disabled).toBe(false);
@@ -326,4 +333,73 @@ test("a new account cannot confirm the previous review", async () => {
   await show();
   expect(button("Save change")).toBeUndefined();
   expect(doc.body.textContent).not.toContain("Quinn");
+});
+
+test("summarizes the Full access upgrade in one transition and a consequence", async () => {
+  vi.mocked(api.get).mockImplementation(async (url) => ({
+    data: url.endsWith("/shares")
+      ? [{ user_id: "quinn", access_level: "edit", granted_to_id: "profile" }]
+      : {
+          ...roster,
+          people: [{ ...person, direct: "edit", source: "direct", paths: [] }],
+        },
+  }));
+  vi.mocked(api.post).mockResolvedValue({
+    data: {
+      ...update,
+      direct: "edit",
+      before_source: "direct",
+      proposed_direct: "full",
+      after: "full",
+      outcome: "increased",
+      effective_changed: true,
+      remaining: [],
+    },
+  });
+  await show();
+  await click("Editor");
+  await click("Full access");
+  const review = doc.querySelector('[aria-label="Review changes"]')!;
+  expect(review.querySelector("table")).toBeNull();
+  expect(review.textContent?.match(/Full access/g)).toHaveLength(1);
+  expect(review.textContent).toContain(
+    "They’ll also be able to delete this question.",
+  );
+  expect(review.textContent).not.toMatch(
+    /Role granted here|What Quinn can do|Review changes/,
+  );
+  expect(api.patch).not.toHaveBeenCalled();
+});
+
+test("removal names the person and question once when no role remains", async () => {
+  vi.mocked(api.get).mockImplementation(async (url) => ({
+    data: url.endsWith("/shares")
+      ? [{ user_id: "quinn", access_level: "view", granted_to_id: "profile" }]
+      : {
+          ...roster,
+          people: [
+            { ...person, effective: "view", source: "direct", paths: [] },
+          ],
+        },
+  }));
+  vi.mocked(api.post).mockResolvedValue({
+    data: {
+      ...preview,
+      before: "view",
+      before_source: "direct",
+      after: null,
+      after_source: null,
+      outcome: "none",
+      effective_changed: true,
+      remaining: [],
+    },
+  });
+  await choose("Remove permission");
+  const dialog = doc.querySelector('[role="alertdialog"]')!;
+  expect(dialog.textContent).toContain("Quinn will lose access to Beam.");
+  expect(dialog.textContent?.match(/Quinn/g)).toHaveLength(1);
+  expect(dialog.querySelector("section")?.classList.contains("border")).toBe(
+    false,
+  );
+  expect(api.delete).not.toHaveBeenCalled();
 });

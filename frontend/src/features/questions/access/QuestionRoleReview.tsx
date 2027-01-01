@@ -1,3 +1,4 @@
+import { ArrowRight } from "lucide-react";
 import { useEffect, useRef } from "react";
 
 import { accessLabels } from "../../access/components/accessLevels";
@@ -11,54 +12,6 @@ export type ReviewProps = {
   onCancel: () => void;
   onConfirm: () => void;
 };
-
-function Comparison({
-  review,
-}: {
-  review: Extract<ActiveReview, { status: "ready" }>;
-}) {
-  const { preview, change } = review;
-  if (!preview.proposed_direct || !preview.after) return null;
-  const name = change.person.name.trim() || "Unnamed collaborator";
-  const rows = [
-    {
-      label: "Role granted here",
-      before: preview.direct,
-      after: preview.proposed_direct,
-    },
-    {
-      label: `What ${name} can do`,
-      before: preview.before,
-      after: preview.after,
-    },
-  ];
-  return (
-    <table className="w-full table-fixed text-left text-sm">
-      <thead className="text-xs text-text-muted">
-        <tr>
-          <th className="w-2/5">
-            <span className="sr-only">Permission</span>
-          </th>
-          <th>Current</th>
-          <th>After change</th>
-        </tr>
-      </thead>
-      <tbody>
-        {rows.map((row) => (
-          <tr key={row.label}>
-            <th scope="row" className="wrap-anywhere py-2 pr-2 font-medium">
-              {row.label}
-            </th>
-            <td className="pr-2 text-text-muted">{accessLabels[row.before]}</td>
-            <td className="font-semibold text-accent">
-              {accessLabels[row.after]}
-            </td>
-          </tr>
-        ))}
-      </tbody>
-    </table>
-  );
-}
 
 /** Share preview status and controls between inline changes and removals. */
 export function QuestionRoleReview({
@@ -77,9 +30,10 @@ export function QuestionRoleReview({
   return (
     <section
       aria-label={removing ? "Removal preview" : "Review changes"}
-      className="space-y-3 rounded-md border border-accent/30 bg-accent/5 p-4 text-sm"
+      className={
+        removing ? "space-y-4 text-sm" : "space-y-3 pt-1 text-sm sm:ml-13"
+      }
     >
-      {!removing && <h4 className="font-semibold">Review changes</h4>}
       {review.status === "loading" && (
         <p role="status">Checking what will change…</p>
       )}
@@ -96,16 +50,27 @@ export function QuestionRoleReview({
         </div>
       )}
       {review.status === "ready" && (
-        <>
-          <Comparison review={review} />
-          <div role="status" className="space-y-1 wrap-anywhere">
-            <p className="font-medium">{review.outcome.summary}</p>
-            {review.outcome.explanation && (
-              <p className="text-text-muted">{review.outcome.explanation}</p>
-            )}
-            {saving && <p>Saving changes…</p>}
-          </div>
-        </>
+        <div role="status" className="space-y-1.5 wrap-anywhere">
+          {review.preview.proposed_direct && (
+            <p className="flex flex-wrap items-center gap-2 font-medium">
+              <span className="text-text-muted">
+                {accessLabels[review.preview.direct]}
+              </span>
+              <ArrowRight
+                aria-hidden="true"
+                className="size-4 text-text-muted"
+              />
+              <span className="sr-only">Changing to</span>
+              <span className="font-semibold text-accent">
+                {accessLabels[review.preview.proposed_direct]}
+              </span>
+            </p>
+          )}
+          {review.outcome.summary && (
+            <p className="text-text-muted">{review.outcome.summary}</p>
+          )}
+          {saving && <p>Saving changes…</p>}
+        </div>
       )}
       <div className="flex flex-wrap justify-end gap-3 font-semibold">
         <button
@@ -114,7 +79,7 @@ export function QuestionRoleReview({
           data-autofocus
           disabled={saving}
           onClick={onCancel}
-          className="rounded-md border border-border-strong px-4 py-2 hover:bg-surface-secondary focus-visible:outline-accent"
+          className="rounded-md px-4 py-2 text-text-muted hover:bg-surface-secondary hover:text-text focus-visible:outline-accent"
         >
           Cancel
         </button>

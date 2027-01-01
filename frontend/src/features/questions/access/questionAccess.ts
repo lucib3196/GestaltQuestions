@@ -7,16 +7,14 @@ import type {
 /** Describe the permission source selected by the server. */
 export function getQuestionAccessSource(
   person: QuestionCollaboratorRead,
-): string {
-  if (person.source === "direct") return "This question";
-  if (person.source_restricted) return "Through a private collection";
-
-  const collection = person.paths.find(
-    (path) => path.level === person.effective,
-  );
-  return collection?.title
-    ? `Through ${collection.title}`
-    : "Through a collection";
+): string | null {
+  if (person.source === "direct") return null;
+  const source = person.source_restricted
+    ? "a private collection"
+    : person.paths.find((path) => path.level === person.effective)?.title ||
+      "a collection";
+  if (person.direct === null) return `Through ${source}`;
+  return `Can ${person.effective === "edit" ? "edit" : "view"} through ${source}`;
 }
 
 /** Identify collaborators with additional permission details. */

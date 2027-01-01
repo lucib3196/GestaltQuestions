@@ -1,7 +1,7 @@
 import { accessLabels } from "../../access/components/accessLevels";
 import type { QuestionSharePreviewRead } from "../api";
 
-type ShareOutcome = { summary: string; explanation?: string };
+type ShareOutcome = { summary: string | null };
 
 /** Only present complete server outcomes for confirmation. */
 export function getQuestionShareOutcome(
@@ -15,11 +15,10 @@ export function getQuestionShareOutcome(
     after_source === null &&
     preview.proposed_direct === null
   ) {
-    if (outcome === "none" && !preview.published)
-      return { summary: `${name} will lose access to this question.` };
+    if (outcome === "none" && !preview.published) return { summary: null }; // The removal dialog names the question in its description.
     if (outcome === "public_only" && preview.published)
       return {
-        summary: `${name} will still be able to view the published question, like anyone else.`,
+        summary: `${name} can still view the published question, like anyone else.`,
       };
     return null;
   }
@@ -33,13 +32,21 @@ export function getQuestionShareOutcome(
   )
     return null;
 
-  const summary =
-    outcome === "unchanged"
-      ? `${name} will keep ${after === "full" ? "Full access" : accessLabels[after] + " access"}.`
-      : `${name}'s role will change from ${accessLabels[before]} to ${accessLabels[after]}.`;
-
-  if (after_source === "direct")
-    return after === preview.proposed_direct ? { summary } : null;
+  if (after_source === "direct") {
+    if (after !== preview.proposed_direct) return null;
+    if (outcome === "unchanged")
+      return { summary: "What they can do will stay the same." };
+    if (after === "full")
+      return { summary: "They’ll also be able to delete this question." };
+    if (after === "edit")
+      return {
+        summary:
+          before === "full"
+            ? "They’ll no longer be able to delete this question."
+            : "They’ll be able to edit and publish this question.",
+      };
+    return { summary: "They’ll no longer be able to edit this question." };
+  }
   if (
     after_source !== "collection" ||
     after === "full" ||
@@ -52,8 +59,5 @@ export function getQuestionShareOutcome(
     ? "a private collection"
     : remaining.find((path) => path.level === after)?.title || "a collection";
   const ability = after === "edit" ? "edit" : "view";
-  return {
-    summary,
-    explanation: `They can ${ability} this question through ${source}.`,
-  };
+  return { summary: `${name} can still ${ability} through ${source}.` };
 }

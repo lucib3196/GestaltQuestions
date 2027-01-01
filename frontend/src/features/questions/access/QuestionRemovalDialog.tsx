@@ -15,6 +15,9 @@ export function QuestionRemovalDialog({
 }: ReviewProps & { title: string }) {
   const { person } = props.review.change;
   if (!person.direct) return null;
+  const name = person.name.trim() || "Unnamed collaborator";
+  const losesAccess =
+    props.review.status === "ready" && props.review.preview.outcome === "none";
   return (
     <Dialog
       open
@@ -26,11 +29,22 @@ export function QuestionRemovalDialog({
       <div className="fixed inset-0 flex items-center justify-center p-4">
         <DialogPanel className="max-h-[90dvh] w-full max-w-md space-y-4 overflow-y-auto rounded-lg border border-border-strong bg-bg p-5 text-text shadow-soft">
           <DialogTitle className="text-lg font-bold">
-            Remove question permission?
+            Remove permission?
           </DialogTitle>
-          <Description className="wrap-anywhere text-sm leading-6">
-            Remove {person.name.trim() || "Unnamed collaborator"}’s{" "}
-            {accessLabels[person.direct]} role on <strong>{title}</strong>?
+          <Description
+            aria-live="polite"
+            className="wrap-anywhere text-sm leading-6"
+          >
+            {losesAccess ? (
+              <>
+                {name} will lose access to <strong>{title}</strong>.
+              </>
+            ) : (
+              <>
+                Remove {name}’s {accessLabels[person.direct]} role on{" "}
+                <strong>{title}</strong>?
+              </>
+            )}
           </Description>
           <QuestionRoleReview {...props} />
         </DialogPanel>
