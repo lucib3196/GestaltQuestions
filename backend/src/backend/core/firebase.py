@@ -8,12 +8,11 @@ from .config import get_settings
 from .exceptions import FirebaseInitializationError, MissingConfigError
 from .logging import logger
 
-app_settings = get_settings()
-
 
 @lru_cache
 def initialize_firebase_app():
-
+    """Initialize the configured Firebase application when requested."""
+    app_settings = get_settings()
     try:
         if firebase_admin._apps:
             return firebase_admin.get_app()

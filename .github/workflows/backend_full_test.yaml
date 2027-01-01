@@ -5,13 +5,12 @@ on:
   push:
     paths: 
       - 'backend/**'
-      - '.github/workflows/backend_full_test.yml'
+      - '.github/workflows/backend_full_test.yaml'
     branches: ["main", "dev"]
   pull_request:
     paths: 
       - 'backend/**'
-      - '.github/workflows/backend_full_test.yml'
-    branches: ["main", "dev"]
+      - '.github/workflows/backend_full_test.yaml'
 
 jobs:
   test:
@@ -49,8 +48,7 @@ jobs:
       - uses: ./.github/actions/firebase-emulator-start
         name: Start firebase emulator
       # Actually run the test
-      # Current just running the unit test but should be moved to actual api test
       - name: Run Test
         run: |
-          uv run pytest app_test
+          uv run --locked pytest app_test/unit app_test/integration app_test/e2e
         working-directory: ./backend

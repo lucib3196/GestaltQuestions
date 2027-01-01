@@ -50,11 +50,19 @@ coordinates the work:
 - `packages/` contains shared Python packages.
 - `compose.yaml` defines the local development stack.
 
+## Class layout
+
+Put the constructor first, followed by public methods, abstract methods or
+their implementations, private helpers, and static methods. Use section
+comments when they help readers scan the class, and omit empty sections. Give
+each class and method a short docstring that explains its purpose.
+
 ## Development and verification
 
 - Start the local stack from the repository root with `docker compose up --build`.
 - From `frontend/`, run `npm run lint` and `npm run build` for frontend changes.
 - From `backend/`, run `uv run pytest app_test/unit` for backend unit tests
-  and `uv run pytest app_test/api` for API tests as relevant.
+  and `uv run pytest app_test/integration` for component interaction tests.
+  Run `uv run pytest app_test/e2e` for API tests.
 - Check `.github/workflows/` for test environment and emulator requirements.
 - Use the `gestalt-playtest` skill for browser playtests of the local stack.

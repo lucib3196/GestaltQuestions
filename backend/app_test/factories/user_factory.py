@@ -1,18 +1,10 @@
-from collections.abc import Mapping
 from typing import Any, Protocol
 from uuid import uuid4
 
 import pytest
 from sqlmodel import select
 
-from backend.accounts import (
-    CreateUserFullPayload,
-    Institution,
-    User,
-    UserCreate,
-    ValidInstitutions,
-)
-from backend.authorization.roles import UserRoles
+from backend.accounts import Institution, User, ValidInstitutions
 
 
 class MakeUser(Protocol):
@@ -56,40 +48,3 @@ def make_user(db_session) -> MakeUser:
         return user
 
     return make
-
-
-class BuildUserPayload(Protocol):
-    def __call__(
-        self,
-        *,
-        user_overrides: Mapping[str, Any] | None = None,
-        role: UserRoles = UserRoles.STUDENT,
-        institution: ValidInstitutions | None = None,
-    ) -> CreateUserFullPayload: ...
-
-
-@pytest.fixture
-def build_user_payload() -> BuildUserPayload:
-    def build(
-        *,
-        user_overrides: Mapping[str, Any] | None = None,
-        role: UserRoles = UserRoles.STUDENT,
-        institution: ValidInstitutions | None = None,
-    ) -> CreateUserFullPayload:
-        unique = uuid4().hex
-
-        default_user = {
-            "first_name": "Ada",
-            "last_name": "Lovelace",
-            "username": f"ada_{unique}",
-            "password": "test-password-123",
-            "email": f"ada_{unique}@example.com",
-        }
-
-        return CreateUserFullPayload(
-            user=UserCreate(**{**default_user, **(user_overrides or {})}),
-            role=role,
-            institution=institution,
-        )
-
-    return build

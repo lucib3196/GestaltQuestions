@@ -1,7 +1,8 @@
-from dataclasses import dataclass
+from __future__ import annotations
+
+from typing import TYPE_CHECKING
 
 import pytest
-from sqlmodel import Session
 
 from app_test.factories.developer_factory import (
     MakeDeveloperProfile,
@@ -9,40 +10,15 @@ from app_test.factories.developer_factory import (
 )
 from app_test.factories.question_factory import MakeQuestion
 from app_test.factories.user_factory import MakeUser
-from backend.accounts import Role, User, UserRoles
-from backend.developer import DeveloperProfile
-from backend.developer.collections import (
-    CollectionSharing,
-    DeveloperCollectionAuthorizer,
-    DeveloperCollectionService,
-    QuestionCollectionAccessReader,
-    QuestionCollectionAccessService,
-)
+from app_test.support.actors import DeveloperActor, DeveloperWithQuestion
+from backend.accounts import Role, UserRoles
 from backend.developer.profiles import DeveloperProfileService
-from backend.developer.questions import DeveloperQuestionService
-from backend.developer.questions.access import QuestionAccessService
-from backend.developer.questions.authorizer import DeveloperQuestionAuthorizer
-from backend.developer.questions.sharing import QuestionSharing
-from backend.question import Question
-from backend.question.access import QuestionAccessAdapter
-from backend.question.collections import (
-    QuestionCollectionAdapter,
-    QuestionCollectionService,
-)
-from backend.question.manager import QuestionManager
+
+if TYPE_CHECKING:
+    pass
+
 
 # Actor test data
-
-
-@dataclass(frozen=True)
-class DeveloperActor:
-    user: User
-    profile: DeveloperProfile
-
-
-@dataclass(frozen=True)
-class DeveloperWithQuestion(DeveloperActor):
-    question: Question
 
 
 @pytest.fixture
@@ -92,89 +68,3 @@ def developer_profile_service(
     make_developer_profile_service: MakeDeveloperProfileService,
 ) -> DeveloperProfileService:
     return make_developer_profile_service()
-
-
-# Collection services
-
-
-@pytest.fixture
-def collection_access(
-    question_collection_adapter: QuestionCollectionAdapter,
-    developer_profile_service: DeveloperProfileService,
-) -> QuestionCollectionAccessService:
-    return QuestionCollectionAccessService(
-        adapter=question_collection_adapter,
-        profile_service=developer_profile_service,
-    )
-
-
-@pytest.fixture
-def developer_collection_service(
-    developer_profile_service: DeveloperProfileService,
-    collection_access: QuestionCollectionAccessService,
-    question_collection_service: QuestionCollectionService[DeveloperProfile],
-) -> DeveloperCollectionService:
-    return DeveloperCollectionService(
-        authorizer=DeveloperCollectionAuthorizer(
-            collection_access=collection_access, profile=developer_profile_service
-        ),
-        collections=question_collection_service,
-    )
-
-
-@pytest.fixture
-def collection_sharing(
-    collection_access: QuestionCollectionAccessService,
-) -> CollectionSharing:
-    return CollectionSharing(access_service=collection_access)
-
-
-# Question access services
-
-
-@pytest.fixture
-def question_adapter(db_session: Session) -> QuestionAccessAdapter:
-    return QuestionAccessAdapter(db_session)
-
-
-@pytest.fixture
-def collection_access_reader(db_session: Session) -> QuestionCollectionAccessReader:
-    return QuestionCollectionAccessReader(db_session)
-
-
-@pytest.fixture
-def developer_question_access(
-    developer_profile_service: DeveloperProfileService,
-    question_adapter: QuestionAccessAdapter,
-    collection_access_reader: QuestionCollectionAccessReader,
-) -> QuestionAccessService:
-    return QuestionAccessService(
-        adapter=question_adapter,
-        profile_service=developer_profile_service,
-        access_reader=collection_access_reader,
-    )
-
-
-@pytest.fixture
-def developer_question_service(
-    db_session: Session,
-    question_manager: QuestionManager,
-    developer_profile_service: DeveloperProfileService,
-    developer_question_access: QuestionAccessService,
-) -> DeveloperQuestionService:
-    return DeveloperQuestionService(
-        db_session,
-        question_manager,
-        developer_profile_service,
-        authorizer=DeveloperQuestionAuthorizer(
-            developer_question_access,
-            developer_profile_service,
-        ),
-    )
-
-
-@pytest.fixture
-def developer_question_sharing(
-    developer_question_access: QuestionAccessService,
-) -> QuestionSharing:
-    return QuestionSharing(developer_question_access)

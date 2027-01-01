@@ -3,13 +3,10 @@ from .types import (
     AccessDecision,
     AccessLevel,
     AccessModelProtocol,
-    AccessModelT,
     Profile,
-    ProfileT,
     ResourceAccessResult,
     ResourceAccessRevokeResult,
     ResourceProtocol,
-    ResourceT,
 )
 
 __all__ = [
@@ -83,35 +80,6 @@ def __getattr__(name: str):
         return {"AccessPolicy": AccessPolicy, "RoleAccessPolicy": RoleAccessPolicy}[
             name
         ]
-
-    if name in {
-        "ResourceAccessAdapter",
-        "ResourceAccessDenied",
-        "ResourceAccessError",
-        "ResourceAccessOperationError",
-        "ResourceAccessService",
-        "ResourceAccessValidationError",
-        "ResourceSharingService",
-    }:
-        from .resources import (
-            ResourceAccessAdapter,
-            ResourceAccessDenied,
-            ResourceAccessError,
-            ResourceAccessOperationError,
-            ResourceAccessService,
-            ResourceAccessValidationError,
-            ResourceSharingService,
-        )
-
-        return {
-            "ResourceAccessAdapter": ResourceAccessAdapter,
-            "ResourceAccessDenied": ResourceAccessDenied,
-            "ResourceAccessError": ResourceAccessError,
-            "ResourceAccessOperationError": ResourceAccessOperationError,
-            "ResourceAccessService": ResourceAccessService,
-            "ResourceAccessValidationError": ResourceAccessValidationError,
-            "ResourceSharingService": ResourceSharingService,
-        }[name]
 
     if name in {
         "RoleAssignmentError",

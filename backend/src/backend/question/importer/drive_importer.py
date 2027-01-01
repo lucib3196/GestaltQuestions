@@ -5,7 +5,7 @@ from typing import Any
 from gdrive_importer.gdrive_indexer import GoogleDriveIndexer
 from gdrive_importer.models import GDriveFile
 
-from backend.storage import FileData
+from backend.storage import FilePayload
 from backend.storage.filedata import normalize_filedata
 
 from .drive_question_packages import (
@@ -49,7 +49,7 @@ class DriveQuestionImporter(QuestionImporter[DriveQuestionPackage, GDriveFile]):
             )
         return json.loads(self._indexer.read_file(meta_file.id).decode("utf-8"))
 
-    def convert_to_filedata(self, file: GDriveFile) -> FileData:
+    def convert_to_filedata(self, file: GDriveFile) -> FilePayload:
         raw_content = self._indexer.read_file(file.id)
         return normalize_filedata(
             file.name,

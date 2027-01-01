@@ -7,34 +7,52 @@ description: Use the local GestaltQuestions build in a browser to explore featur
 
 ## Prepare and verify access
 
-1. Confirm the frontend and backend use the local Compose stack. The default
-   URLs are `http://localhost:5173` and `http://localhost:8000`. Check for the
-   emulator banner in the UI and verify that `FIREBASE_AUTH_EMULATOR_HOST` is
-   set in the Compose backend before creating or modifying an account.
-2. For developer sessions, reuse an existing signed-in playtest session or
-   look for `/tmp/gestalt-playtest-account-*.json`. Each file contains `email`
-   and `password`, and its filename includes the backend user ID. Read the
-   values directly into the login automation. Keep credentials out of command
-   output, screenshots, reports, and the repository. `/tmp` can be cleared
+Confirm the frontend and backend use the local Compose stack. The default
+URLs are `http://localhost:5173` and `http://localhost:8000`. Before creating
+or modifying an account, check the emulator banner in the UI and verify that
+`FIREBASE_AUTH_EMULATOR_HOST` and `STORAGE_EMULATOR_HOST` in the running
+Compose backend point to the local emulators.
+
+Prefer the Playwright MCP tools when available. Use a separate browser
+session when checking signed-out behavior.
+
+### Create or reuse a developer playtest account
+
+1. Reuse a signed-in playtest session or look for
+   `/tmp/gestalt-playtest-account-*.json`. Read `email` and `password` directly
+   into the login automation. Keep credentials out of command output,
+   screenshots, reports, and the repository. Temporary files may disappear
    between sessions.
-3. If no usable account exists, generate a unique test email and password.
-   Send `POST /users/` to the local backend with a `user` object containing
-   `first_name`, `last_name`, `username`, `email`, and `password`. Save the
-   returned internal `id` and write the credentials to
-   `/tmp/gestalt-playtest-account-<id>.json` with mode `0600`. Use the signup
-   UI when signup itself is in scope. A successful signup can create an
-   account even if browser tooling fails to capture its response.
-4. To grant developer access to that disposable account, send
-   `POST /users/{id}/roles` with `{"role":"developer"}`. Verify that the
-   response includes `developer` in `roles`. Sign in through `/login` or
-   reload an existing signed-in session, then confirm that `/question_builder`
-   renders Developer Workspace. The signed-in `GET /users/` response can
-   help diagnose role or identity mismatches.
-5. Use the available browser tools for the playtest. On the local Linux host,
-   headless Chromium and ChromeDriver worked using the binaries under
-   `/snap/chromium/current/usr/lib/chromium-browser/`. Use a separate browser
-   session when checking signed-out behavior. Save screenshots to `/tmp` or
-   the artifact location requested for the session.
+2. If no usable account exists, send `POST /users/` to the local backend.
+   Put `first_name`, `last_name`, `username`, `email`, and `password` in the
+   `user` object. Generate a unique test email, username, and password.
+   Set these fields alongside `user` at the top level of the request.
+
+   ```json
+   {
+     "role": "developer",
+     "institution": "University of California, Riverside"
+   }
+   ```
+
+3. Save the credentials to `/tmp/gestalt-playtest-account-<id>.json` with
+   mode `0600` using the returned internal `id`. Verify that `roles` includes
+   `developer` and the account has an institution.
+4. Create or retrieve the developer profile with
+   `POST /developer/profile/{user_id}` using that internal ID. Verify HTTP
+   200 and confirm the returned `user_id` matches the account.
+5. Sign in through `/login` or reload the existing session after profile
+   setup. Open `/question_builder` and confirm that both **My Questions**
+   and **New Question** are visible.
+
+### Troubleshooting
+
+- Workspace access requires both the developer role and a developer profile.
+  Profile creation requires an institution. Check the signed-in `GET /users/`
+  response for the account ID, roles, and institution. If workspace
+  verification fails, inspect `GET /developer/profile/`.
+- When testing signup itself, use the signup UI. Check whether the account
+  was created before retrying if the browser missed the response.
 
 ## Playtest the build
 
