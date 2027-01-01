@@ -30,6 +30,7 @@ type ShareLevelPickerProps = {
   label: string;
   onChange: (level: ShareableAccessLevel) => void;
   onRemove?: () => void;
+  removeLabel?: string;
   disabled: boolean;
 };
 
@@ -39,6 +40,7 @@ export function ShareLevelPicker({
   label,
   onChange,
   onRemove,
+  removeLabel = "Remove direct access",
   disabled,
 }: ShareLevelPickerProps) {
   return (
@@ -106,7 +108,7 @@ export function ShareLevelPicker({
                   className="flex w-full items-center gap-3 px-4 py-3 text-sm font-semibold text-red-700 data-focus:bg-red-500/10 dark:text-red-300"
                 >
                   <UserMinus aria-hidden="true" className="size-5" />
-                  Remove direct access
+                  {removeLabel}
                 </button>
               </MenuItem>
             </>
