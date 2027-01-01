@@ -68,14 +68,11 @@ test.each([
       true,
     );
     expect(host.querySelectorAll("main")).toHaveLength(1);
+    expect(host.querySelector("aside")).toBeNull();
+
     if (["", "/questions", "/collections"].includes(path)) {
-      expect(host.querySelector("aside")).toBeNull();
       expect(host.querySelector('a[href$="/new"]')).toBeNull();
     }
-    if (path.endsWith("/edit"))
-      expect(
-        host.querySelector("aside button")?.getAttribute("aria-expanded"),
-      ).toBe("false");
   },
 );
 
